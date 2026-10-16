@@ -12,6 +12,9 @@ export type DemoTitle = {
   genres: string[];
   overview: string;
   credit: string;
+  director?: string;
+  countries?: string[];
+  language?: string;
   episodes?: { season: number; number: number; name: string; overview?: string }[];
 };
 
@@ -99,3 +102,14 @@ export const DEMO_TITLES: DemoTitle[] = [
     ],
   },
 ];
+
+// Facts for the 映集 detail page and filters (Blender Studio is in Amsterdam).
+export const DEMO_FACTS: Record<string, { director: string; countries: string[]; language: string }> = {
+  "Big Buck Bunny": { director: "Sacha Goedegebure", countries: ["荷兰"], language: "无对白" },
+  Sintel: { director: "Colin Levy", countries: ["荷兰"], language: "英语" },
+  "Tears of Steel": { director: "Ian Hubert", countries: ["荷兰"], language: "英语" },
+  "Elephants Dream": { director: "Bassam Kurdali", countries: ["荷兰"], language: "英语" },
+  Spring: { director: "Andy Goralczyk", countries: ["荷兰"], language: "无对白" },
+  "Cosmos Laundromat": { director: "Mathieu Auvray", countries: ["荷兰"], language: "英语" },
+  Caminandes: { director: "Pablo Vazquez", countries: ["荷兰"], language: "无对白" },
+};

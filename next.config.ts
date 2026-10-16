@@ -10,6 +10,17 @@ const nextConfig: NextConfig = {
     // Almost every CineFlow route reads the session or the database per request
     // and streams behind loading.tsx. Only validate segments that opt in.
     instantInsights: { validationLevel: "manual-warning" },
+    // Two root layouts ((site) and (console)) need a standalone global 404.
+    globalNotFound: true,
+  },
+  async redirects() {
+    // Routes of the first CineFlow UI now live in the 映集 library.
+    return [
+      { source: "/movies", destination: "/library?channel=movie", permanent: false },
+      { source: "/series", destination: "/library?channel=tv", permanent: false },
+      { source: "/anime", destination: "/library?channel=anime", permanent: false },
+      { source: "/search", destination: "/library", permanent: false },
+    ];
   },
   async headers() {
     return [

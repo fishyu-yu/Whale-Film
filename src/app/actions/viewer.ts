@@ -28,3 +28,20 @@ export async function removeHistoryItem(progressId: string) {
   refresh();
   return { ok: true };
 }
+
+export async function clearHistory() {
+  const user = await getUser();
+  if (!user) return { ok: false };
+  await db.watchProgress.deleteMany({ where: { userId: user.id } });
+  refresh();
+  return { ok: true };
+}
+
+/** Removes every progress entry of one title (all episodes). */
+export async function removeTitleHistory(titleId: string) {
+  const user = await getUser();
+  if (!user) return { ok: false };
+  await db.watchProgress.deleteMany({ where: { titleId: z.string().parse(titleId), userId: user.id } });
+  refresh();
+  return { ok: true };
+}

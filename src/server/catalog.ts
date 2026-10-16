@@ -1,6 +1,16 @@
 import "server-only";
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
+import {
+  buildFacets,
+  buildTitleWhere,
+  channelWhere,
+  relatedTitles,
+  sortTitles,
+  toCatalogItem,
+  type CatalogFilters,
+  type Channel,
+} from "./catalog-filters";
 
 // Read-side queries for the public site. Only PUBLISHED titles are visible.
 
@@ -8,56 +18,72 @@ export const cardSelect = {
   id: true,
   slug: true,
   name: true,
+  originalName: true,
   type: true,
   isAnime: true,
   year: true,
   genres: true,
+  countries: true,
+  language: true,
+  director: true,
+  runtimeMin: true,
   posterUrl: true,
   backdropUrl: true,
+  logoUrl: true,
   overview: true,
+  sortOrder: true,
 } satisfies Prisma.TitleSelect;
 
 export type TitleCard = Prisma.TitleGetPayload<{ select: typeof cardSelect }>;
 
-export type Browse = {
-  type?: "MOVIE" | "SERIES";
-  anime?: boolean;
-  q?: string;
-  genre?: string;
-  year?: number;
-  sort?: "new" | "year" | "name";
-  take?: number;
-};
+const MAX_RESULTS = 500;
 
-export async function listTitles(opts: Browse = {}): Promise<TitleCard[]> {
-  const where: Prisma.TitleWhereInput = { status: "PUBLISHED" };
-  if (opts.type) where.type = opts.type;
-  if (opts.anime) where.isAnime = true;
-  if (opts.genre) where.genres = { has: opts.genre };
-  if (opts.year) where.year = opts.year;
-  if (opts.q) {
-    where.OR = [
-      { name: { contains: opts.q, mode: "insensitive" } },
-      { originalName: { contains: opts.q, mode: "insensitive" } },
-      { overview: { contains: opts.q, mode: "insensitive" } },
-    ];
-  }
-  const orderBy: Prisma.TitleOrderByWithRelationInput[] =
-    opts.sort === "name"
-      ? [{ name: "asc" }]
-      : opts.sort === "year"
-        ? [{ year: "desc" }, { name: "asc" }]
-        : [{ publishedAt: "desc" }, { name: "asc" }];
-  return db.title.findMany({ where, orderBy, take: opts.take ?? 120, select: cardSelect });
+export async function listTitles(filters: CatalogFilters = {}): Promise<TitleCard[]> {
+  const rows = await db.title.findMany({ where: buildTitleWhere(filters), select: cardSelect, take: MAX_RESULTS });
+  return sortTitles(rows, filters.sort);
 }
 
-export async function listGenres(): Promise<string[]> {
-  const rows = await db.title.findMany({ where: { status: "PUBLISHED" }, select: { genres: true } });
-  return [...new Set(rows.flatMap((r) => r.genres))].sort((a, b) => a.localeCompare(b));
+export async function countPublished(): Promise<number> {
+  return db.title.count({ where: { status: "PUBLISHED" } });
+}
+
+export async function listShelf(channel: Channel, take = 30): Promise<TitleCard[]> {
+  const rows = await db.title.findMany({
+    where: { status: "PUBLISHED", ...channelWhere(channel) },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    take,
+    select: cardSelect,
+  });
+  return rows;
+}
+
+export async function getFacets() {
+  const rows = await db.title.findMany({
+    where: { status: "PUBLISHED" },
+    select: { genres: true, countries: true, language: true },
+  });
+  return buildFacets(rows);
+}
+
+/** Spotlight titles: featured ones with a backdrop, falling back to any title with a backdrop. */
+export async function getSpotlight(take = 7): Promise<TitleCard[]> {
+  const featured = await db.title.findMany({
+    where: { status: "PUBLISHED", featured: true },
+    orderBy: [{ sortOrder: "asc" }],
+    take,
+    select: cardSelect,
+  });
+  if (featured.length) return featured;
+  return db.title.findMany({
+    where: { status: "PUBLISHED", backdropUrl: { not: null } },
+    orderBy: [{ sortOrder: "asc" }],
+    take,
+    select: cardSelect,
+  });
 }
 
 export async function getTitleBySlug(slug: string) {
-  const title = await db.title.findFirst({
+  return db.title.findFirst({
     where: { slug, status: "PUBLISHED" },
     include: {
       seasons: {
@@ -69,47 +95,44 @@ export async function getTitleBySlug(slug: string) {
           },
         },
       },
-      _count: { select: { files: { where: { missing: false, episodeId: null, source: { enabled: true } } } } },
+      _count: { select: { files: { where: { missing: false, source: { enabled: true } } } } },
     },
   });
-  return title;
 }
 
 export type TitleDetail = NonNullable<Awaited<ReturnType<typeof getTitleBySlug>>>;
 
-export async function getFeatured(): Promise<TitleCard | null> {
-  return db.title.findFirst({
-    where: { status: "PUBLISHED" },
-    orderBy: [{ publishedAt: "desc" }],
-    select: cardSelect,
-  });
+export function isPlayable(t: TitleDetail): boolean {
+  return t._count.files > 0;
 }
 
-export async function getContinueWatching(userId: string, take = 20) {
+export async function getRelated(t: { id: string; genres: string[]; director: string | null }, take = 4) {
+  const pool = await db.title.findMany({
+    where: { status: "PUBLISHED", id: { not: t.id }, OR: [{ genres: { hasSome: t.genres } }, { director: t.director }] },
+    select: cardSelect,
+    take: 200,
+  });
+  return relatedTitles(t, pool, take);
+}
+
+/** Titles the user has watched, newest first, one entry per title. */
+export async function getHistory(userId: string, take = 200) {
   const rows = await db.watchProgress.findMany({
-    where: { userId, completed: false, positionSec: { gt: 5 }, title: { status: "PUBLISHED" } },
+    where: { userId, title: { status: "PUBLISHED" } },
     orderBy: { updatedAt: "desc" },
-    take: take * 2,
+    take: take * 3,
     include: {
       title: { select: cardSelect },
       episode: { select: { id: true, number: true, name: true, season: { select: { number: true } } } },
     },
   });
-  // One entry per title (the most recent episode).
   const seen = new Set<string>();
   return rows.filter((r) => (seen.has(r.titleId) ? false : (seen.add(r.titleId), true))).slice(0, take);
 }
 
-export async function getHistory(userId: string, take = 100) {
-  return db.watchProgress.findMany({
-    where: { userId, title: { status: "PUBLISHED" } },
-    orderBy: { updatedAt: "desc" },
-    take,
-    include: {
-      title: { select: cardSelect },
-      episode: { select: { id: true, number: true, name: true, season: { select: { number: true } } } },
-    },
-  });
+export async function getWatchedIds(userId: string): Promise<Set<string>> {
+  const rows = await db.watchProgress.findMany({ where: { userId }, select: { titleId: true }, distinct: ["titleId"] });
+  return new Set(rows.map((r) => r.titleId));
 }
 
 export async function getFavorites(userId: string) {
@@ -130,4 +153,14 @@ export async function isFavorite(userId: string, titleId: string) {
 
 export async function getProgressFor(userId: string, titleId: string) {
   return db.watchProgress.findMany({ where: { userId, titleId } });
+}
+
+/** Full catalog in the shape of the original static frontend's catalog.json. */
+export async function getCatalogJson() {
+  const rows = await db.title.findMany({
+    where: { status: "PUBLISHED" },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: { _count: { select: { files: { where: { missing: false, source: { enabled: true } } } } } },
+  });
+  return { version: 1, curated: true, items: rows.map((t) => toCatalogItem(t, t._count.files > 0)) };
 }
