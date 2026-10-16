@@ -1,0 +1,77 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# keep the env template
+!.env.example
+
+# logs
+*.log
+logs/
+
+# local databases (Prisma dev / PGlite / SQLite)
+*.db
+*.db-journal
+*.sqlite
+/.prisma-dev/
+/data/
+
+# generated Prisma client
+/src/generated/
+
+# private keys and provider credentials
+*.key
+*.p12
+*.pfx
+secrets/
+.provider-tokens/
+*.cookies.txt
+
+# temporary downloads
+/tmp/
+*.part
+*.crdownload
+
+# test output
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
