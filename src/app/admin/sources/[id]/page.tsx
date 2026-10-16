@@ -156,7 +156,7 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
         <CardContent className="space-y-2 text-sm">
           {source.syncJobs.length === 0 && <p className="text-muted-foreground">暂无。</p>}
           {source.syncJobs.map((j) => (
-            <div key={j.id} className="flex flex-wrap items-center gap-3">
+            <div key={j.id} data-job-id={j.id} data-job-status={j.status} className="flex flex-wrap items-center gap-3">
               <StatusBadge status={j.status} />
               <span>
                 发现 {j.filesSeen} · 新增 {j.filesAdded} · 缺失 {j.filesMissing} · 匹配 {j.filesMatched}
