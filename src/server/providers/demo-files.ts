@@ -97,12 +97,13 @@ export const DEMO_FILES: DemoFile[] = [
     sourcePage: "https://commons.wikimedia.org/wiki/File:Caminandes_3_-_Llamigos_-_Blender_Animated_Short.webm",
   },
   {
-    path: "Test/Apple.BipBop.HLS.Test.Stream.m3u8",
-    url: "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8",
+    // HLS test stream with CORS headers (required by hls.js in non-Safari browsers).
+    path: "Test/Mux.HLS.Test.Stream.m3u8",
+    url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
     mimeType: "application/vnd.apple.mpegurl",
-    license: "Apple HLS example stream (test use)",
-    attribution: "Apple Inc. HTTP Live Streaming examples",
-    sourcePage: "https://developer.apple.com/streaming/examples/",
+    license: "CC BY 3.0",
+    attribution: "Big Buck Bunny, Blender Foundation; HLS test stream hosted by Mux (test-streams.mux.dev)",
+    sourcePage: "https://test-streams.mux.dev/",
   },
   {
     // Deliberately broken: exercises the player's error handling.
