@@ -39,7 +39,8 @@ async function requestGrant(titleId: string, episodeId?: string | null): Promise
 
 export function Player({ titleId, episodeId, label, startAt, next }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [grant, setGrant] = useState<Grant | null>(null);
+  // attempt is part of the media key so a re-issued grant always remounts the element.
+  const [grant, setGrant] = useState<(Grant & { attempt: number }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const resumeAt = useRef(startAt);
@@ -49,7 +50,8 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
   const load = useCallback(async () => {
     setError(null);
     try {
-      setGrant(await requestGrant(titleId, episodeId));
+      const g = await requestGrant(titleId, episodeId);
+      setGrant((prev) => ({ ...g, attempt: (prev?.attempt ?? 0) + 1 }));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -135,7 +137,7 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
     <div className="relative mx-auto w-full max-w-screen-xl overflow-hidden bg-black md:rounded-lg">
       <VideoPlayer title={label}>
         <VideoSkin style={{ width: "100%", aspectRatio: "16 / 9" }}>
-          {grant && (isHls ? <HlsJsVideo key={grant.url} {...common} /> : <Video key={grant.url} {...common} />)}
+          {grant && (isHls ? <HlsJsVideo key={grant.attempt} {...common} /> : <Video key={grant.attempt} {...common} />)}
         </VideoSkin>
       </VideoPlayer>
 
