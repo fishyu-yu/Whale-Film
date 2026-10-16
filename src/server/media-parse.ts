@@ -9,13 +9,17 @@ export type ParsedMedia =
   | { kind: "unknown"; title: string };
 
 const EXT = /\.(mp4|m4v|webm|mkv|mov|m3u8|avi|ts)$/i;
+// S01E02, s1e2, 1x02, S01.E02
+const EPISODE_MARKER = /(^|[^a-z0-9])(s\d{1,3}[ ._-]?e\d{1,4}|\d{1,2}x\d{2,3})([^a-z0-9]|$)/i;
 
 export function parseMediaPath(path: string): ParsedMedia {
   const fileName = path.split("/").pop() ?? path;
   const base = fileName.replace(EXT, "");
 
-  const tv = filenameParse(base, true);
-  if ("isTv" in tv && tv.isTv && tv.seasons?.length && tv.episodeNumbers?.length && tv.title) {
+  // The parser must be told whether a name is TV; with the hint on it reads a
+  // plain year ("Movie.2008") as S20E08. Only use it for explicit markers.
+  const tv = EPISODE_MARKER.test(base) ? filenameParse(base, true) : null;
+  if (tv && "isTv" in tv && tv.isTv && tv.seasons?.length && tv.episodeNumbers?.length && tv.title) {
     return {
       kind: "episode",
       title: tv.title.trim(),
