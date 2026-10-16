@@ -56,10 +56,12 @@ test("demo source validates and syncs", async ({ page }) => {
   await page.getByRole("link", { name: /Demo/ }).click();
   await page.getByRole("button", { name: "验证连接" }).click();
   await expect(page.getByText("已连接").first()).toBeVisible();
-  const before = await page.getByText("成功").count();
+  const newestJob = page.locator("[data-job-id]").first();
+  const before = await newestJob.getAttribute("data-job-id");
   await page.getByRole("button", { name: "同步并自动匹配" }).click();
-  // The page refreshes itself while the job runs.
-  await expect.poll(() => page.getByText("成功").count(), { timeout: 30_000 }).toBeGreaterThan(before);
+  // A new job appears at the top and the page refreshes itself until it finishes.
+  await expect.poll(() => newestJob.getAttribute("data-job-id"), { timeout: 30_000 }).not.toBe(before);
+  await expect(newestJob).toHaveAttribute("data-job-status", "SUCCEEDED", { timeout: 30_000 });
   await page.goto("/admin/sync");
   await expect(page.getByText("成功").first()).toBeVisible();
 });
