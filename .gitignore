@@ -79,3 +79,7 @@ secrets/
 
 # local agent/editor config
 /.claude/
+
+# from Whale-Film frontend
+preview.stdout.log
+preview.stderr.log
