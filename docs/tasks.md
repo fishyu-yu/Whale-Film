@@ -14,7 +14,7 @@
 - ✅ 后台：概览、作品 CRUD 与季集管理、发布 / 下架、文件索引与映射、媒体来源配置 / 验证 / 断开、同步任务、用户管理、操作日志
 - ✅ 同步与自动匹配（文件名解析，未知作品生成草稿）
 - ✅ /about、/open-source、/credits 页面；许可证检查脚本、THIRD_PARTY_NOTICES 生成
-- ✅ 测试：41 个单元 / 契约测试；12 个 Playwright 端到端测试（在 dev 服务器与生产 standalone 构建上均通过）
+- ✅ 测试：41 个单元 / 契约测试；12 个 Playwright 端到端测试（dev 服务器 + 本地 Prisma Postgres 通过；生产 standalone 构建 + 真实 PostgreSQL 17 连续两轮通过）
 - ✅ GitHub Actions：格式、lint、类型检查、单元测试、许可证、依赖审计、构建 + E2E、Docker 构建
 - 🟡 Docker Compose（Postgres + migrate + app + Caddy HTTPS）：已编写；开发机无 Docker，未在本机运行 `docker compose up`
 - 🟡 S3Provider：契约测试通过（mock SDK）；未连接真实存储桶验证

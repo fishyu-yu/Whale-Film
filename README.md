@@ -27,6 +27,8 @@ npm run dev
 
 打开 http://localhost:3000 ，用 `.env` 中的 `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` 登录后访问 `/admin`。
 
+> `prisma dev` 只适合单个开发进程。不要同时让 `npm run dev` 和 `npm start` 连接它；端到端测试或多进程场景请使用真实 PostgreSQL（见 [docs/deployment.md](docs/deployment.md)）。
+
 生产部署（Docker Compose + PostgreSQL + Caddy 自动 HTTPS）见 [docs/deployment.md](docs/deployment.md)。
 
 ## 常用命令
