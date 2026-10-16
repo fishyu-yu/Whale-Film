@@ -1,0 +1,15 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AuthForm } from "@/components/auth/auth-form";
+
+export const metadata: Metadata = { title: "登录" };
+
+export default function Page() {
+  return (
+    <div className="flex justify-center px-4 py-16">
+      <Suspense>
+        <AuthForm mode="login" />
+      </Suspense>
+    </div>
+  );
+}
