@@ -75,3 +75,6 @@ secrets/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# local agent/editor config
+/.claude/
