@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectPlaying, login } from "./helpers";
+import { ADMIN_STATE, expectPlaying } from "./helpers";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL;
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
@@ -35,8 +35,10 @@ async function deleteTitle(page: Page, titleUrl: string) {
   await page.waitForURL(/\/admin\/titles$/);
 }
 
+test.use({ storageState: ADMIN_STATE });
+
 test.beforeEach(async ({ page }) => {
-  await login(page, ADMIN_EMAIL!, ADMIN_PASSWORD!, "/admin");
+  await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin$/);
 });
 
