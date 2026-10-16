@@ -77,7 +77,12 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
       if (beacon && navigator.sendBeacon) {
         navigator.sendBeacon("/api/progress", new Blob([payload], { type: "application/json" }));
       } else {
-        void fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, keepalive: true });
+        void fetch("/api/progress", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          keepalive: true,
+        });
       }
     },
     [titleId, episodeId],
@@ -137,12 +142,16 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
     <div className="relative mx-auto w-full max-w-screen-xl overflow-hidden bg-black md:rounded-lg">
       <VideoPlayer title={label}>
         <VideoSkin style={{ width: "100%", aspectRatio: "16 / 9" }}>
-          {grant && (isHls ? <HlsJsVideo key={grant.attempt} {...common} /> : <Video key={grant.attempt} {...common} />)}
+          {grant &&
+            (isHls ? <HlsJsVideo key={grant.attempt} {...common} /> : <Video key={grant.attempt} {...common} />)}
         </VideoSkin>
       </VideoPlayer>
 
       {error && (
-        <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/85 p-6 text-center">
+        <div
+          role="alert"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/85 p-6 text-center"
+        >
           <AlertTriangleIcon className="size-10 text-primary" />
           <p className="max-w-md">{error}</p>
           <Button

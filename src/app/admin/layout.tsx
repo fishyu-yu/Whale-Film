@@ -4,7 +4,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { requireAdmin } from "@/server/session";
 
-export const metadata: Metadata = { title: { default: "管理后台", template: "%s · 管理后台" }, robots: { index: false } };
+export const metadata: Metadata = {
+  title: { default: "管理后台", template: "%s · 管理后台" },
+  robots: { index: false },
+};
 
 async function AdminGate({ children }: { children: React.ReactNode }) {
   await requireAdmin();

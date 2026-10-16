@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectPlaying, login } from "./helpers";
+import { ADMIN_STATE, expectPlaying } from "./helpers";
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL;
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
@@ -35,8 +35,10 @@ async function deleteTitle(page: Page, titleUrl: string) {
   await page.waitForURL(/\/admin\/titles$/);
 }
 
+test.use({ storageState: ADMIN_STATE });
+
 test.beforeEach(async ({ page }) => {
-  await login(page, ADMIN_EMAIL!, ADMIN_PASSWORD!, "/admin");
+  await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin$/);
 });
 
@@ -54,10 +56,12 @@ test("demo source validates and syncs", async ({ page }) => {
   await page.getByRole("link", { name: /Demo/ }).click();
   await page.getByRole("button", { name: "验证连接" }).click();
   await expect(page.getByText("已连接").first()).toBeVisible();
-  const before = await page.getByText("成功").count();
+  const newestJob = page.locator("[data-job-id]").first();
+  const before = await newestJob.getAttribute("data-job-id");
   await page.getByRole("button", { name: "同步并自动匹配" }).click();
-  // The page refreshes itself while the job runs.
-  await expect.poll(() => page.getByText("成功").count(), { timeout: 30_000 }).toBeGreaterThan(before);
+  // A new job appears at the top and the page refreshes itself until it finishes.
+  await expect.poll(() => newestJob.getAttribute("data-job-id"), { timeout: 30_000 }).not.toBe(before);
+  await expect(newestJob).toHaveAttribute("data-job-status", "SUCCEEDED", { timeout: 30_000 });
   await page.goto("/admin/sync");
   await expect(page.getByText("成功").first()).toBeVisible();
 });
@@ -77,7 +81,9 @@ test("broken file shows a playback error with retry", async ({ page }) => {
 });
 
 test("HLS stream plays through hls.js", async ({ page }) => {
-  const h264 = await page.evaluate(() => window.MediaSource?.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"'));
+  const h264 = await page.evaluate(() =>
+    window.MediaSource?.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"'),
+  );
   test.skip(!h264, "This browser build has no H.264 support (Playwright Chromium); HLS test streams are H.264");
   const url = await createMovieFor(page, `E2E HLS ${Date.now()}`, "Test/Mux.HLS.Test.Stream.m3u8");
   const slug = await page.getByRole("link", { name: "查看前台" }).getAttribute("href");

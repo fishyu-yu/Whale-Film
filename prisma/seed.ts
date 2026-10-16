@@ -39,7 +39,9 @@ async function seedAdmin() {
       emailVerified: true,
       role: "admin",
       // Better Auth's own hasher, so the account works with its sign-in flow.
-      accounts: { create: { id: randomUUID(), accountId: id, providerId: "credential", password: await hashPassword(password) } },
+      accounts: {
+        create: { id: randomUUID(), accountId: id, providerId: "credential", password: await hashPassword(password) },
+      },
     },
   });
   console.log(`· created admin ${email}`);
@@ -48,7 +50,9 @@ async function seedAdmin() {
 async function seedDemo() {
   let source = await db.mediaSource.findFirst({ where: { provider: "demo" } });
   if (!source) {
-    source = await db.mediaSource.create({ data: { name: "Demo · Blender Open Movies", provider: "demo", status: "CONNECTED" } });
+    source = await db.mediaSource.create({
+      data: { name: "Demo · Blender Open Movies", provider: "demo", status: "CONNECTED" },
+    });
     console.log("· created demo media source");
   }
 
@@ -68,7 +72,9 @@ async function seedDemo() {
     };
     const title = existing
       ? await db.title.update({ where: { id: existing.id }, data })
-      : await db.title.create({ data: { ...data, slug: await uniqueSlug(db, `${t.originalName ?? t.name} ${t.year}`) } });
+      : await db.title.create({
+          data: { ...data, slug: await uniqueSlug(db, `${t.originalName ?? t.name} ${t.year}`) },
+        });
 
     for (const ep of t.episodes ?? []) {
       const season = await db.season.upsert({
@@ -85,7 +91,11 @@ async function seedDemo() {
   }
 
   const job = await db.syncJob.create({ data: { sourceId: source.id } });
-  const stats = await runSyncJob(db, job.id, instantiateProvider("demo", { config: {}, secrets: {}, rootPath: source.rootPath }));
+  const stats = await runSyncJob(
+    db,
+    job.id,
+    instantiateProvider("demo", { config: {}, secrets: {}, rootPath: source.rootPath }),
+  );
   console.log(`· demo sync: ${stats.filesSeen} files, ${stats.filesAdded} new, ${stats.filesMatched} matched`);
 
   // Publish the curated demo titles that now have files. Titles created from
@@ -96,7 +106,10 @@ async function seedDemo() {
     select: { id: true },
   });
   for (const [i, t] of toPublish.entries()) {
-    await db.title.update({ where: { id: t.id }, data: { status: "PUBLISHED", publishedAt: new Date(Date.now() - i * 60_000) } });
+    await db.title.update({
+      where: { id: t.id },
+      data: { status: "PUBLISHED", publishedAt: new Date(Date.now() - i * 60_000) },
+    });
   }
   console.log(`· published ${toPublish.length} demo titles`);
 }

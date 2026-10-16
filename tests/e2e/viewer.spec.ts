@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectPlaying, register, uniqueEmail } from "./helpers";
+import { expectPlaying, register, uniqueEmail, VIEWER_STATE } from "./helpers";
 
 test("catalog pages render published demo titles", async ({ page }) => {
   await page.goto("/");
@@ -36,7 +36,9 @@ test("viewer can play, resume, favourite and see history", async ({ page }) => {
     .toBeGreaterThanOrEqual(Math.floor(saved) - 1);
 
   await page.goto("/title/sintel-2010");
+  const saved2 = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/title/sintel-2010"));
   await page.getByRole("button", { name: "收藏" }).click();
+  await saved2;
   await expect(page.getByRole("button", { name: "已收藏" })).toBeVisible();
   await page.goto("/favorites");
   await expect(page.getByRole("link", { name: /辛特尔/ })).toBeVisible();
@@ -47,17 +49,19 @@ test("viewer can play, resume, favourite and see history", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "继续观看" })).toBeVisible();
 });
 
-test("series episodes are selectable and play", async ({ page }) => {
-  await register(page, uniqueEmail("series"));
-  await page.goto("/title/caminandes-2013");
-  await expect(page.getByRole("heading", { name: "第 1 季" })).toBeVisible();
-  await page.getByRole("link", { name: /Gran Dillama/ }).click();
-  await expect(page.getByRole("heading", { name: /S1E2/ })).toBeVisible();
-  await expectPlaying(page, 1);
-});
+test.describe("signed-in viewer", () => {
+  test.use({ storageState: VIEWER_STATE });
 
-test("non-admins cannot open the admin area", async ({ page }) => {
-  await register(page, uniqueEmail("nonadmin"));
-  await page.goto("/admin");
-  await expect(page).toHaveURL(/\/$/);
+  test("series episodes are selectable and play", async ({ page }) => {
+    await page.goto("/title/caminandes-2013");
+    await expect(page.getByRole("heading", { name: "第 1 季" })).toBeVisible();
+    await page.getByRole("link", { name: /Gran Dillama/ }).click();
+    await expect(page.getByRole("heading", { name: /S1E2/ })).toBeVisible();
+    await expectPlaying(page, 1);
+  });
+
+  test("non-admins cannot open the admin area", async ({ page }) => {
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/$/);
+  });
 });

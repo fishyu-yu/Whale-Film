@@ -37,7 +37,13 @@ export async function BrowseView({
       <h1 className="text-2xl font-bold tracking-tight md:text-3xl">{heading}</h1>
       <Form action={action} className="flex flex-wrap items-center gap-2">
         {(showQuery || q) && (
-          <Input name="q" defaultValue={q} placeholder="搜索片名或简介" className="w-full sm:w-72" autoFocus={showQuery} />
+          <Input
+            name="q"
+            defaultValue={q}
+            placeholder="搜索片名或简介"
+            className="w-full sm:w-72"
+            autoFocus={showQuery}
+          />
         )}
         <select name="genre" defaultValue={genre ?? ""} className={selectClass} aria-label="类型">
           <option value="">全部类型</option>
@@ -47,7 +53,15 @@ export async function BrowseView({
             </option>
           ))}
         </select>
-        <Input name="year" type="number" min={1880} max={2200} defaultValue={year} placeholder="年份" className="w-24" />
+        <Input
+          name="year"
+          type="number"
+          min={1880}
+          max={2200}
+          defaultValue={year}
+          placeholder="年份"
+          className="w-24"
+        />
         <select name="sort" defaultValue={sort} className={selectClass} aria-label="排序">
           <option value="new">最新上线</option>
           <option value="year">年份</option>

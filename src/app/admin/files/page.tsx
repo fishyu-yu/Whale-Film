@@ -57,7 +57,13 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
         name: true,
         year: true,
         type: true,
-        seasons: { orderBy: { number: "asc" }, select: { number: true, episodes: { orderBy: { number: "asc" }, select: { id: true, number: true, name: true } } } },
+        seasons: {
+          orderBy: { number: "asc" },
+          select: {
+            number: true,
+            episodes: { orderBy: { number: "asc" }, select: { id: true, number: true, name: true } },
+          },
+        },
       },
     }),
   ]);
@@ -66,7 +72,10 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
     t.type === "MOVIE"
       ? [{ value: `title:${t.id}`, label: `${t.name}${t.year ? ` (${t.year})` : ""}` }]
       : t.seasons.flatMap((s) =>
-          s.episodes.map((e) => ({ value: `episode:${e.id}`, label: `${t.name} S${s.number}E${e.number}${e.name ? ` ${e.name}` : ""}` })),
+          s.episodes.map((e) => ({
+            value: `episode:${e.id}`,
+            label: `${t.name} S${s.number}E${e.number}${e.name ? ` ${e.name}` : ""}`,
+          })),
         ),
   );
 
@@ -75,13 +84,21 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
       <PageHeader title="文件索引" description="同步得到的媒体文件。将文件关联到电影或剧集的某一集后即可播放。" />
       <Form action="/admin/files" className="mb-4 flex flex-wrap gap-2">
         <Input name="q" defaultValue={q} placeholder="按路径搜索" className="w-56" />
-        <select name="filter" defaultValue={filter} className="h-9 rounded-md border border-input bg-transparent px-3 text-sm [&>option]:bg-popover">
+        <select
+          name="filter"
+          defaultValue={filter}
+          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm [&>option]:bg-popover"
+        >
           <option value="">全部</option>
           <option value="unmapped">未关联</option>
           <option value="mapped">已关联</option>
           <option value="missing">缺失</option>
         </select>
-        <select name="source" defaultValue={sourceId} className="h-9 rounded-md border border-input bg-transparent px-3 text-sm [&>option]:bg-popover">
+        <select
+          name="source"
+          defaultValue={sourceId}
+          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm [&>option]:bg-popover"
+        >
           <option value="">全部来源</option>
           {sources.map((s) => (
             <option key={s.id} value={s.id}>
@@ -116,7 +133,14 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
                     </option>
                   ))}
                 </select>
-                <Input name="priority" type="number" defaultValue={f.priority} className="h-8 w-20" aria-label="优先级" title="数值越小越优先播放" />
+                <Input
+                  name="priority"
+                  type="number"
+                  defaultValue={f.priority}
+                  className="h-8 w-20"
+                  aria-label="优先级"
+                  title="数值越小越优先播放"
+                />
                 <SubmitButton size="sm" variant="secondary">
                   保存
                 </SubmitButton>
@@ -131,7 +155,9 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
           );
         })}
       </div>
-      {files.length === 300 && <p className="mt-2 text-xs text-muted-foreground">仅显示前 300 条，请使用筛选缩小范围。</p>}
+      {files.length === 300 && (
+        <p className="mt-2 text-xs text-muted-foreground">仅显示前 300 条，请使用筛选缩小范围。</p>
+      )}
     </div>
   );
 }

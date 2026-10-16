@@ -1,0 +1,10 @@
+node_modules
+.next
+src/generated
+src/components/ui
+prisma/migrations
+package-lock.json
+THIRD_PARTY_NOTICES.md
+test-results
+playwright-report
+docs/THIRD_PARTY_LICENSES.md

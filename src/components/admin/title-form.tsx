@@ -6,7 +6,17 @@ import { SubmitButton } from "./submit-button";
 
 const selectClass = "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm [&>option]:bg-popover";
 
-function Field({ label, htmlFor, children, hint }: { label: string; htmlFor: string; children: React.ReactNode; hint?: string }) {
+function Field({
+  label,
+  htmlFor,
+  children,
+  hint,
+}: {
+  label: string;
+  htmlFor: string;
+  children: React.ReactNode;
+  hint?: string;
+}) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={htmlFor}>{label}</Label>
@@ -38,14 +48,27 @@ export function TitleFields({ title }: { title?: Title }) {
           <Input id="year" name="year" type="number" min={1880} max={2200} defaultValue={title?.year ?? ""} />
         </Field>
         <Field label="时长（分钟）" htmlFor="runtimeMin">
-          <Input id="runtimeMin" name="runtimeMin" type="number" min={1} max={1000} defaultValue={title?.runtimeMin ?? ""} />
+          <Input
+            id="runtimeMin"
+            name="runtimeMin"
+            type="number"
+            min={1}
+            max={1000}
+            defaultValue={title?.runtimeMin ?? ""}
+          />
         </Field>
       </div>
       <Field label="类型标签" htmlFor="genres" hint="用逗号分隔，例如：动画, 奇幻">
         <Input id="genres" name="genres" defaultValue={title?.genres.join(", ")} />
       </Field>
       <div className="flex items-center gap-2 pt-6">
-        <input id="isAnime" name="isAnime" type="checkbox" defaultChecked={title?.isAnime} className="size-4 accent-primary" />
+        <input
+          id="isAnime"
+          name="isAnime"
+          type="checkbox"
+          defaultChecked={title?.isAnime}
+          className="size-4 accent-primary"
+        />
         <Label htmlFor="isAnime">归入“动漫”分类</Label>
       </div>
       <div className="md:col-span-2">

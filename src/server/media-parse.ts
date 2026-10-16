@@ -1,4 +1,4 @@
-import { filenameParse } from "@ctrl/video-filename-parser";
+import { filenameParse, type ParsedFilename, type ParsedShow } from "@ctrl/video-filename-parser";
 
 // Release-name parsing is delegated to @ctrl/video-filename-parser (MIT).
 // This module only adapts its output to CineFlow's movie/episode model.
@@ -19,7 +19,7 @@ export function parseMediaPath(path: string): ParsedMedia {
   // The parser must be told whether a name is TV; with the hint on it reads a
   // plain year ("Movie.2008") as S20E08. Only use it for explicit markers.
   const tv = EPISODE_MARKER.test(base) ? filenameParse(base, true) : null;
-  if (tv && "isTv" in tv && tv.isTv && tv.seasons?.length && tv.episodeNumbers?.length && tv.title) {
+  if (tv && isShow(tv) && tv.seasons?.length && tv.episodeNumbers?.length && tv.title) {
     return {
       kind: "episode",
       title: tv.title.trim(),
@@ -43,6 +43,10 @@ export function parseMediaPath(path: string): ParsedMedia {
   return { kind: "unknown", title: (movie.title || base).replace(/[._]+/g, " ").trim() };
 }
 
+function isShow(p: ParsedFilename): p is ParsedShow {
+  return "isTv" in p && p.isTv === true;
+}
+
 function toYear(y: string | number | null | undefined): number | undefined {
   const n = Number(y);
   return Number.isInteger(n) && n > 1880 && n < 2200 ? n : undefined;
@@ -64,7 +68,13 @@ export function slugify(s: string): string {
   return slug || "title";
 }
 
-export type MatchCandidate = { id: string; name: string; originalName?: string | null; year?: number | null; type: "MOVIE" | "SERIES" };
+export type MatchCandidate = {
+  id: string;
+  name: string;
+  originalName?: string | null;
+  year?: number | null;
+  type: "MOVIE" | "SERIES";
+};
 
 /** Picks the best catalog title for a parsed file, or null. */
 export function findMatch(parsed: ParsedMedia, candidates: MatchCandidate[]): MatchCandidate | null {
@@ -72,7 +82,9 @@ export function findMatch(parsed: ParsedMedia, candidates: MatchCandidate[]): Ma
   const wantType = parsed.kind === "movie" ? "MOVIE" : "SERIES";
   const key = normalizeTitle(parsed.title);
   const sameName = candidates.filter(
-    (c) => c.type === wantType && (normalizeTitle(c.name) === key || (c.originalName && normalizeTitle(c.originalName) === key)),
+    (c) =>
+      c.type === wantType &&
+      (normalizeTitle(c.name) === key || (c.originalName && normalizeTitle(c.originalName) === key)),
   );
   if (sameName.length === 0) return null;
   if (parsed.year) {

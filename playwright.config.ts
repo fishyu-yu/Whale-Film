@@ -16,7 +16,10 @@ export default defineConfig({
     trace: "retain-on-failure",
     launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "setup", testMatch: /auth\.setup\.ts/ },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, dependencies: ["setup"] },
+  ],
   // Reuses a running `npm run dev`/`npm start`; otherwise starts the production server.
   webServer: {
     command: "npm run start",

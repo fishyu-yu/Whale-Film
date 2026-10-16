@@ -24,7 +24,11 @@ describe("parseMediaPath", () => {
   });
 
   it("falls back to a 'Name (Year)' parent folder", () => {
-    expect(parseMediaPath("Movies/Sintel (2010)/movie.mp4")).toMatchObject({ kind: "movie", title: "Sintel", year: 2010 });
+    expect(parseMediaPath("Movies/Sintel (2010)/movie.mp4")).toMatchObject({
+      kind: "movie",
+      title: "Sintel",
+      year: 2010,
+    });
   });
 
   it("reports unknown files instead of guessing", () => {

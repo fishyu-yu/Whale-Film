@@ -8,7 +8,14 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { z } from "zod";
-import { mimeFromName, ProviderError, type MediaProvider, type ProviderContext, type ProviderDefinition, type ProviderFile } from "./types";
+import {
+  mimeFromName,
+  ProviderError,
+  type MediaProvider,
+  type ProviderContext,
+  type ProviderDefinition,
+  type ProviderFile,
+} from "./types";
 
 // S3-compatible object storage (AWS S3, Cloudflare R2, Backblaze B2, Wasabi,
 // self-hosted Garage/SeaweedFS, ...). All protocol work is done by the official
@@ -18,7 +25,10 @@ import { mimeFromName, ProviderError, type MediaProvider, type ProviderContext, 
 const configSchema = z.object({
   bucket: z.string().min(1),
   region: z.string().min(1).default("auto"),
-  endpoint: z.url().optional().or(z.literal("").transform(() => undefined)),
+  endpoint: z
+    .url()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   forcePathStyle: z.coerce.boolean().optional(),
 });
 
@@ -55,7 +65,12 @@ export const s3Provider: ProviderDefinition<S3Config, S3Secrets> = {
   fields: [
     { name: "bucket", label: "Bucket", required: true },
     { name: "region", label: "Region", placeholder: "auto / us-east-1" },
-    { name: "endpoint", label: "Endpoint URL", placeholder: "https://<account>.r2.cloudflarestorage.com", help: "Leave empty for AWS S3." },
+    {
+      name: "endpoint",
+      label: "Endpoint URL",
+      placeholder: "https://<account>.r2.cloudflarestorage.com",
+      help: "Leave empty for AWS S3.",
+    },
     { name: "forcePathStyle", label: "Path-style addressing (true/false)", placeholder: "false" },
     { name: "accessKeyId", label: "Access key ID", secret: true, required: true },
     { name: "secretAccessKey", label: "Secret access key", secret: true, required: true },
@@ -70,94 +85,97 @@ export function createS3MediaProvider(
   { config, secrets, rootPath }: ProviderContext<S3Config, S3Secrets>,
   client?: S3Client,
 ): MediaProvider {
-    const s3 =
-      client ??
-      new S3Client({
-        region: config.region || "auto",
-        endpoint: config.endpoint,
-        forcePathStyle: config.forcePathStyle,
-        credentials: { accessKeyId: secrets.accessKeyId, secretAccessKey: secrets.secretAccessKey },
-      });
-    const rootPrefix = normalizePrefix(rootPath);
-
-    const toFile = (key: string, size?: number, modifiedAt?: Date): ProviderFile => ({
-      key,
-      name: key.split("/").pop()!,
-      path: key.slice(rootPrefix.length),
-      size,
-      mimeType: mimeFromName(key),
-      modifiedAt,
+  const s3 =
+    client ??
+    new S3Client({
+      region: config.region || "auto",
+      endpoint: config.endpoint,
+      forcePathStyle: config.forcePathStyle,
+      credentials: { accessKeyId: secrets.accessKeyId, secretAccessKey: secrets.secretAccessKey },
     });
+  const rootPrefix = normalizePrefix(rootPath);
 
-    const wrap = (err: unknown): never => {
-      const e = err as { name?: string; message?: string; $metadata?: { httpStatusCode?: number } };
-      const status = e.$metadata?.httpStatusCode;
-      if (status === 404 || e.name === "NotFound" || e.name === "NoSuchKey") throw new ProviderError("Object not found", "NOT_FOUND");
-      if (status === 401 || status === 403) throw new ProviderError("Access denied by storage service", "AUTH");
-      throw new ProviderError(e.message ?? "S3 request failed", "UPSTREAM");
-    };
+  const toFile = (key: string, size?: number, modifiedAt?: Date): ProviderFile => ({
+    key,
+    name: key.split("/").pop()!,
+    path: key.slice(rootPrefix.length),
+    size,
+    mimeType: mimeFromName(key),
+    modifiedAt,
+  });
 
-    return {
-      getCapabilities: () => s3Provider.capabilities,
-      async validateConnection() {
+  const wrap = (err: unknown): never => {
+    const e = err as { name?: string; message?: string; $metadata?: { httpStatusCode?: number } };
+    const status = e.$metadata?.httpStatusCode;
+    if (status === 404 || e.name === "NotFound" || e.name === "NoSuchKey")
+      throw new ProviderError("Object not found", "NOT_FOUND");
+    if (status === 401 || status === 403) throw new ProviderError("Access denied by storage service", "AUTH");
+    throw new ProviderError(e.message ?? "S3 request failed", "UPSTREAM");
+  };
+
+  return {
+    getCapabilities: () => s3Provider.capabilities,
+    async validateConnection() {
+      try {
+        await s3.send(new HeadBucketCommand({ Bucket: config.bucket }));
+        return { ok: true, message: `Bucket "${config.bucket}" reachable` };
+      } catch (err) {
         try {
-          await s3.send(new HeadBucketCommand({ Bucket: config.bucket }));
-          return { ok: true, message: `Bucket "${config.bucket}" reachable` };
-        } catch (err) {
-          try {
-            wrap(err);
-          } catch (e) {
-            return { ok: false, message: (e as Error).message };
-          }
-          return { ok: false, message: "Unknown error" };
-        }
-      },
-      async listFiles(options) {
-        const prefix = normalizePrefix(rootPath, options?.path ?? "");
-        const out: ProviderFile[] = [];
-        let token: string | undefined;
-        try {
-          do {
-            const res: ListObjectsV2CommandOutput = await s3.send(
-              new ListObjectsV2Command({
-                Bucket: config.bucket,
-                Prefix: prefix,
-                ContinuationToken: token,
-                Delimiter: options?.recursive === false ? "/" : undefined,
-              }),
-            );
-            for (const obj of res.Contents ?? []) {
-              if (!obj.Key || obj.Key.endsWith("/") || !mimeFromName(obj.Key)) continue;
-              out.push(toFile(obj.Key, obj.Size, obj.LastModified));
-            }
-            token = res.IsTruncated ? res.NextContinuationToken : undefined;
-          } while (token && out.length < MAX_LIST);
-        } catch (err) {
           wrap(err);
+        } catch (e) {
+          return { ok: false, message: (e as Error).message };
         }
-        return out;
-      },
-      async getFileInfo(key) {
-        if (!key.startsWith(rootPrefix)) return null;
-        try {
-          const res = await s3.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }));
-          return { ...toFile(key, res.ContentLength, res.LastModified), mimeType: mimeFromName(key) ?? res.ContentType };
-        } catch (err) {
-          if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) return null;
-          return wrap(err);
-        }
-      },
-      async getPlaybackSource(key, { ttlSec }) {
-        if (!key.startsWith(rootPrefix)) throw new ProviderError("Key outside source root", "NOT_FOUND");
-        const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: config.bucket, Key: key }), { expiresIn: ttlSec });
-        return {
-          url,
-          mimeType: mimeFromName(key) ?? "video/mp4",
-          expiresAt: new Date(Date.now() + ttlSec * 1000),
-        };
-      },
-      async disconnect() {
-        s3.destroy();
-      },
-    };
+        return { ok: false, message: "Unknown error" };
+      }
+    },
+    async listFiles(options) {
+      const prefix = normalizePrefix(rootPath, options?.path ?? "");
+      const out: ProviderFile[] = [];
+      let token: string | undefined;
+      try {
+        do {
+          const res: ListObjectsV2CommandOutput = await s3.send(
+            new ListObjectsV2Command({
+              Bucket: config.bucket,
+              Prefix: prefix,
+              ContinuationToken: token,
+              Delimiter: options?.recursive === false ? "/" : undefined,
+            }),
+          );
+          for (const obj of res.Contents ?? []) {
+            if (!obj.Key || obj.Key.endsWith("/") || !mimeFromName(obj.Key)) continue;
+            out.push(toFile(obj.Key, obj.Size, obj.LastModified));
+          }
+          token = res.IsTruncated ? res.NextContinuationToken : undefined;
+        } while (token && out.length < MAX_LIST);
+      } catch (err) {
+        wrap(err);
+      }
+      return out;
+    },
+    async getFileInfo(key) {
+      if (!key.startsWith(rootPrefix)) return null;
+      try {
+        const res = await s3.send(new HeadObjectCommand({ Bucket: config.bucket, Key: key }));
+        return { ...toFile(key, res.ContentLength, res.LastModified), mimeType: mimeFromName(key) ?? res.ContentType };
+      } catch (err) {
+        if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) return null;
+        return wrap(err);
+      }
+    },
+    async getPlaybackSource(key, { ttlSec }) {
+      if (!key.startsWith(rootPrefix)) throw new ProviderError("Key outside source root", "NOT_FOUND");
+      const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: config.bucket, Key: key }), {
+        expiresIn: ttlSec,
+      });
+      return {
+        url,
+        mimeType: mimeFromName(key) ?? "video/mp4",
+        expiresAt: new Date(Date.now() + ttlSec * 1000),
+      };
+    },
+    async disconnect() {
+      s3.destroy();
+    },
+  };
 }
