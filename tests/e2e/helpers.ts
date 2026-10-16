@@ -1,5 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
+export const ADMIN_STATE = "playwright/.auth/admin.json";
+export const VIEWER_STATE = "playwright/.auth/viewer.json";
+
 export function uniqueEmail(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@cineflow.test`;
 }

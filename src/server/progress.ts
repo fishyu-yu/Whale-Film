@@ -5,7 +5,11 @@ export function isCompleted(positionSec: number, durationSec: number | null | un
 }
 
 /** Position to resume from: restart finished items and ignore the first few seconds. */
-export function resumePosition(positionSec: number, durationSec: number | null | undefined, completed: boolean): number {
+export function resumePosition(
+  positionSec: number,
+  durationSec: number | null | undefined,
+  completed: boolean,
+): number {
   if (completed || positionSec < 5) return 0;
   if (durationSec && positionSec > durationSec - 5) return 0;
   return positionSec;

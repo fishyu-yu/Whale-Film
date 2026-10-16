@@ -31,9 +31,7 @@ export type PlaybackSource = {
   expiresAt?: Date;
 };
 
-export type ConnectionResult =
-  | { ok: true; message?: string }
-  | { ok: false; unsupported?: boolean; message: string };
+export type ConnectionResult = { ok: true; message?: string } | { ok: false; unsupported?: boolean; message: string };
 
 export type ListFilesOptions = {
   /** Path relative to the source root. Defaults to the root. */

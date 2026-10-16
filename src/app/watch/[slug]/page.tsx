@@ -53,7 +53,14 @@ export default async function WatchPage({ params, searchParams }: PageProps<"/wa
         </Link>
         <h1 className="truncate text-sm font-medium md:text-base">{label}</h1>
       </div>
-      <Player key={episodeId ?? title.id} titleId={title.id} episodeId={episodeId} label={label} startAt={startAt} next={next} />
+      <Player
+        key={episodeId ?? title.id}
+        titleId={title.id}
+        episodeId={episodeId}
+        label={label}
+        startAt={startAt}
+        next={next}
+      />
       {title.credit && (
         <p className="mx-auto max-w-screen-xl px-4 text-xs text-muted-foreground md:px-0">来源与版权：{title.credit}</p>
       )}

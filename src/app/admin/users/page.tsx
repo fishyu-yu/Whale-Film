@@ -70,7 +70,11 @@ export default async function UsersPage({ searchParams }: PageProps<"/admin/user
                   ) : (
                     <div className="flex justify-end gap-2">
                       <form action={setUserRole.bind(null, u.id, admin ? "user" : "admin")}>
-                        <SubmitButton size="sm" variant="outline" confirm={admin ? "撤销管理员权限？" : "授予管理员权限？"}>
+                        <SubmitButton
+                          size="sm"
+                          variant="outline"
+                          confirm={admin ? "撤销管理员权限？" : "授予管理员权限？"}
+                        >
                           {admin ? "设为用户" : "设为管理员"}
                         </SubmitButton>
                       </form>

@@ -13,7 +13,10 @@ export default async function AdminDashboard() {
     db.mediaFile.count({ where: { missing: false } }),
     db.mediaFile.count({ where: { missing: false, titleId: null } }),
     db.mediaFile.count({ where: { missing: true } }),
-    db.mediaSource.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, provider: true, status: true, enabled: true } }),
+    db.mediaSource.findMany({
+      orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, provider: true, status: true, enabled: true },
+    }),
     db.user.count(),
     db.syncJob.findMany({ orderBy: { createdAt: "desc" }, take: 5, include: { source: { select: { name: true } } } }),
   ]);
@@ -50,9 +53,17 @@ export default async function AdminDashboard() {
           <CardContent className="space-y-2">
             {sources.length === 0 && <p className="text-sm text-muted-foreground">尚未配置媒体来源。</p>}
             {sources.map((s) => (
-              <Link key={s.id} href={`/admin/sources/${s.id}`} className="flex items-center justify-between rounded-md p-2 hover:bg-white/5">
+              <Link
+                key={s.id}
+                href={`/admin/sources/${s.id}`}
+                className="flex items-center justify-between rounded-md p-2 hover:bg-white/5"
+              >
                 <span>
-                  {s.name} <span className="text-xs text-muted-foreground">({s.provider}{s.enabled ? "" : "，已停用"})</span>
+                  {s.name}{" "}
+                  <span className="text-xs text-muted-foreground">
+                    ({s.provider}
+                    {s.enabled ? "" : "，已停用"})
+                  </span>
                 </span>
                 <StatusBadge status={s.status} />
               </Link>

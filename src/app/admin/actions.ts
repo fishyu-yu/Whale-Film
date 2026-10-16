@@ -96,7 +96,12 @@ export async function setTitleStatus(id: string, status: "DRAFT" | "PUBLISHED" |
     where: { id },
     data: { status: s, publishedAt: s === "PUBLISHED" ? (current.publishedAt ?? new Date()) : current.publishedAt },
   });
-  await audit(admin.id, `title.${s === "PUBLISHED" ? "publish" : s === "ARCHIVED" ? "archive" : "unpublish"}`, "Title", id);
+  await audit(
+    admin.id,
+    `title.${s === "PUBLISHED" ? "publish" : s === "ARCHIVED" ? "archive" : "unpublish"}`,
+    "Title",
+    id,
+  );
   refresh();
 }
 
@@ -165,7 +170,10 @@ export async function mapFile(fileId: string, _: ActionState, fd: FormData): Pro
     if (!t || t.type !== "MOVIE") return fail("请选择电影，剧集请选择具体某一集");
     titleId = t.id;
   } else if (target.startsWith("episode:")) {
-    const ep = await db.episode.findUnique({ where: { id: target.slice(8) }, select: { id: true, season: { select: { titleId: true } } } });
+    const ep = await db.episode.findUnique({
+      where: { id: target.slice(8) },
+      select: { id: true, season: { select: { titleId: true } } },
+    });
     if (!ep) return fail("剧集不存在");
     titleId = ep.season.titleId;
     episodeId = ep.id;
@@ -173,7 +181,10 @@ export async function mapFile(fileId: string, _: ActionState, fd: FormData): Pro
     return fail("无效的映射目标");
   }
   const priority = Number(str(fd, "priority") || 0);
-  await db.mediaFile.update({ where: { id: fileId }, data: { titleId, episodeId, priority: Number.isFinite(priority) ? priority : 0 } });
+  await db.mediaFile.update({
+    where: { id: fileId },
+    data: { titleId, episodeId, priority: Number.isFinite(priority) ? priority : 0 },
+  });
   await audit(admin.id, titleId ? "file.map" : "file.unmap", "MediaFile", fileId, { titleId, episodeId });
   refresh();
   return { ok: true, message: titleId ? "已关联" : "已取消关联" };
@@ -225,7 +236,7 @@ export async function createSource(_: ActionState, fd: FormData): Promise<Action
       secrets: Object.keys(secrets).length ? encryptJson(s.data) : null,
       rootPath: str(fd, "rootPath"),
       status: def.capabilities.supported ? "UNVERIFIED" : "UNSUPPORTED",
-      statusMessage: def.capabilities.supported ? null : def.capabilities.note ?? null,
+      statusMessage: def.capabilities.supported ? null : (def.capabilities.note ?? null),
     },
   });
   await audit(admin.id, "source.create", "MediaSource", source.id, { name, provider: def.id });
@@ -302,7 +313,10 @@ export async function startSync(sourceId: string, autoMatchFiles = true) {
     } catch (err) {
       logger.error({ err, jobId: job.id }, "sync job failed");
       await db.syncJob
-        .updateMany({ where: { id: job.id, status: { in: ["QUEUED", "RUNNING"] } }, data: { status: "FAILED", error: (err as Error).message, finishedAt: new Date() } })
+        .updateMany({
+          where: { id: job.id, status: { in: ["QUEUED", "RUNNING"] } },
+          data: { status: "FAILED", error: (err as Error).message, finishedAt: new Date() },
+        })
         .catch(() => {});
     }
   });

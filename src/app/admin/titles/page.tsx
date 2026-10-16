@@ -12,7 +12,8 @@ export const metadata = { title: "影视作品" };
 
 export default async function AdminTitles({ searchParams }: PageProps<"/admin/titles">) {
   const sp = await searchParams;
-  const status = typeof sp.status === "string" && ["DRAFT", "PUBLISHED", "ARCHIVED"].includes(sp.status) ? sp.status : undefined;
+  const status =
+    typeof sp.status === "string" && ["DRAFT", "PUBLISHED", "ARCHIVED"].includes(sp.status) ? sp.status : undefined;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const where: Prisma.TitleWhereInput = {
     ...(status ? { status: status as "DRAFT" | "PUBLISHED" | "ARCHIVED" } : {}),
@@ -38,7 +39,11 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
       />
       <Form action="/admin/titles" className="mb-4 flex flex-wrap gap-2">
         <Input name="q" defaultValue={q} placeholder="搜索名称" className="w-56" />
-        <select name="status" defaultValue={status ?? ""} className="h-9 rounded-md border border-input bg-transparent px-3 text-sm [&>option]:bg-popover">
+        <select
+          name="status"
+          defaultValue={status ?? ""}
+          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm [&>option]:bg-popover"
+        >
           <option value="">全部状态</option>
           <option value="DRAFT">草稿</option>
           <option value="PUBLISHED">已发布</option>

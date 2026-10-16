@@ -32,7 +32,9 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
   const def = getProviderDefinition(source.provider);
   const caps = def.capabilities;
   const busy = source.syncJobs.some((j) => j.status === "QUEUED" || j.status === "RUNNING");
-  const [unmapped] = await Promise.all([db.mediaFile.count({ where: { sourceId: id, titleId: null, missing: false } })]);
+  const [unmapped] = await Promise.all([
+    db.mediaFile.count({ where: { sourceId: id, titleId: null, missing: false } }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -127,9 +129,19 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
                 <Input id="rootPath" name="rootPath" defaultValue={source.rootPath} />
               </div>
             </div>
-            <ProviderFields fields={def.fields} values={source.config as Record<string, unknown>} hasSecrets={!!source.secrets} />
+            <ProviderFields
+              fields={def.fields}
+              values={source.config as Record<string, unknown>}
+              hasSecrets={!!source.secrets}
+            />
             <div className="flex items-center gap-2">
-              <input id="enabled" name="enabled" type="checkbox" defaultChecked={source.enabled} className="size-4 accent-primary" />
+              <input
+                id="enabled"
+                name="enabled"
+                type="checkbox"
+                defaultChecked={source.enabled}
+                className="size-4 accent-primary"
+              />
               <Label htmlFor="enabled">启用（停用后其文件不可播放）</Label>
             </div>
             <SubmitButton>保存</SubmitButton>
@@ -144,7 +156,7 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
         <CardContent className="space-y-2 text-sm">
           {source.syncJobs.length === 0 && <p className="text-muted-foreground">暂无。</p>}
           {source.syncJobs.map((j) => (
-            <div key={j.id} className="flex flex-wrap items-center gap-3">
+            <div key={j.id} data-job-id={j.id} data-job-status={j.status} className="flex flex-wrap items-center gap-3">
               <StatusBadge status={j.status} />
               <span>
                 发现 {j.filesSeen} · 新增 {j.filesAdded} · 缺失 {j.filesMissing} · 匹配 {j.filesMatched}
