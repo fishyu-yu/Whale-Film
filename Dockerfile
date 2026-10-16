@@ -16,6 +16,10 @@ RUN npm ci --no-audit --no-fund
 FROM deps AS build
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
+# Placeholders so Better Auth initialises quietly while routes are prerendered.
+# Not used at runtime: the runner stage starts from a fresh image.
+ENV BETTER_AUTH_SECRET=build-time-placeholder-not-a-secret-0000000000 \
+    BETTER_AUTH_URL=http://localhost:3000
 RUN npm run build
 
 FROM deps AS migrate
