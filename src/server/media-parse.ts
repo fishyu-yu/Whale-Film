@@ -1,4 +1,4 @@
-import { filenameParse } from "@ctrl/video-filename-parser";
+import { filenameParse, type ParsedFilename, type ParsedShow } from "@ctrl/video-filename-parser";
 
 // Release-name parsing is delegated to @ctrl/video-filename-parser (MIT).
 // This module only adapts its output to CineFlow's movie/episode model.
@@ -19,7 +19,7 @@ export function parseMediaPath(path: string): ParsedMedia {
   // The parser must be told whether a name is TV; with the hint on it reads a
   // plain year ("Movie.2008") as S20E08. Only use it for explicit markers.
   const tv = EPISODE_MARKER.test(base) ? filenameParse(base, true) : null;
-  if (tv && "isTv" in tv && tv.isTv && tv.seasons?.length && tv.episodeNumbers?.length && tv.title) {
+  if (tv && isShow(tv) && tv.seasons?.length && tv.episodeNumbers?.length && tv.title) {
     return {
       kind: "episode",
       title: tv.title.trim(),
@@ -41,6 +41,10 @@ export function parseMediaPath(path: string): ParsedMedia {
   if (folderMatch) return { kind: "movie", title: folderMatch[1].trim(), year: Number(folderMatch[2]) };
 
   return { kind: "unknown", title: (movie.title || base).replace(/[._]+/g, " ").trim() };
+}
+
+function isShow(p: ParsedFilename): p is ParsedShow {
+  return "isTv" in p && p.isTv === true;
 }
 
 function toYear(y: string | number | null | undefined): number | undefined {
