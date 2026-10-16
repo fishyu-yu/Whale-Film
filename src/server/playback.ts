@@ -16,8 +16,15 @@ export type PlaybackGrant = {
  * and returns a short-lived, same-origin stream URL. The stream route then
  * redirects to the provider, so video bytes never pass through CineFlow.
  */
-export async function grantPlayback(userId: string, titleId: string, episodeId?: string | null): Promise<PlaybackGrant | null> {
-  const title = await db.title.findFirst({ where: { id: titleId, status: "PUBLISHED" }, select: { id: true, type: true } });
+export async function grantPlayback(
+  userId: string,
+  titleId: string,
+  episodeId?: string | null,
+): Promise<PlaybackGrant | null> {
+  const title = await db.title.findFirst({
+    where: { id: titleId, status: "PUBLISHED" },
+    select: { id: true, type: true },
+  });
   if (!title) return null;
   if (title.type === "SERIES" && !episodeId) return null;
 

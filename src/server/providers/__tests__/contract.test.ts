@@ -18,10 +18,22 @@ describe.each(PROVIDERS.map((p) => [p.id, p] as const))("provider %s: shape", (_
   });
 
   it("creates an instance with every contract method", () => {
-    const p: MediaProvider = def.capabilities.requiresCredentials && def.capabilities.supported
-      ? def.create({ config: { bucket: "b", region: "auto" }, secrets: { accessKeyId: "a", secretAccessKey: "s" }, rootPath: "" })
-      : def.create({ config: {}, secrets: {}, rootPath: "" });
-    for (const m of ["getCapabilities", "validateConnection", "listFiles", "getFileInfo", "getPlaybackSource", "disconnect"] as const) {
+    const p: MediaProvider =
+      def.capabilities.requiresCredentials && def.capabilities.supported
+        ? def.create({
+            config: { bucket: "b", region: "auto" },
+            secrets: { accessKeyId: "a", secretAccessKey: "s" },
+            rootPath: "",
+          })
+        : def.create({ config: {}, secrets: {}, rootPath: "" });
+    for (const m of [
+      "getCapabilities",
+      "validateConnection",
+      "listFiles",
+      "getFileInfo",
+      "getPlaybackSource",
+      "disconnect",
+    ] as const) {
       expect(typeof p[m]).toBe("function");
     }
   });
@@ -65,7 +77,11 @@ describe("S3Provider (mocked AWS SDK)", () => {
   afterEach(() => s3Mock.reset());
   const make = (rootPath = "library") =>
     createS3MediaProvider(
-      { config: { bucket: "media", region: "us-east-1" }, secrets: { accessKeyId: "AKIAEXAMPLE", secretAccessKey: "secret" }, rootPath },
+      {
+        config: { bucket: "media", region: "us-east-1" },
+        secrets: { accessKeyId: "AKIAEXAMPLE", secretAccessKey: "secret" },
+        rootPath,
+      },
       new S3Client({ region: "us-east-1", credentials: { accessKeyId: "AKIAEXAMPLE", secretAccessKey: "secret" } }),
     );
 
@@ -82,16 +98,25 @@ describe("S3Provider (mocked AWS SDK)", () => {
   it("lists only video objects, across pages, under the root prefix", async () => {
     s3Mock
       .on(ListObjectsV2Command, { Bucket: "media", Prefix: "library/", ContinuationToken: undefined })
-      .resolves({ IsTruncated: true, NextContinuationToken: "t1", Contents: [{ Key: "library/a/Movie.2001.mp4", Size: 10 }, { Key: "library/a/poster.jpg" }] })
+      .resolves({
+        IsTruncated: true,
+        NextContinuationToken: "t1",
+        Contents: [{ Key: "library/a/Movie.2001.mp4", Size: 10 }, { Key: "library/a/poster.jpg" }],
+      })
       .on(ListObjectsV2Command, { Bucket: "media", Prefix: "library/", ContinuationToken: "t1" })
-      .resolves({ IsTruncated: false, Contents: [{ Key: "library/b/Show.S01E01.mkv", Size: 20 }, { Key: "library/b/" }] });
+      .resolves({
+        IsTruncated: false,
+        Contents: [{ Key: "library/b/Show.S01E01.mkv", Size: 20 }, { Key: "library/b/" }],
+      });
     const files = await make().listFiles({ recursive: true });
     expect(files.map((f) => f.path)).toEqual(["a/Movie.2001.mp4", "b/Show.S01E01.mkv"]);
     expect(files[0]).toMatchObject({ key: "library/a/Movie.2001.mp4", size: 10, mimeType: "video/mp4" });
   });
 
   it("returns null file info for missing objects and for keys outside the root", async () => {
-    s3Mock.on(HeadObjectCommand).rejects(Object.assign(new Error("nf"), { name: "NotFound", $metadata: { httpStatusCode: 404 } }));
+    s3Mock
+      .on(HeadObjectCommand)
+      .rejects(Object.assign(new Error("nf"), { name: "NotFound", $metadata: { httpStatusCode: 404 } }));
     expect(await make().getFileInfo("library/missing.mp4")).toBeNull();
     expect(await make().getFileInfo("other/file.mp4")).toBeNull();
   });

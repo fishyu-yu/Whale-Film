@@ -26,7 +26,10 @@ describe("playback tokens", () => {
   });
 
   it("reports expiry", () => {
-    expect(verifyPlaybackToken(signPlaybackToken({ f: "file", u: "user", exp }), (exp + 1) * 1000)).toEqual({ ok: false, reason: "expired" });
+    expect(verifyPlaybackToken(signPlaybackToken({ f: "file", u: "user", exp }), (exp + 1) * 1000)).toEqual({
+      ok: false,
+      reason: "expired",
+    });
   });
 
   it("rejects modified claims", () => {

@@ -49,7 +49,8 @@ export function signPlaybackToken(claims: PlaybackClaims): string {
   return `${body}.${sig}`;
 }
 
-export type VerifyResult = { ok: true; claims: PlaybackClaims } | { ok: false; reason: "malformed" | "signature" | "expired" };
+export type VerifyResult =
+  { ok: true; claims: PlaybackClaims } | { ok: false; reason: "malformed" | "signature" | "expired" };
 
 export function verifyPlaybackToken(token: string, now = Date.now()): VerifyResult {
   const [body, sig] = token.split(".");

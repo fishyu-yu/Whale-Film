@@ -16,7 +16,10 @@ export function TitleCard({ title, progress, caption }: { title: TitleCardData; 
       <div className="mt-2 space-y-0.5">
         <p className="truncate text-sm font-medium">{title.name}</p>
         <p className="truncate text-xs text-muted-foreground">
-          {caption ?? [title.year, title.type === "SERIES" ? "剧集" : "电影", title.isAnime ? "动漫" : null].filter(Boolean).join(" · ")}
+          {caption ??
+            [title.year, title.type === "SERIES" ? "剧集" : "电影", title.isAnime ? "动漫" : null]
+              .filter(Boolean)
+              .join(" · ")}
         </p>
       </div>
     </Link>

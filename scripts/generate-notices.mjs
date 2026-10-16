@@ -18,7 +18,16 @@ function findFile(dir, re) {
 }
 
 function copyrightLines(text) {
-  return [...new Set(text.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^(\(c\)|©|copyright\b)/i.test(l) && !/copyright (owner|notice|holder|statement|license)/i.test(l)))].slice(0, 5);
+  return [
+    ...new Set(
+      text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(
+          (l) => /^(\(c\)|©|copyright\b)/i.test(l) && !/copyright (owner|notice|holder|statement|license)/i.test(l),
+        ),
+    ),
+  ].slice(0, 5);
 }
 
 const byName = new Map();
@@ -64,7 +73,9 @@ Total runtime packages: ${rows.length}
 | --- | --- | --- | --- | --- |
 `;
 for (const r of rows) {
-  const copyright = r.installed ? r.copyright.join("<br>").replace(/\|/g, "\\|") || "see licence file" : "optional platform package, not installed when generated";
+  const copyright = r.installed
+    ? r.copyright.join("<br>").replace(/\|/g, "\\|") || "see licence file"
+    : "optional platform package, not installed when generated";
   md += `| ${r.name} | ${r.version} | ${r.license} | ${copyright} | ${r.repo} |\n`;
 }
 

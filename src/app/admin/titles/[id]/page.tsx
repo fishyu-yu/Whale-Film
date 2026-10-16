@@ -117,7 +117,12 @@ export default async function EditTitlePage({ params }: PageProps<"/admin/titles
                     <span className="w-14 text-sm text-muted-foreground">E{ep.number}</span>
                     <ActionForm action={updateEpisode.bind(null, ep.id)} className="flex flex-1 flex-wrap gap-2">
                       <Input name="name" defaultValue={ep.name ?? ""} placeholder="集标题" className="w-56" />
-                      <Input name="overview" defaultValue={ep.overview ?? ""} placeholder="简介" className="min-w-40 flex-1" />
+                      <Input
+                        name="overview"
+                        defaultValue={ep.overview ?? ""}
+                        placeholder="简介"
+                        className="min-w-40 flex-1"
+                      />
                       <SubmitButton size="sm" variant="secondary">
                         保存
                       </SubmitButton>
@@ -155,16 +160,29 @@ export default async function EditTitlePage({ params }: PageProps<"/admin/titles
         <CardContent className="space-y-2 text-sm">
           {title.files.length === 0 && (
             <p className="text-muted-foreground">
-              尚未关联文件。请到 <Link href="/admin/files?filter=unmapped" className="underline">文件索引</Link> 中关联。
+              尚未关联文件。请到{" "}
+              <Link href="/admin/files?filter=unmapped" className="underline">
+                文件索引
+              </Link>{" "}
+              中关联。
             </p>
           )}
           {title.files.map((f) => {
-            const ep = title.seasons.flatMap((s) => s.episodes.map((e) => ({ ...e, s: s.number }))).find((e) => e.id === f.episodeId);
+            const ep = title.seasons
+              .flatMap((s) => s.episodes.map((e) => ({ ...e, s: s.number })))
+              .find((e) => e.id === f.episodeId);
             return (
               <div key={f.id} className="flex flex-wrap items-center gap-2">
-                {ep && <span className="text-muted-foreground">S{ep.s}E{ep.number}</span>}
+                {ep && (
+                  <span className="text-muted-foreground">
+                    S{ep.s}E{ep.number}
+                  </span>
+                )}
                 <span className="font-mono text-xs break-all">{f.path}</span>
-                <span className="text-xs text-muted-foreground">({f.source.name}{f.missing ? "，缺失" : ""})</span>
+                <span className="text-xs text-muted-foreground">
+                  ({f.source.name}
+                  {f.missing ? "，缺失" : ""})
+                </span>
                 <Link href={`/admin/files?q=${encodeURIComponent(f.name)}`} className="text-xs underline">
                   修改
                 </Link>

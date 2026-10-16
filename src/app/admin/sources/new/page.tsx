@@ -23,7 +23,9 @@ export default async function NewSourcePage({ searchParams }: PageProps<"/admin/
       <div className="grid gap-3 md:grid-cols-3">
         {PROVIDERS.map((p) => (
           <Link key={p.id} href={`/admin/sources/new?provider=${p.id}`}>
-            <Card className={cn("h-full transition-colors hover:bg-white/5", def?.id === p.id && "ring-2 ring-primary")}>
+            <Card
+              className={cn("h-full transition-colors hover:bg-white/5", def?.id === p.id && "ring-2 ring-primary")}
+            >
               <CardHeader>
                 <CardTitle className="text-base">{p.displayName}</CardTitle>
                 <CardDescription>{p.description}</CardDescription>

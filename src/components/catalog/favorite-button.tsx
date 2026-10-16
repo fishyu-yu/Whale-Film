@@ -8,7 +8,15 @@ import { toggleFavorite } from "@/app/actions/viewer";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function FavoriteButton({ titleId, initial, signedIn }: { titleId: string; initial: boolean; signedIn: boolean }) {
+export function FavoriteButton({
+  titleId,
+  initial,
+  signedIn,
+}: {
+  titleId: string;
+  initial: boolean;
+  signedIn: boolean;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [fav, setFav] = useOptimistic(initial);

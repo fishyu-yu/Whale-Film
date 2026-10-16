@@ -19,7 +19,9 @@ export function Hero({ title }: { title: TitleCard }) {
         <p className="text-xs font-medium tracking-widest text-primary uppercase">最新上线</p>
         <h1 className="text-4xl font-bold tracking-tight md:text-6xl">{title.name}</h1>
         <p className="text-sm text-muted-foreground">
-          {[title.year, title.type === "SERIES" ? "剧集" : "电影", ...title.genres.slice(0, 3)].filter(Boolean).join(" · ")}
+          {[title.year, title.type === "SERIES" ? "剧集" : "电影", ...title.genres.slice(0, 3)]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
         {title.overview && <p className="line-clamp-3 text-sm text-foreground/80 md:text-base">{title.overview}</p>}
         <div className="flex gap-3 pt-2">

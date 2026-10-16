@@ -32,7 +32,11 @@ export function Artwork({
 }) {
   return (
     <div
-      className={cn("relative overflow-hidden bg-muted", variant === "poster" ? "aspect-[2/3]" : "aspect-video", className)}
+      className={cn(
+        "relative overflow-hidden bg-muted",
+        variant === "poster" ? "aspect-[2/3]" : "aspect-video",
+        className,
+      )}
       style={src ? undefined : { backgroundImage: gradientFor(seed) }}
     >
       {src ? (

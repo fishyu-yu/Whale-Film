@@ -79,7 +79,9 @@ export async function autoMatchSource(db: PrismaClient, sourceId: string): Promi
   });
   if (files.length === 0) return 0;
 
-  const titles = await db.title.findMany({ select: { id: true, name: true, originalName: true, year: true, type: true } });
+  const titles = await db.title.findMany({
+    select: { id: true, name: true, originalName: true, year: true, type: true },
+  });
   const candidates: MatchCandidate[] = [...titles];
   let matched = 0;
 
