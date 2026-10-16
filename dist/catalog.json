@@ -1,0 +1,669 @@
+{
+  "version": 1,
+  "curated": true,
+  "items": [
+    {
+      "id": "movie:157336",
+      "type": "movie",
+      "title": "星际穿越",
+      "originalTitle": "Interstellar",
+      "year": 2014,
+      "countries": [
+        "美国",
+        "英国"
+      ],
+      "genres": [
+        "科幻",
+        "冒险"
+      ],
+      "runtime": 169,
+      "summary": "地球逐渐失去生机，库珀和一支宇航员团队穿越虫洞，前往遥远星系寻找人类的新家园。一场跨越星际与时间的旅程，也是一位父亲对女儿的承诺。",
+      "director": "克里斯托弗·诺兰",
+      "poster": "assets/tt0816692-poster.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Interstellar_(film)",
+      "order": 0,
+      "backdrop": "assets/tt0816692-backdrop.jpg",
+      "logo": "assets/tt0816692-logo.png"
+    },
+    {
+      "id": "movie:693134",
+      "type": "movie",
+      "title": "沙丘2",
+      "originalTitle": "Dune: Part Two",
+      "year": 2024,
+      "countries": [
+        "美国"
+      ],
+      "genres": [
+        "科幻",
+        "冒险"
+      ],
+      "runtime": 166,
+      "summary": "保罗与契妮及弗雷曼人并肩作战，踏上复仇之路。面对爱情与宇宙命运之间的选择，他必须阻止自己在预知中看见的未来。",
+      "director": "丹尼斯·维伦纽瓦",
+      "poster": "assets/tt15239678-poster.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Dune%3A_Part_Two",
+      "order": 1,
+      "backdrop": "assets/tt15239678-backdrop.jpg",
+      "logo": "assets/tt15239678-logo.png"
+    },
+    {
+      "id": "movie:27205",
+      "type": "movie",
+      "title": "盗梦空间",
+      "originalTitle": "Inception",
+      "year": 2010,
+      "countries": [
+        "美国",
+        "英国"
+      ],
+      "genres": [
+        "科幻",
+        "悬疑"
+      ],
+      "runtime": 148,
+      "summary": "柯布擅长潜入梦境窃取秘密。这一次，他接受了一项截然不同的任务：将一个想法植入目标的潜意识。梦境层层展开，现实的边界也逐渐模糊。",
+      "director": "克里斯托弗·诺兰",
+      "poster": "assets/tt1375666-poster.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Inception",
+      "order": 2,
+      "backdrop": "assets/tt1375666-backdrop.jpg",
+      "logo": "assets/tt1375666-logo.png"
+    },
+    {
+      "id": "tt1856101",
+      "type": "movie",
+      "title": "银翼杀手2049",
+      "originalTitle": "Blade Runner 2049",
+      "year": 2017,
+      "runtime": 164,
+      "director": "丹尼斯·维伦纽瓦",
+      "genres": [
+        "科幻",
+        "悬疑"
+      ],
+      "countries": [
+        "美国",
+        "英国"
+      ],
+      "summary": "洛杉矶警官 K 发现了一个足以动摇社会秩序的秘密。他循着线索，寻找失踪多年的银翼杀手戴克，也开始重新思考自己的记忆与身份。",
+      "source": "编辑整理 / Cinemeta",
+      "sourceUrl": "https://www.imdb.com/title/tt1856101/",
+      "order": 3,
+      "poster": "assets/tt1856101-poster.jpg",
+      "backdrop": "assets/tt1856101-backdrop.jpg",
+      "logo": "assets/tt1856101-logo.png"
+    },
+    {
+      "id": "movie:129",
+      "type": "movie",
+      "title": "千与千寻",
+      "originalTitle": "Spirited Away",
+      "year": 2001,
+      "countries": [
+        "日本"
+      ],
+      "genres": [
+        "动画",
+        "奇幻"
+      ],
+      "runtime": 125,
+      "summary": "少女千寻误入神灵的世界，为了救回变成猪的父母，她来到汤屋工作。在这个陌生世界里，她学会勇气、责任与告别。",
+      "director": "宫崎骏",
+      "poster": "assets/tt0245429-poster.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Spirited_Away",
+      "order": 4,
+      "backdrop": "assets/tt0245429-backdrop.jpg",
+      "logo": "assets/tt0245429-logo.png"
+    },
+    {
+      "id": "movie:120467",
+      "type": "movie",
+      "title": "布达佩斯大饭店",
+      "originalTitle": "The Grand Budapest Hotel",
+      "year": 2014,
+      "countries": [
+        "美国",
+        "德国"
+      ],
+      "genres": [
+        "喜剧",
+        "冒险"
+      ],
+      "runtime": 100,
+      "summary": "礼宾员古斯塔夫与年轻门童零卷入一场遗产争夺和名画失窃案。他们穿梭于战前欧洲，在荒诞冒险中守护旧时代的优雅。",
+      "director": "韦斯·安德森",
+      "poster": "assets/tt2278388-poster.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/The_Grand_Budapest_Hotel",
+      "order": 5,
+      "backdrop": "assets/tt2278388-backdrop.jpg",
+      "logo": "assets/tt2278388-logo.png"
+    },
+    {
+      "id": "tt15398776",
+      "type": "movie",
+      "title": "奥本海默",
+      "originalTitle": "Oppenheimer",
+      "year": 2023,
+      "runtime": 180,
+      "director": "克里斯托弗·诺兰",
+      "genres": [
+        "剧情",
+        "传记"
+      ],
+      "countries": [
+        "美国",
+        "英国"
+      ],
+      "summary": "物理学家罗伯特·奥本海默领导曼哈顿计划，推动原子弹的诞生。科学突破改变了世界，也让他陷入道德困境与政治风暴。",
+      "source": "编辑整理 / Cinemeta",
+      "sourceUrl": "https://www.imdb.com/title/tt15398776/",
+      "order": 6,
+      "poster": "assets/tt15398776-poster.jpg",
+      "backdrop": "assets/tt15398776-backdrop.jpg",
+      "logo": "assets/tt15398776-logo.png"
+    },
+    {
+      "id": "tt2543164",
+      "type": "movie",
+      "title": "降临",
+      "originalTitle": "Arrival",
+      "year": 2016,
+      "runtime": 116,
+      "director": "丹尼斯·维伦纽瓦",
+      "genres": [
+        "科幻",
+        "剧情"
+      ],
+      "countries": [
+        "美国"
+      ],
+      "summary": "神秘飞船降临地球，语言学家露易丝受命与外星来客沟通。当她逐渐理解对方的语言，关于时间、记忆和人生的认知也随之改变。",
+      "source": "编辑整理 / Cinemeta",
+      "sourceUrl": "https://www.imdb.com/title/tt2543164/",
+      "order": 7,
+      "poster": "assets/tt2543164-poster.jpg",
+      "backdrop": "assets/tt2543164-backdrop.jpg",
+      "logo": "assets/tt2543164-logo.png"
+    },
+    {
+      "id": "tt3659388",
+      "type": "movie",
+      "title": "火星救援",
+      "originalTitle": "The Martian",
+      "year": 2015,
+      "runtime": 144,
+      "director": "雷德利·斯科特",
+      "genres": [
+        "科幻",
+        "冒险"
+      ],
+      "countries": [
+        "美国",
+        "英国"
+      ],
+      "summary": "一次突如其来的风暴，让宇航员马克独自留在火星。他必须凭借科学知识与乐观精神生存下去，等待一场跨越星际的救援。",
+      "source": "编辑整理 / Cinemeta",
+      "sourceUrl": "https://www.imdb.com/title/tt3659388/",
+      "order": 8,
+      "poster": "assets/tt3659388-poster.jpg",
+      "backdrop": "assets/tt3659388-backdrop.jpg",
+      "logo": "assets/tt3659388-logo.png"
+    },
+    {
+      "id": "tt3783958",
+      "type": "movie",
+      "title": "爱乐之城",
+      "originalTitle": "La La Land",
+      "year": 2016,
+      "runtime": 128,
+      "director": "达米恩·查泽雷",
+      "genres": [
+        "爱情",
+        "音乐"
+      ],
+      "countries": [
+        "美国"
+      ],
+      "summary": "一位怀抱梦想的女演员与一位爵士乐钢琴家在洛杉矶相遇。他们彼此鼓励、共同追梦，也在爱情与理想之间寻找自己的答案。",
+      "source": "编辑整理 / Cinemeta",
+      "sourceUrl": "https://www.imdb.com/title/tt3783958/",
+      "order": 9,
+      "poster": "assets/tt3783958-poster.jpg",
+      "backdrop": "assets/tt3783958-backdrop.jpg",
+      "logo": "assets/tt3783958-logo.png"
+    },
+    {
+      "id": "tt0468569",
+      "type": "movie",
+      "title": "蝙蝠侠：黑暗骑士",
+      "originalTitle": "The Dark Knight",
+      "year": 2008,
+      "runtime": 152,
+      "director": "克里斯托弗·诺兰",
+      "genres": [
+        "动作",
+        "犯罪"
+      ],
+      "countries": [
+        "美国",
+        "英国"
+      ],
+      "summary": "小丑将哥谭市拖入混乱。蝙蝠侠、戈登与哈维·登特试图守住秩序，却被迫面对关于正义、牺牲与人性的艰难抉择。",
+      "source": "编辑整理 / Cinemeta",
+      "sourceUrl": "https://www.imdb.com/title/tt0468569/",
+      "order": 10,
+      "poster": "assets/tt0468569-poster.jpg",
+      "backdrop": "assets/tt0468569-backdrop.jpg",
+      "logo": "assets/tt0468569-logo.png"
+    },
+    {
+      "id": "movie:10681",
+      "type": "movie",
+      "title": "机器人总动员",
+      "originalTitle": "WALL-E",
+      "year": 2008,
+      "countries": [
+        "美国"
+      ],
+      "genres": [
+        "动画",
+        "科幻"
+      ],
+      "runtime": 98,
+      "summary": "孤独的清洁机器人瓦力在荒废的地球上日复一日地工作，直到探测机器人伊娃出现。一段纯真的相遇，开启了关乎人类未来的太空旅程。",
+      "director": "安德鲁·斯坦顿",
+      "poster": "assets/tt0910970-poster.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/WALL-E",
+      "order": 11,
+      "backdrop": "assets/tt0910970-backdrop.jpg",
+      "logo": "assets/tt0910970-logo.png"
+    },
+    {
+      "id": "movie:496243",
+      "type": "movie",
+      "title": "寄生虫",
+      "originalTitle": "Parasite",
+      "year": 2019,
+      "countries": [
+        "韩国"
+      ],
+      "genres": [
+        "剧情",
+        "惊悚"
+      ],
+      "runtime": 132,
+      "summary": "两个处境悬殊的家庭因工作交织，平静生活的表面逐渐裂开。",
+      "director": "奉俊昊",
+      "poster": "assets/movie-496243.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Parasite_(2019_film)",
+      "order": 12
+    },
+    {
+      "id": "movie:843",
+      "type": "movie",
+      "title": "花样年华",
+      "originalTitle": "In the Mood for Love",
+      "year": 2000,
+      "countries": [
+        "中国香港"
+      ],
+      "genres": [
+        "剧情",
+        "爱情"
+      ],
+      "runtime": 98,
+      "summary": "六十年代的香港，两位邻居在日常相遇中发现彼此婚姻的秘密。",
+      "director": "王家卫",
+      "poster": "assets/movie-843.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/In_the_Mood_for_Love",
+      "order": 13
+    },
+    {
+      "id": "movie:10997",
+      "type": "movie",
+      "title": "霸王别姬",
+      "originalTitle": "Farewell My Concubine",
+      "year": 1993,
+      "countries": [
+        "中国大陆",
+        "中国香港"
+      ],
+      "genres": [
+        "剧情"
+      ],
+      "runtime": 171,
+      "summary": "两位京剧演员相伴半生，在时代变迁中经历舞台与人生的起落。",
+      "director": "陈凯歌",
+      "poster": "assets/movie-10997.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Farewell_My_Concubine_(film)",
+      "order": 14
+    },
+    {
+      "id": "movie:194",
+      "type": "movie",
+      "title": "天使爱美丽",
+      "originalTitle": "Amélie",
+      "year": 2001,
+      "countries": [
+        "法国",
+        "德国"
+      ],
+      "genres": [
+        "喜剧",
+        "爱情"
+      ],
+      "runtime": 122,
+      "summary": "巴黎女孩艾米丽以自己的方式悄悄改变身边人的生活，也开始寻找爱情。",
+      "director": "让-皮埃尔·热内",
+      "poster": "assets/movie-194.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Am%C3%A9lie",
+      "order": 15
+    },
+    {
+      "id": "movie:354912",
+      "type": "movie",
+      "title": "寻梦环游记",
+      "originalTitle": "Coco",
+      "year": 2017,
+      "countries": [
+        "美国"
+      ],
+      "genres": [
+        "动画",
+        "音乐"
+      ],
+      "runtime": 105,
+      "summary": "热爱音乐的男孩米格误入亡灵世界，揭开一个关于家人与记忆的故事。",
+      "director": "李·昂克里奇",
+      "poster": "assets/movie-354912.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Coco_(2017_film)",
+      "order": 16
+    },
+    {
+      "id": "movie:598",
+      "type": "movie",
+      "title": "上帝之城",
+      "originalTitle": "City of God",
+      "year": 2002,
+      "countries": [
+        "巴西"
+      ],
+      "genres": [
+        "剧情",
+        "犯罪"
+      ],
+      "runtime": 130,
+      "summary": "在里约热内卢的社区中，一个希望成为摄影师的少年记录身边的成长与暴力。",
+      "director": "费尔南多·梅里尔斯 / 卡迪亚·兰德",
+      "poster": "assets/movie-598.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/City_of_God_(2002_film)",
+      "order": 17
+    },
+    {
+      "id": "movie:10376",
+      "type": "movie",
+      "title": "海上钢琴师",
+      "originalTitle": "The Legend of 1900",
+      "year": 1998,
+      "countries": [
+        "意大利"
+      ],
+      "genres": [
+        "剧情",
+        "音乐"
+      ],
+      "runtime": 165,
+      "summary": "一位从未离开远洋轮船的钢琴师，以音乐面对船上的世界。",
+      "director": "朱塞佩·托纳多雷",
+      "poster": "assets/movie-10376.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/The_Legend_of_1900",
+      "order": 18
+    },
+    {
+      "id": "movie:20453",
+      "type": "movie",
+      "title": "三傻大闹宝莱坞",
+      "originalTitle": "3 Idiots",
+      "year": 2009,
+      "countries": [
+        "印度"
+      ],
+      "genres": [
+        "喜剧",
+        "剧情"
+      ],
+      "runtime": 170,
+      "summary": "三位大学好友在校园里相遇，重新思考学习、成功与人生的意义。",
+      "director": "拉吉库马尔·希拉尼",
+      "poster": "assets/movie-20453.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/3_Idiots",
+      "order": 19
+    },
+    {
+      "id": "movie:372058",
+      "type": "movie",
+      "title": "你的名字。",
+      "originalTitle": "Your Name",
+      "year": 2016,
+      "countries": [
+        "日本"
+      ],
+      "genres": [
+        "动画",
+        "爱情"
+      ],
+      "runtime": 106,
+      "summary": "生活在城市与小镇的两名高中生，开始在梦中交换彼此的身体。",
+      "director": "新海诚",
+      "poster": "assets/movie-372058.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Your%20Name",
+      "order": 20
+    },
+    {
+      "id": "movie:11216",
+      "type": "movie",
+      "title": "天堂电影院",
+      "originalTitle": "Cinema Paradiso",
+      "year": 1988,
+      "countries": [
+        "意大利",
+        "法国"
+      ],
+      "genres": [
+        "剧情"
+      ],
+      "runtime": 155,
+      "summary": "一位电影导演回望西西里小镇的童年，以及放映员带给他的电影启蒙。",
+      "director": "朱塞佩·托纳多雷",
+      "poster": "assets/movie-11216.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Cinema%20Paradiso",
+      "order": 21
+    },
+    {
+      "id": "movie:77338",
+      "type": "movie",
+      "title": "触不可及",
+      "originalTitle": "The Intouchables",
+      "year": 2011,
+      "countries": [
+        "法国"
+      ],
+      "genres": [
+        "喜剧",
+        "剧情"
+      ],
+      "runtime": 112,
+      "summary": "一位富有的瘫痪男子和他的新护工，在相处中建立起跨越背景的友谊。",
+      "director": "奥利维埃·纳卡什 / 埃里克·托莱达诺",
+      "poster": "assets/movie-77338.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/The%20Intouchables",
+      "order": 22
+    },
+    {
+      "id": "movie:60243",
+      "type": "movie",
+      "title": "一次别离",
+      "originalTitle": "A Separation",
+      "year": 2011,
+      "countries": [
+        "伊朗"
+      ],
+      "genres": [
+        "剧情"
+      ],
+      "runtime": 123,
+      "summary": "一对夫妇的分离牵动两个家庭，一次冲突让每个人都面对难以回答的问题。",
+      "director": "阿斯哈·法哈蒂",
+      "poster": "assets/movie-60243.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/A%20Separation",
+      "order": 23
+    },
+    {
+      "id": "movie:505192",
+      "type": "movie",
+      "title": "小偷家族",
+      "originalTitle": "Shoplifting",
+      "year": 2018,
+      "countries": [
+        "日本"
+      ],
+      "genres": [
+        "剧情"
+      ],
+      "runtime": 120,
+      "summary": "东京一个依靠零散收入生活的家庭收留了小女孩，他们之间的关系逐渐显露。",
+      "director": "是枝裕和",
+      "poster": "assets/movie-505192.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Shoplifters",
+      "order": 24
+    },
+    {
+      "id": "movie:76341",
+      "type": "movie",
+      "title": "疯狂的麦克斯：狂暴之路",
+      "originalTitle": "Mad Max: Fury Road",
+      "year": 2015,
+      "countries": [
+        "澳大利亚",
+        "美国"
+      ],
+      "genres": [
+        "动作",
+        "冒险"
+      ],
+      "runtime": 120,
+      "summary": "在荒漠中的追逐里，麦克斯与弗瑞奥萨共同踏上逃离暴政的道路。",
+      "director": "乔治·米勒",
+      "poster": "assets/movie-76341.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Mad%20Max%3A%20Fury%20Road",
+      "order": 25
+    },
+    {
+      "id": "movie:277834",
+      "type": "movie",
+      "title": "海洋奇缘",
+      "originalTitle": "Moana",
+      "year": 2016,
+      "countries": [
+        "美国"
+      ],
+      "genres": [
+        "动画",
+        "冒险"
+      ],
+      "runtime": 107,
+      "summary": "海岛少女莫阿娜驶向大海，与半神毛伊一起寻找拯救家园的方法。",
+      "director": "罗恩·克莱蒙兹 / 约翰·马斯克",
+      "poster": "assets/movie-277834.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Moana%20(2016%20film)",
+      "order": 26
+    },
+    {
+      "id": "movie:44952",
+      "type": "movie",
+      "title": "开罗车站",
+      "originalTitle": "Cairo Station",
+      "year": 1958,
+      "countries": [
+        "埃及"
+      ],
+      "genres": [
+        "剧情",
+        "惊悚"
+      ],
+      "runtime": 77,
+      "summary": "在繁忙的开罗火车站，报贩的孤独、欲望与站内劳动者的生活交织。",
+      "director": "尤瑟夫·夏因",
+      "poster": "assets/movie-44952.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Cairo%20Station",
+      "order": 27
+    },
+    {
+      "id": "movie:17654",
+      "type": "movie",
+      "title": "第九区",
+      "originalTitle": "District 9",
+      "year": 2009,
+      "countries": [
+        "南非",
+        "新西兰"
+      ],
+      "genres": [
+        "科幻",
+        "动作"
+      ],
+      "runtime": 112,
+      "summary": "外星难民被安置在约翰内斯堡的隔离区，一场搬迁行动改变了一位职员的命运。",
+      "director": "尼尔·布洛姆坎普",
+      "poster": "assets/movie-17654.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/District%209",
+      "order": 28
+    },
+    {
+      "id": "movie:1417",
+      "type": "movie",
+      "title": "潘神的迷宫",
+      "originalTitle": "Pan's Labyrinth",
+      "year": 2006,
+      "countries": [
+        "西班牙",
+        "墨西哥"
+      ],
+      "genres": [
+        "奇幻",
+        "战争"
+      ],
+      "runtime": 119,
+      "summary": "战后的西班牙，一名女孩在现实的残酷之外，发现一座神秘迷宫。",
+      "director": "吉尔莫·德尔·托罗",
+      "poster": "assets/movie-1417.jpg",
+      "source": "编辑整理 / Wikipedia",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Pan's%20Labyrinth",
+      "order": 29
+    }
+  ]
+}
