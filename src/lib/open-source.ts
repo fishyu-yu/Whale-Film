@@ -12,6 +12,20 @@ export type Component = {
 
 export const COMPONENTS: Component[] = [
   {
+    name: "Abyss (abyss-jellyfin)",
+    author: "Om Gupta",
+    license: "MIT",
+    url: "https://github.com/AumGupta/abyss-jellyfin",
+    use: "前台视觉主题与 Spotlight 结构（快照 2f80917，已移除远程字体导入）",
+  },
+  {
+    name: "Material Icons Round",
+    author: "Google",
+    license: "Apache-2.0",
+    url: "https://github.com/google/material-design-icons",
+    use: "图标字体（随 Abyss 主题本地化）",
+  },
+  {
     name: "Next.js",
     author: "Vercel, Inc.",
     license: "MIT",

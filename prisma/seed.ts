@@ -2,6 +2,7 @@
 //   1. an administrator account (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD)
 //   2. the Demo media source and its catalog metadata
 //   3. one sync run that indexes and auto-matches the demo files
+//   4. the 映集 frontend catalog (prisma/whale-catalog.json, SEED_WHALE_CATALOG)
 // Safe to run repeatedly. Run with `npm run db:seed`.
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
@@ -10,9 +11,94 @@ import { hashPassword } from "better-auth/crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { instantiateProvider } from "../src/server/providers/registry";
 import { runSyncJob, uniqueSlug } from "../src/server/sync-core";
-import { DEMO_TITLES } from "./demo-catalog";
+import { readFileSync } from "node:fs";
+import { DEMO_FACTS, DEMO_TITLES } from "./demo-catalog";
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL, max: 1 }) });
+const db = new PrismaClient({
+  adapter: new PrismaPg({
+    connectionString: process.env.DATABASE_URL,
+    max: 1,
+    idleTimeoutMillis: Number(process.env.DATABASE_IDLE_TIMEOUT_MS ?? 10_000),
+  }),
+});
+
+// Catalog shipped with the 映集 frontend (fishyu-yu/Whale-Film). Artwork lives
+// in public/media; the site owner states it holds the rights to use it.
+type WhaleItem = {
+  id: string;
+  type: "movie" | "tv";
+  channel: "movie" | "tv" | "anime";
+  title: string;
+  originalTitle?: string;
+  year: number;
+  countries: string[];
+  genres: string[];
+  runtime?: number;
+  summary?: string;
+  director?: string;
+  language?: string;
+  poster?: string;
+  backdrop?: string;
+  logo?: string;
+  rating?: number;
+  ratingSource?: string;
+  source?: string;
+  sourceUrl?: string;
+  order: number;
+};
+
+// Spotlight titles, as listed in the frontend's heroTitles.
+const WHALE_FEATURED = ["千与千寻", "蝙蝠侠：黑暗骑士", "星际穿越", "沙丘2", "银翼杀手2049", "爱乐之城", "降临"];
+const media = (p?: string) => (p ? `/media/${p.split("/").pop()}` : null);
+
+async function seedWhaleCatalog() {
+  const catalog = JSON.parse(readFileSync(new URL("./whale-catalog.json", import.meta.url), "utf8")) as {
+    items: WhaleItem[];
+  };
+  let created = 0;
+  for (const item of catalog.items) {
+    const data = {
+      type: item.type === "tv" ? ("SERIES" as const) : ("MOVIE" as const),
+      isAnime: item.channel === "anime",
+      name: item.title,
+      originalName: item.originalTitle ?? null,
+      year: item.year,
+      countries: item.countries ?? [],
+      genres: item.genres ?? [],
+      runtimeMin: item.runtime ?? null,
+      overview: item.summary ?? null,
+      director: item.director ?? null,
+      language: item.language ?? null,
+      posterUrl: media(item.poster),
+      backdropUrl: media(item.backdrop),
+      logoUrl: media(item.logo),
+      rating: item.rating ?? null,
+      ratingSource: item.ratingSource ?? null,
+      sourceName: item.source ?? null,
+      sourceUrl: item.sourceUrl ?? null,
+      sortOrder: item.order,
+      featured: WHALE_FEATURED.includes(item.title),
+      credit: `资料：${item.source ?? "编辑整理"}。图片由站点所有者提供。`,
+      metadataSource: "MANUAL" as const,
+    };
+    const existing = await db.title.findUnique({ where: { externalId: item.id }, select: { id: true } });
+    if (existing) {
+      await db.title.update({ where: { id: existing.id }, data });
+    } else {
+      await db.title.create({
+        data: {
+          ...data,
+          externalId: item.id,
+          slug: await uniqueSlug(db, `${item.originalTitle ?? item.title} ${item.year}`),
+          status: "PUBLISHED",
+          publishedAt: new Date(),
+        },
+      });
+      created++;
+    }
+  }
+  console.log(`· 映集 catalog: ${catalog.items.length} titles (${created} new)`);
+}
 
 async function seedAdmin() {
   const email = process.env.SEED_ADMIN_EMAIL?.toLowerCase();
@@ -56,9 +142,15 @@ async function seedDemo() {
     console.log("· created demo media source");
   }
 
-  for (const t of DEMO_TITLES) {
+  for (const [i, t] of DEMO_TITLES.entries()) {
     const existing = await db.title.findFirst({ where: { originalName: t.originalName ?? t.name, type: t.type } });
+    const facts = DEMO_FACTS[t.originalName ?? t.name];
     const data = {
+      director: facts?.director ?? null,
+      countries: facts?.countries ?? [],
+      language: facts?.language ?? null,
+      // After the curated 映集 catalog.
+      sortOrder: 1000 + i,
       name: t.name,
       originalName: t.originalName ?? t.name,
       type: t.type,
@@ -117,6 +209,7 @@ async function seedDemo() {
 async function main() {
   await seedAdmin();
   if (process.env.SEED_DEMO !== "false") await seedDemo();
+  if (process.env.SEED_WHALE_CATALOG !== "false") await seedWhaleCatalog();
 }
 
 main()

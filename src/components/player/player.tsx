@@ -3,11 +3,10 @@
 import "@videojs/react/video/skin.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangleIcon, RotateCwIcon, SkipForwardIcon } from "lucide-react";
 import { HlsJsVideo } from "@videojs/react/media/hlsjs-video";
 import { Video, VideoPlayer, VideoSkin } from "@videojs/react/video";
-import { Button } from "@/components/ui/button";
 
+// Styled by .player-* rules in src/styles/site/bridge.css.
 // Playback UI is Video.js 10 (Apache-2.0); HLS is handled by its hls.js
 // adapter. This component only adds CineFlow behaviour: playback grants,
 // resume, progress reporting and recovery from expired/failed sources.
@@ -139,7 +138,7 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
   const isHls = grant?.mimeType.includes("mpegurl") ?? false;
 
   return (
-    <div className="relative mx-auto w-full max-w-screen-xl overflow-hidden bg-black md:rounded-lg">
+    <div className="player-shell">
       <VideoPlayer title={label}>
         <VideoSkin style={{ width: "100%", aspectRatio: "16 / 9" }}>
           {grant &&
@@ -148,31 +147,35 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
       </VideoPlayer>
 
       {error && (
-        <div
-          role="alert"
-          className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/85 p-6 text-center"
-        >
-          <AlertTriangleIcon className="size-10 text-primary" />
-          <p className="max-w-md">{error}</p>
-          <Button
-            variant="secondary"
+        <div role="alert" className="player-error">
+          <span className="material-icons-round" aria-hidden="true">
+            error_outline
+          </span>
+          <p>{error}</p>
+          <button
+            type="button"
+            className="btn btn-info"
             onClick={() => {
               recoveries.current = 0;
               void load();
             }}
           >
-            <RotateCwIcon /> 重试
-          </Button>
+            <span className="material-icons-round" aria-hidden="true">
+              refresh
+            </span>
+            重试
+          </button>
         </div>
       )}
 
       {ended && next && (
-        <div className="absolute right-4 bottom-20 z-10">
-          <Button asChild>
-            <Link href={next.href}>
-              <SkipForwardIcon /> 下一集：{next.label}
-            </Link>
-          </Button>
+        <div className="player-next">
+          <Link className="btn btn-play" href={next.href}>
+            <span className="material-icons-round" aria-hidden="true">
+              skip_next
+            </span>
+            下一集：{next.label}
+          </Link>
         </div>
       )}
     </div>
