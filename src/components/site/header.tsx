@@ -13,7 +13,9 @@ export function SiteHeader() {
         <Link href="/" className="text-lg font-bold tracking-tight text-primary">
           CineFlow
         </Link>
-        <MainNav />
+        <Suspense fallback={<div className="flex-1" />}>
+          <MainNav />
+        </Suspense>
         <div className="ml-auto flex items-center gap-1">
           <Button asChild variant="ghost" size="icon" aria-label="搜索">
             <Link href="/search">
