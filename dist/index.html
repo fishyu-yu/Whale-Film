@@ -3,12 +3,13 @@
 <head>
  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
  <meta name="theme-color" content="#101010">
- <meta name="description" content="映集，发现电影的另一种方式。浏览电影海报与详情，按类型、地区、年代筛选，建立自己的观影记录。">
+ <meta name="description" content="映集，发现电影、动漫与电视剧。按频道、国家、类型、年份之前和语言自由筛选，建立自己的观影记录。">
  <title>映集 · 电影，值得相遇</title>
  <link rel="icon" href="favicon.svg" type="image/svg+xml">
  <link rel="stylesheet" href="vendor/abyss/abyss.css">
  <link rel="stylesheet" href="vendor/abyss/spotlight.css">
  <link rel="stylesheet" href="app.css">
+ <link rel="stylesheet" href="catalog.css">
  <script src="app.js" type="module"></script>
 </head>
 <body>
@@ -17,7 +18,7 @@
   <a class="brand" href="?view=discover" aria-label="映集首页"><svg width="32" height="32" viewBox="0 0 32 32" fill="none"><rect x="2" y="2" width="28" height="28" rx="9" stroke="currentColor" stroke-width="1.7"/><path d="m13 10 9 6-9 6V10Z" fill="currentColor"/><path d="M7 8v3m0 4v3m0 4v2m18-16v3m0 4v3m0 4v2" stroke="currentColor" stroke-width="1.6"/></svg><span>映集</span><small>YINGJI</small></a>
   <nav class="top-nav" aria-label="主导航">
    <a href="?view=discover" data-view="discover" class="emby-tab-button">发现</a>
-   <a href="?view=categories" data-view="categories" class="emby-tab-button">电影分类</a>
+   <a href="?view=categories" data-view="categories" class="emby-tab-button">分类片库</a>
    <a href="?view=history" data-view="history" class="emby-tab-button">观影历史 <span id="history-count" hidden>0</span></a>
   </nav>
   <form class="search-box" role="search" id="search-form"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="search" aria-label="搜索电影、英文名或导演" placeholder="搜索电影、英文名、导演" autocomplete="off" maxlength="100"><button type="button" id="clear-search" aria-label="清空搜索" hidden>×</button><kbd>/</kbd></form>
@@ -32,22 +33,26 @@
     <h1 id="title">星际穿越</h1>
     <div id="meta"></div>
     <p id="plot">一场跨越星际与时间的旅程，也是一位父亲对女儿的承诺。</p>
-    <div id="buttons"><button class="btn btn-play" id="hero-detail"><span class="material-icons-round" aria-hidden="true">info_outline</span>查看详情</button><a class="btn btn-info" href="#library">探索电影 <span aria-hidden="true">↗</span></a></div>
+    <div id="buttons"><button class="btn btn-play" id="hero-detail"><span class="material-icons-round" aria-hidden="true">info_outline</span>查看详情</button><a class="btn btn-info" href="#library">探索片库 <span aria-hidden="true">↗</span></a></div>
    </div>
    <div class="hero-controls"><span class="hero-caption">让好电影，与你相遇。</span><div id="carousel-dots" aria-label="切换精选电影"></div><div class="slide-count"><span id="slide-number">01</span> / 03</div><button class="round-btn" id="hero-next" aria-label="下一部精选电影">→</button></div>
   </section>
   <section class="library" id="library" aria-labelledby="library-title">
-   <div class="section-heading"><div><div class="overline" id="section-kicker">YOUR NEXT GREAT FILM</div><h2 id="library-title">发现好电影<span class="heading-dot">.</span></h2><p id="section-description">从一张海报开始，走进另一个世界。</p></div><span class="collection-note" id="collection-note">精挑细选，每一部都值得</span></div>
+   <div class="section-heading"><div><div class="overline" id="section-kicker">YOUR NEXT GREAT FILM</div><h2 id="library-title">发现好作品<span class="heading-dot">.</span></h2><p id="section-description">从一张海报开始，走进另一个世界。</p></div><span class="collection-note" id="collection-note">精挑细选，每一部都值得</span></div>
    <div class="filter-panel" id="filters">
-    <div class="genre-row"><span class="filter-label">类型</span><div id="genre-options" class="filter-options" role="group" aria-label="按类型筛选"></div></div>
-    <div class="secondary-filters"><div class="select-group"><label for="region">地区</label><select id="region"><option value="">全部地区</option><option>中国大陆</option><option>中国香港</option><option>美国</option><option>英国</option><option>日本</option><option>韩国</option><option>法国</option><option>巴西</option></select><label for="year">年代</label><select id="year"><option value="">全部年代</option><option value="2020">2020 年代</option><option value="2010">2010 年代</option><option value="2000">2000 年代</option><option value="1990">1990 年代</option></select></div><button class="text-button" id="reset-filters">重置筛选 <span aria-hidden="true">↺</span></button></div>
+    <div class="filter-row"><span class="filter-label">频道</span><div id="channel-options" class="filter-options" role="group" aria-label="按频道筛选"><button class="filter-chip selected" data-channel="" aria-pressed="true">全部</button><button class="filter-chip" data-channel="movie" aria-pressed="false">电影</button><button class="filter-chip" data-channel="tv" aria-pressed="false">电视剧</button><button class="filter-chip" data-channel="anime" aria-pressed="false">动漫</button></div></div>
+    <div class="filter-row"><span class="filter-label">国家 / 地区</span><div id="region-options" class="filter-options" role="group" aria-label="按国家地区筛选"></div><select id="region" hidden aria-label="国家 / 地区"><option value="">全部国家 / 地区</option></select></div>
+    <div class="filter-row genre-row"><span class="filter-label">类型</span><div id="genre-options" class="filter-options" role="group" aria-label="按类型筛选"></div></div>
+    <div class="filter-row"><span class="filter-label">年份之前</span><div id="year-options" class="filter-options" role="group" aria-label="按年份之前筛选"><span id="year-presets"></span><label class="custom-year-label">自定 <input type="number" id="custom-year" min="1889" max="2100" step="1" placeholder="年份" aria-label="自填年份之前"></label></div><select id="year" hidden aria-label="年份之前"><option value="">不限年份</option><option value="2026">2026 年之前</option><option value="2025">2025 年之前</option><option value="2024">2024 年之前</option><option value="2023">2023 年之前</option><option value="2022">2022 年之前</option><option value="2020">2020 年之前</option><option value="2015">2015 年之前</option><option value="2010">2010 年之前</option><option value="2000">2000 年之前</option><option value="1990">1990 年之前</option></select></div>
+    <div class="filter-row"><span class="filter-label">语言</span><div id="language-options" class="filter-options" role="group" aria-label="按原始语言筛选"></div><select id="language" hidden aria-label="语言"><option value="">全部语言</option></select></div>
+    <p id="active-filters" class="sr-only" aria-live="polite">不设限制，发现更多可能。</p>
    </div>
-   <div class="results-bar"><p id="results-count" aria-live="polite">正在整理电影…</p><div class="history-actions" hidden id="history-actions"><button class="text-button" id="clear-history">清空记录</button></div><label class="sort-label" id="sort-label"><span class="material-icons-round" aria-hidden="true">sort</span><select id="sort" aria-label="排序方式"><option value="curated">精选排序</option><option value="newest">上映时间 · 从新到旧</option><option value="oldest">上映时间 · 从旧到新</option><option value="title">片名排序</option></select></label></div>
+   <div class="results-bar"><div class="sort-tabs" id="sort-tabs" role="group" aria-label="排序方式"><button data-sort="curated" class="active" aria-pressed="true">精选</button><button data-sort="newest" aria-pressed="false">按最新</button><button data-sort="title" aria-pressed="false">按片名</button></div><p id="results-count" aria-live="polite">正在整理片库…</p><button class="text-button" id="reset-filters">重置筛选 ↺</button><div class="history-actions" hidden id="history-actions"><button class="text-button" id="clear-history">清空记录</button></div><label class="sort-label" id="sort-label" hidden><select id="sort" aria-label="原始排序方式"><option value="curated">精选排序</option><option value="newest">上映时间 · 从新到旧</option><option value="oldest">上映时间 · 从旧到新</option><option value="title">片名排序</option></select></label></div>
    <div class="movie-grid" id="movie-grid"></div>
    <div class="empty-state" id="empty-state" hidden></div>
   </section>
  </main>
- <footer><a class="footer-brand" href="?view=discover">映集 <span>YINGJI</span></a><p>光影之间，总有一个属于你的故事。</p><div><a href="https://github.com/AumGupta/abyss-jellyfin" target="_blank" rel="noopener">基于 Abyss 开源主题</a><span>·</span><a href="vendor/abyss/LICENSE" target="_blank">MIT License</a><span>·</span><span>海报与资料：TMDB / Cinemeta / Wikipedia</span></div></footer>
+ <footer><a class="footer-brand" href="?view=discover">映集 <span>YINGJI</span></a><p>光影之间，总有一个属于你的故事。</p><div><a href="https://github.com/AumGupta/abyss-jellyfin" target="_blank" rel="noopener">基于 Abyss 开源主题</a><span>·</span><a href="vendor/abyss/LICENSE" target="_blank">MIT License</a><span>·</span><span>海报与资料：TMDB / Cinemeta / TVmaze / Wikipedia</span></div></footer>
  <dialog id="detail-dialog" aria-labelledby="detail-title"><button class="dialog-close round-btn" id="close-detail" aria-label="关闭电影详情">×</button><div id="detail-body"></div></dialog>
  <dialog id="confirm-dialog" aria-labelledby="confirm-title"><h2 id="confirm-title">清空观影历史？</h2><p>将移除当前浏览器中所有手动标记的观影记录。</p><div class="confirm-actions"><button class="btn btn-info" id="cancel-clear">保留记录</button><button class="btn btn-play" id="confirm-clear">确认清空</button></div></dialog>
  <div class="toast" id="toast" role="status" aria-live="polite"></div>

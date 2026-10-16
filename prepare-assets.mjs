@@ -36,6 +36,24 @@ for(const sample of samples){
 const preferred=['星际穿越','沙丘2','盗梦空间','银翼杀手2049','千与千寻','布达佩斯大饭店','奥本海默','降临','火星救援','爱乐之城','蝙蝠侠：黑暗骑士','机器人总动员','寄生虫','花样年华','霸王别姬','天使爱美丽','寻梦环游记','上帝之城'];
 const rank=m=>preferred.includes(m.title)?preferred.indexOf(m.title):preferred.length+existing.items.findIndex(x=>x.id===m.id);
 items.sort((a,b)=>rank(a)-rank(b));
+const movieLanguages={
+ '花样年华':'粤语','霸王别姬':'普通话','千与千寻':'日语','你的名字。':'日语','小偷家族':'日语','寄生虫':'韩语','天使爱美丽':'法语','触不可及':'法语','上帝之城':'葡萄牙语','三傻大闹宝莱坞':'印地语','天堂电影院':'意大利语','一次别离':'波斯语','开罗车站':'阿拉伯语','潘神的迷宫':'西班牙语'
+};
+for(const movie of items)movie.language=movieLanguages[movie.title]||'英语';
+const languageNames={English:'英语',Japanese:'日语',Korean:'韩语',German:'德语',Spanish:'西班牙语',French:'法语',Italian:'意大利语',Portuguese:'葡萄牙语',Hindi:'印地语',Chinese:'普通话',Mandarin:'普通话',Arabic:'阿拉伯语'};
+const series=existing.items.filter(m=>m.type==='tv'&&m.poster&&fs.existsSync(path.join(root,'../world-cinema/dist',m.poster)));
+for(let offset=0;offset<series.length;offset+=4){
+ await Promise.all(series.slice(offset,offset+4).map(async m=>{
+  fs.copyFileSync(path.join(root,'../world-cinema/dist',m.poster),path.join(root,'dist',m.poster));
+  try{
+   const response=await fetch(`https://api.tvmaze.com/shows/${m.id.split(':')[1]}`,{signal:AbortSignal.timeout(12000)});
+   if(!response.ok)throw new Error(`TVmaze HTTP ${response.status}`);
+   const detail=await response.json();m.language=languageNames[detail.language]||detail.language||'未收录';
+  }catch{m.language='未收录';}
+ }));
+}
+items.push(...series);
+for(const item of items)item.channel=item.genres.includes('动画')?'anime':item.type==='tv'?'tv':'movie';
 items.forEach((m,i)=>{m.order=i;delete m.posterUrl;delete m.tmdbId;});
 fs.writeFileSync(path.join(root,'dist/catalog.json'),JSON.stringify({version:1,curated:true,items},null,2));
 // Keep upstream CSS local; remove external font dependency and use the vendored icon font.

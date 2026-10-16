@@ -24,7 +24,9 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/Interstellar_(film)",
       "order": 0,
       "backdrop": "assets/tt0816692-backdrop.jpg",
-      "logo": "assets/tt0816692-logo.png"
+      "logo": "assets/tt0816692-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "movie:693134",
@@ -47,7 +49,9 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/Dune%3A_Part_Two",
       "order": 1,
       "backdrop": "assets/tt15239678-backdrop.jpg",
-      "logo": "assets/tt15239678-logo.png"
+      "logo": "assets/tt15239678-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "movie:27205",
@@ -71,7 +75,9 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/Inception",
       "order": 2,
       "backdrop": "assets/tt1375666-backdrop.jpg",
-      "logo": "assets/tt1375666-logo.png"
+      "logo": "assets/tt1375666-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "tt1856101",
@@ -95,7 +101,9 @@
       "order": 3,
       "poster": "assets/tt1856101-poster.jpg",
       "backdrop": "assets/tt1856101-backdrop.jpg",
-      "logo": "assets/tt1856101-logo.png"
+      "logo": "assets/tt1856101-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "movie:129",
@@ -118,7 +126,9 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/Spirited_Away",
       "order": 4,
       "backdrop": "assets/tt0245429-backdrop.jpg",
-      "logo": "assets/tt0245429-logo.png"
+      "logo": "assets/tt0245429-logo.png",
+      "language": "日语",
+      "channel": "anime"
     },
     {
       "id": "movie:120467",
@@ -142,7 +152,9 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/The_Grand_Budapest_Hotel",
       "order": 5,
       "backdrop": "assets/tt2278388-backdrop.jpg",
-      "logo": "assets/tt2278388-logo.png"
+      "logo": "assets/tt2278388-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "tt15398776",
@@ -166,7 +178,9 @@
       "order": 6,
       "poster": "assets/tt15398776-poster.jpg",
       "backdrop": "assets/tt15398776-backdrop.jpg",
-      "logo": "assets/tt15398776-logo.png"
+      "logo": "assets/tt15398776-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "tt2543164",
@@ -189,7 +203,9 @@
       "order": 7,
       "poster": "assets/tt2543164-poster.jpg",
       "backdrop": "assets/tt2543164-backdrop.jpg",
-      "logo": "assets/tt2543164-logo.png"
+      "logo": "assets/tt2543164-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "tt3659388",
@@ -213,7 +229,9 @@
       "order": 8,
       "poster": "assets/tt3659388-poster.jpg",
       "backdrop": "assets/tt3659388-backdrop.jpg",
-      "logo": "assets/tt3659388-logo.png"
+      "logo": "assets/tt3659388-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "tt3783958",
@@ -236,7 +254,9 @@
       "order": 9,
       "poster": "assets/tt3783958-poster.jpg",
       "backdrop": "assets/tt3783958-backdrop.jpg",
-      "logo": "assets/tt3783958-logo.png"
+      "logo": "assets/tt3783958-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "tt0468569",
@@ -260,7 +280,9 @@
       "order": 10,
       "poster": "assets/tt0468569-poster.jpg",
       "backdrop": "assets/tt0468569-backdrop.jpg",
-      "logo": "assets/tt0468569-logo.png"
+      "logo": "assets/tt0468569-logo.png",
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "movie:10681",
@@ -283,7 +305,9 @@
       "sourceUrl": "https://en.wikipedia.org/wiki/WALL-E",
       "order": 11,
       "backdrop": "assets/tt0910970-backdrop.jpg",
-      "logo": "assets/tt0910970-logo.png"
+      "logo": "assets/tt0910970-logo.png",
+      "language": "英语",
+      "channel": "anime"
     },
     {
       "id": "movie:496243",
@@ -304,7 +328,9 @@
       "poster": "assets/movie-496243.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Parasite_(2019_film)",
-      "order": 12
+      "order": 12,
+      "language": "韩语",
+      "channel": "movie"
     },
     {
       "id": "movie:843",
@@ -325,7 +351,9 @@
       "poster": "assets/movie-843.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/In_the_Mood_for_Love",
-      "order": 13
+      "order": 13,
+      "language": "粤语",
+      "channel": "movie"
     },
     {
       "id": "movie:10997",
@@ -346,7 +374,9 @@
       "poster": "assets/movie-10997.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Farewell_My_Concubine_(film)",
-      "order": 14
+      "order": 14,
+      "language": "普通话",
+      "channel": "movie"
     },
     {
       "id": "movie:194",
@@ -368,7 +398,9 @@
       "poster": "assets/movie-194.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Am%C3%A9lie",
-      "order": 15
+      "order": 15,
+      "language": "法语",
+      "channel": "movie"
     },
     {
       "id": "movie:354912",
@@ -389,7 +421,9 @@
       "poster": "assets/movie-354912.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Coco_(2017_film)",
-      "order": 16
+      "order": 16,
+      "language": "英语",
+      "channel": "anime"
     },
     {
       "id": "movie:598",
@@ -410,7 +444,9 @@
       "poster": "assets/movie-598.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/City_of_God_(2002_film)",
-      "order": 17
+      "order": 17,
+      "language": "葡萄牙语",
+      "channel": "movie"
     },
     {
       "id": "movie:10376",
@@ -431,7 +467,9 @@
       "poster": "assets/movie-10376.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/The_Legend_of_1900",
-      "order": 18
+      "order": 18,
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "movie:20453",
@@ -452,7 +490,9 @@
       "poster": "assets/movie-20453.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/3_Idiots",
-      "order": 19
+      "order": 19,
+      "language": "印地语",
+      "channel": "movie"
     },
     {
       "id": "movie:372058",
@@ -473,7 +513,9 @@
       "poster": "assets/movie-372058.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Your%20Name",
-      "order": 20
+      "order": 20,
+      "language": "日语",
+      "channel": "anime"
     },
     {
       "id": "movie:11216",
@@ -494,7 +536,9 @@
       "poster": "assets/movie-11216.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Cinema%20Paradiso",
-      "order": 21
+      "order": 21,
+      "language": "意大利语",
+      "channel": "movie"
     },
     {
       "id": "movie:77338",
@@ -515,7 +559,9 @@
       "poster": "assets/movie-77338.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/The%20Intouchables",
-      "order": 22
+      "order": 22,
+      "language": "法语",
+      "channel": "movie"
     },
     {
       "id": "movie:60243",
@@ -535,13 +581,15 @@
       "poster": "assets/movie-60243.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/A%20Separation",
-      "order": 23
+      "order": 23,
+      "language": "波斯语",
+      "channel": "movie"
     },
     {
       "id": "movie:505192",
       "type": "movie",
       "title": "小偷家族",
-      "originalTitle": "Shoplifting",
+      "originalTitle": "Shoplifters",
       "year": 2018,
       "countries": [
         "日本"
@@ -553,9 +601,11 @@
       "summary": "东京一个依靠零散收入生活的家庭收留了小女孩，他们之间的关系逐渐显露。",
       "director": "是枝裕和",
       "poster": "assets/movie-505192.jpg",
-      "source": "编辑整理 / Wikipedia",
-      "sourceUrl": "https://en.wikipedia.org/wiki/Shoplifters",
-      "order": 24
+      "source": "编辑整理 / TMDB",
+      "sourceUrl": "https://www.themoviedb.org/movie/505192",
+      "order": 24,
+      "language": "日语",
+      "channel": "movie"
     },
     {
       "id": "movie:76341",
@@ -577,7 +627,9 @@
       "poster": "assets/movie-76341.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Mad%20Max%3A%20Fury%20Road",
-      "order": 25
+      "order": 25,
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "movie:277834",
@@ -598,7 +650,9 @@
       "poster": "assets/movie-277834.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Moana%20(2016%20film)",
-      "order": 26
+      "order": 26,
+      "language": "英语",
+      "channel": "anime"
     },
     {
       "id": "movie:44952",
@@ -619,7 +673,9 @@
       "poster": "assets/movie-44952.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Cairo%20Station",
-      "order": 27
+      "order": 27,
+      "language": "阿拉伯语",
+      "channel": "movie"
     },
     {
       "id": "movie:17654",
@@ -641,7 +697,9 @@
       "poster": "assets/movie-17654.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/District%209",
-      "order": 28
+      "order": 28,
+      "language": "英语",
+      "channel": "movie"
     },
     {
       "id": "movie:1417",
@@ -663,7 +721,608 @@
       "poster": "assets/movie-1417.jpg",
       "source": "编辑整理 / Wikipedia",
       "sourceUrl": "https://en.wikipedia.org/wiki/Pan's%20Labyrinth",
-      "order": 29
+      "order": 29,
+      "language": "西班牙语",
+      "channel": "movie"
+    },
+    {
+      "id": "tvmaze:169",
+      "type": "tv",
+      "title": "绝命毒师",
+      "originalTitle": "Breaking Bad",
+      "year": 2008,
+      "countries": [
+        "美国"
+      ],
+      "genres": [
+        "剧情",
+        "犯罪"
+      ],
+      "runtime": 60,
+      "summary": "一位化学教师在确诊重病后，与昔日学生走向危险的制毒生意。",
+      "poster": "assets/tv-169.jpg",
+      "rating": 9.2,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/169/breaking-bad",
+      "order": 30,
+      "language": "英语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:17861",
+      "type": "tv",
+      "title": "暗黑",
+      "originalTitle": "Dark",
+      "year": 2017,
+      "countries": [
+        "德国"
+      ],
+      "genres": [
+        "科幻",
+        "悬疑"
+      ],
+      "runtime": 56,
+      "summary": "德国小镇的儿童失踪案，揭开几个家庭之间跨越时间的联系。",
+      "poster": "assets/tv-17861.jpg",
+      "rating": 8.2,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/17861/dark",
+      "order": 31,
+      "language": "德语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:2993",
+      "type": "tv",
+      "title": "怪奇物语",
+      "originalTitle": "Stranger Things",
+      "year": 2016,
+      "countries": [
+        "美国"
+      ],
+      "genres": [
+        "科幻",
+        "悬疑"
+      ],
+      "runtime": 65,
+      "summary": "男孩的离奇失踪，让一群朋友与小镇居民接近超自然世界的秘密。",
+      "poster": "assets/tv-2993.jpg",
+      "rating": 8.4,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/2993/stranger-things",
+      "order": 32,
+      "language": "英语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:82",
+      "type": "tv",
+      "title": "权力的游戏",
+      "originalTitle": "Game of Thrones",
+      "year": 2011,
+      "countries": [
+        "美国"
+      ],
+      "genres": [
+        "奇幻",
+        "剧情"
+      ],
+      "runtime": 61,
+      "summary": "维斯特洛的诸大家族争夺权力，北方的古老威胁也逐渐苏醒。",
+      "poster": "assets/tv-82.jpg",
+      "rating": 8.9,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/82/game-of-thrones",
+      "order": 33,
+      "language": "英语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:335",
+      "type": "tv",
+      "title": "神探夏洛克",
+      "originalTitle": "Sherlock",
+      "year": 2010,
+      "countries": [
+        "英国"
+      ],
+      "genres": [
+        "悬疑",
+        "犯罪"
+      ],
+      "runtime": 90,
+      "summary": "现代伦敦，夏洛克·福尔摩斯和约翰·华生携手追查复杂案件。",
+      "poster": "assets/tv-335.jpg",
+      "rating": 8.9,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/335/sherlock",
+      "order": 34,
+      "language": "英语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:30770",
+      "type": "tv",
+      "title": "切尔诺贝利",
+      "originalTitle": "Chernobyl",
+      "year": 2019,
+      "countries": [
+        "美国"
+      ],
+      "genres": [
+        "剧情",
+        "历史"
+      ],
+      "runtime": 70,
+      "summary": "围绕1986年核事故，讲述参与应对灾难的人们所做出的选择。",
+      "poster": "assets/tv-30770.jpg",
+      "rating": 8.9,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/30770/chernobyl",
+      "order": 35,
+      "language": "英语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:43687",
+      "type": "tv",
+      "title": "鱿鱼游戏",
+      "originalTitle": "Squid Game",
+      "year": 2021,
+      "countries": [
+        "韩国"
+      ],
+      "genres": [
+        "惊悚",
+        "剧情"
+      ],
+      "runtime": 59,
+      "summary": "陷入经济困境的人们接受神秘邀请，参加一系列危险游戏。",
+      "poster": "assets/tv-43687.jpg",
+      "rating": 7.9,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/43687/squid-game",
+      "order": 36,
+      "language": "韩语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:27436",
+      "type": "tv",
+      "title": "纸钞屋",
+      "originalTitle": "La Casa de Papel",
+      "year": 2017,
+      "countries": [
+        "西班牙"
+      ],
+      "genres": [
+        "犯罪",
+        "惊悚"
+      ],
+      "runtime": 60,
+      "summary": "一个由教授策划的劫案，将一群身份各异的人聚集在一起。",
+      "poster": "assets/tv-27436.jpg",
+      "rating": 8,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/27436/la-casa-de-papel",
+      "order": 37,
+      "language": "西班牙语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:3594",
+      "type": "tv",
+      "title": "王冠",
+      "originalTitle": "The Crown",
+      "year": 2016,
+      "countries": [
+        "英国"
+      ],
+      "genres": [
+        "剧情",
+        "历史"
+      ],
+      "runtime": 55,
+      "summary": "以伊丽莎白二世的统治时期为背景，描绘英国王室的生活。",
+      "poster": "assets/tv-3594.jpg",
+      "rating": 8.4,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/3594/the-crown",
+      "order": 38,
+      "language": "英语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:65038",
+      "type": "tv",
+      "title": "三体",
+      "originalTitle": "Three-Body",
+      "year": 2023,
+      "countries": [
+        "中国大陆"
+      ],
+      "genres": [
+        "科幻",
+        "悬疑"
+      ],
+      "runtime": 50,
+      "summary": "科学界的异常事件，牵引出一段关于地球与外星文明的往事。",
+      "poster": "assets/tv-65038.jpg",
+      "rating": 7.5,
+      "ratingSource": "TVmaze",
+      "status": "连载中",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/65038/three-body",
+      "order": 39,
+      "language": "普通话",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:68269",
+      "type": "tv",
+      "title": "漫长的季节",
+      "originalTitle": "The Long Season",
+      "year": 2023,
+      "countries": [
+        "中国大陆"
+      ],
+      "genres": [
+        "剧情",
+        "悬疑"
+      ],
+      "runtime": 60,
+      "summary": "一位出租车司机和旧友重逢，一起追寻多年前未解的真相。",
+      "poster": "assets/tv-68269.jpg",
+      "rating": null,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/68269/the-long-season",
+      "order": 40,
+      "language": "普通话",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:7269",
+      "type": "tv",
+      "title": "请回答1988",
+      "originalTitle": "Answer Me 1988",
+      "year": 2015,
+      "countries": [
+        "韩国"
+      ],
+      "genres": [
+        "剧情",
+        "喜剧"
+      ],
+      "runtime": 95,
+      "summary": "首尔双门洞的几个家庭，共同经历平凡又温暖的青春与日常。",
+      "poster": "assets/tv-7269.jpg",
+      "rating": 8,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/7269/answer-me-1988",
+      "order": 41,
+      "language": "韩语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:38058",
+      "type": "tv",
+      "title": "我的天才女友",
+      "originalTitle": "My Brilliant Friend",
+      "year": 2018,
+      "countries": [
+        "意大利"
+      ],
+      "genres": [
+        "剧情"
+      ],
+      "runtime": 55,
+      "summary": "两个女孩在那不勒斯相识，友谊贯穿她们漫长而不同的人生。",
+      "poster": "assets/tv-38058.jpg",
+      "rating": 7.2,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/38058/my-brilliant-friend",
+      "order": 42,
+      "language": "意大利语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:7098",
+      "type": "tv",
+      "title": "百分之十",
+      "originalTitle": "Dix pour cent",
+      "year": 2015,
+      "countries": [
+        "法国"
+      ],
+      "genres": [
+        "喜剧",
+        "剧情"
+      ],
+      "runtime": 52,
+      "summary": "巴黎一家经纪公司的职员，在明星、工作与私人生活之间周旋。",
+      "poster": "assets/tv-7098.jpg",
+      "rating": 8.2,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/7098/dix-pour-cent",
+      "order": 43,
+      "language": "法语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:41322",
+      "type": "tv",
+      "title": "德里罪案",
+      "originalTitle": "Delhi Crime",
+      "year": 2019,
+      "countries": [
+        "印度"
+      ],
+      "genres": [
+        "犯罪",
+        "剧情"
+      ],
+      "runtime": 48,
+      "summary": "以德里警方的调查为线索，展开对复杂案件的追踪。",
+      "poster": "assets/tv-41322.jpg",
+      "rating": 7.2,
+      "ratingSource": "TVmaze",
+      "status": "资料待更新",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/41322/delhi-crime",
+      "order": 44,
+      "language": "印地语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:919",
+      "type": "tv",
+      "title": "进击的巨人",
+      "originalTitle": "Attack on Titan",
+      "year": 2013,
+      "countries": [
+        "日本"
+      ],
+      "genres": [
+        "动画",
+        "奇幻"
+      ],
+      "runtime": 26,
+      "summary": "高墙内的人类面对巨人的入侵，少年艾伦加入调查兵团。",
+      "poster": "assets/tv-919.jpg",
+      "rating": 8.9,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/919/attack-on-titan",
+      "order": 45,
+      "language": "日语",
+      "channel": "anime"
+    },
+    {
+      "id": "tvmaze:69956",
+      "type": "tv",
+      "title": "葬送的芙莉莲",
+      "originalTitle": "Frieren: Beyond Journey's End",
+      "year": 2023,
+      "countries": [
+        "日本"
+      ],
+      "genres": [
+        "动画",
+        "奇幻"
+      ],
+      "runtime": 25,
+      "summary": "精灵魔法使芙莉莲在讨伐魔王后的旅途中，重新理解与人相处的时光。",
+      "poster": "assets/tv-69956.jpg",
+      "rating": 7.7,
+      "ratingSource": "TVmaze",
+      "status": "连载中",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/69956/frieren-beyond-journeys-end",
+      "order": 46,
+      "language": "日语",
+      "channel": "anime"
+    },
+    {
+      "id": "tvmaze:41469",
+      "type": "tv",
+      "title": "鬼灭之刃",
+      "originalTitle": "Demon Slayer",
+      "year": 2019,
+      "countries": [
+        "日本"
+      ],
+      "genres": [
+        "动画",
+        "动作"
+      ],
+      "runtime": 31,
+      "summary": "炭治郎为寻找让妹妹恢复成人的方法，加入鬼杀队。",
+      "poster": "assets/tv-41469.jpg",
+      "rating": 7.9,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/41469/demon-slayer",
+      "order": 47,
+      "language": "日语",
+      "channel": "anime"
+    },
+    {
+      "id": "tvmaze:1121",
+      "type": "tv",
+      "title": "星际牛仔",
+      "originalTitle": "Cowboy Bebop",
+      "year": 1998,
+      "countries": [
+        "日本"
+      ],
+      "genres": [
+        "动画",
+        "科幻"
+      ],
+      "runtime": 30,
+      "summary": "一群赏金猎人在太阳系各地接下任务，也面对各自的过往。",
+      "poster": "assets/tv-1121.jpg",
+      "rating": 8.3,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/1121/cowboy-bebop",
+      "order": 48,
+      "language": "日语",
+      "channel": "anime"
+    },
+    {
+      "id": "tvmaze:55138",
+      "type": "tv",
+      "title": "英雄联盟：双城之战",
+      "originalTitle": "Arcane: League of Legends",
+      "year": 2021,
+      "countries": [
+        "美国"
+      ],
+      "genres": [
+        "动画",
+        "奇幻"
+      ],
+      "runtime": 41,
+      "summary": "皮尔特沃夫与祖安的冲突之中，两姐妹被推向不同的道路。",
+      "poster": "assets/tv-55138.jpg",
+      "rating": 8.5,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/55138/arcane-league-of-legends",
+      "order": 49,
+      "language": "英语",
+      "channel": "anime"
+    },
+    {
+      "id": "tvmaze:25910",
+      "type": "tv",
+      "title": "希尔达",
+      "originalTitle": "Hilda",
+      "year": 2018,
+      "countries": [
+        "英国"
+      ],
+      "genres": [
+        "动画",
+        "冒险"
+      ],
+      "runtime": 26,
+      "summary": "蓝发女孩希尔达探索城市与荒野，结识神奇生物和新朋友。",
+      "poster": "assets/tv-25910.jpg",
+      "rating": 8,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/25910/hilda",
+      "order": 50,
+      "language": "英语",
+      "channel": "anime"
+    },
+    {
+      "id": "tvmaze:41821",
+      "type": "tv",
+      "title": "布鲁伊",
+      "originalTitle": "Bluey",
+      "year": 2018,
+      "countries": [
+        "澳大利亚"
+      ],
+      "genres": [
+        "动画",
+        "家庭"
+      ],
+      "runtime": 7,
+      "summary": "小狗布鲁伊与妹妹和父母，用想象力把日常变成一次次冒险。",
+      "poster": "assets/tv-41821.jpg",
+      "rating": 7,
+      "ratingSource": "TVmaze",
+      "status": "资料待更新",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/41821/bluey",
+      "order": 51,
+      "language": "英语",
+      "channel": "anime"
+    },
+    {
+      "id": "tvmaze:13162",
+      "type": "tv",
+      "title": "3%",
+      "originalTitle": "3%",
+      "year": 2016,
+      "countries": [
+        "巴西"
+      ],
+      "genres": [
+        "科幻",
+        "惊悚"
+      ],
+      "runtime": 46,
+      "summary": "在资源分化的世界，年轻人为了进入富裕地区参加残酷的选拔。",
+      "poster": "assets/tv-13162.jpg",
+      "rating": 6.9,
+      "ratingSource": "TVmaze",
+      "status": "已完结",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/13162/3",
+      "order": 52,
+      "language": "葡萄牙语",
+      "channel": "tv"
+    },
+    {
+      "id": "tvmaze:41120",
+      "type": "tv",
+      "title": "血与水",
+      "originalTitle": "Blood & Water",
+      "year": 2020,
+      "countries": [
+        "南非"
+      ],
+      "genres": [
+        "剧情",
+        "悬疑"
+      ],
+      "runtime": 48,
+      "summary": "一名少女转入精英学校，调查自己与一名游泳明星之间可能的联系。",
+      "poster": "assets/tv-41120.jpg",
+      "rating": 6.6,
+      "ratingSource": "TVmaze",
+      "status": "资料待更新",
+      "source": "TVmaze / 编辑整理",
+      "sourceUrl": "https://www.tvmaze.com/shows/41120/blood-water",
+      "order": 53,
+      "language": "英语",
+      "channel": "tv"
     }
   ]
 }
