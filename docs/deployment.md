@@ -77,7 +77,7 @@ NODE_ENV=production node .next/standalone/server.js
 
 ## 验证状态
 
-- 已在本机（Windows，无 Docker）验证：生产构建、standalone 服务器、健康检查以及全部 Playwright 端到端测试（连接本地 Prisma Postgres）。
+- 已在本机（Windows，无 Docker）验证：对**真实 PostgreSQL 17**（临时启动的 embedded-postgres 17.10）执行 `prisma migrate deploy` 与种子脚本，生产构建的 standalone 服务器通过健康检查，全部 12 个 Playwright 端到端测试连续两轮通过，日志中无数据库连接错误。
 - **尚未在本机验证 `docker compose up`**（开发机没有安装 Docker）。CI 中的 `docker` 任务会构建 `runner` 与 `migrate` 两个镜像目标；首次在服务器上部署时请按上文检查 `migrate` 与 `app` 日志。
 
 ## 本地开发
@@ -90,3 +90,5 @@ npx prisma migrate deploy
 npm run db:seed
 npm run dev
 ```
+
+`prisma dev` 是基于 PGlite 的开发数据库，**同一时间只能稳定服务一个客户端连接**。不要让 `npm run dev` 与 `npm start`（或第二个应用进程）同时连接它，否则会出现 `P1017 Server has closed the connection`。需要多进程、端到端或性能测试时，请使用真实的 PostgreSQL（Docker Compose 中的 `db` 服务、CI 的 Postgres 服务或本机安装的 PostgreSQL）。
