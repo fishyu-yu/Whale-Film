@@ -48,9 +48,9 @@ export const COMPONENTS: Component[] = [
   },
   {
     name: "Prisma ORM",
-    author: "Prisma Data, Inc.",
+    author: "Prisma",
     license: "Apache-2.0",
-    url: "https://github.com/prisma/prisma",
+    url: "https://github.com/prisma/orm",
     use: "数据库访问与迁移",
   },
   {
@@ -98,7 +98,7 @@ export const COMPONENTS: Component[] = [
   },
   {
     name: "AWS SDK for JavaScript v3",
-    author: "Amazon.com, Inc.",
+    author: "AWS SDK for JavaScript Team (Amazon)",
     license: "Apache-2.0",
     url: "https://github.com/aws/aws-sdk-js-v3",
     use: "S3 兼容存储 Provider",

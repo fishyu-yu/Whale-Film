@@ -1,0 +1,58 @@
+# 许可证合规说明
+
+## 1. 核查方法
+
+1. 直接依赖：逐个读取 `node_modules/<pkg>/LICENSE*` 原文与 `package.json` 的 `license` 字段（不依赖 GitHub 页面标签；例如 GitHub API 对 Video.js 与 hls.js 显示 `NOASSERTION`，原文实为 Apache-2.0）。
+2. 全部运行时依赖：`npm run license:check`（`scripts/license-check.mjs`）以 `package-lock.json` 为准，排除 `dev` / `devOptional` / `peer` 条目，按 SPDX 表达式检查许可证是否在允许列表中，未在列表中的必须是下文“已评审例外”，否则 CI 失败。
+3. 声明文件：`node scripts/generate-notices.mjs` 生成 `THIRD_PARTY_NOTICES.md`（每个运行时包的版本、许可证、版权行、仓库）与 `docs/THIRD_PARTY_LICENSES.md`（每种许可证的原文）。
+
+最近一次结果（2026-10-17）：474 个运行时条目（去重后 257 个包），MIT 178、Apache-2.0 57、ISC 5、BSD-3-Clause 1、0BSD 1，以及下列已评审例外。
+
+## 2. 允许的许可证
+
+MIT、ISC、Apache-2.0、BSD-2-Clause、BSD-3-Clause、0BSD、BlueOak-1.0.0、Unlicense、CC0-1.0、Python-2.0。这些许可证允许商业使用，义务主要是保留版权与许可声明；Apache-2.0 另需保留 NOTICE 文件（当前运行时依赖均未附带 NOTICE 文件）并标明修改（本项目未修改任何第三方包）。
+
+## 3. 已评审例外
+
+| 组件                                                              | 许可证                                              | 来源                                   | 评估                                                                                            | 义务与措施                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@img/sharp-libvips-*`、`@img/sharp-win32-*`、`@img/sharp-wasm32` | LGPL-3.0-or-later（libvips），sharp 本身 Apache-2.0 | Next.js 的可选依赖 `sharp`（图片优化） | 以未修改的独立动态库形式使用；CineFlow 不链接修改后的 libvips，也不使用 `next/image` 的优化功能 | 分发 Docker 镜像时保留包内 LICENSE（随 `node_modules` 一起复制）；在 THIRD_PARTY_NOTICES 中列出；libvips 源码可从 https://github.com/libvips/libvips 获取，用户可替换该动态库。若希望完全移除，可在构建时排除 `sharp`（`npm ci --omit=optional` 后需验证构建）。 |
+| `caniuse-lite`                                                    | CC-BY-4.0                                           | Next.js 构建依赖（浏览器兼容数据）     | 数据库而非程序代码                                                                              | 在 THIRD_PARTY_NOTICES 中署名（© Alexis Deveria 及贡献者）                                                                                                                                                                                                       |
+
+开发期工具中还存在 MPL-2.0（lightningcss，Tailwind 构建）与 EPL-2.0（elkjs，Prisma Studio）等，它们只在开发与构建时使用，不随生产镜像分发，按各自许可证使用即可，无额外分发义务。
+
+## 4. Copyleft 与网络服务义务评估
+
+| 许可证            | 是否在本项目中      | 评估                                                                                                                                                                             |
+| ----------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AGPL-3.0          | **否**              | OpenList（AGPL-3.0）未被引入。即便以独立容器部署 AGPL 软件并经网络向用户提供服务，若修改了该软件，仍需向网络用户提供对应源码；我们不假定“独立容器即可免除义务”，因此直接不引入。 |
+| GPL-2.0 / GPL-3.0 | **否**              | Jellyfin、MoviePilot、Stremio、Kyoo 未被引入，也未复制其代码。                                                                                                                   |
+| LGPL-3.0          | 是（libvips，见上） | 未修改、动态加载，满足 LGPL 第 4 节条件。                                                                                                                                        |
+| MPL-2.0           | 仅开发工具          | 未修改，不分发。                                                                                                                                                                 |
+| CC BY-NC-SA       | **否**              | LunaTV 未被引入。                                                                                                                                                                |
+
+## 5. 项目内复制的第三方代码
+
+| 代码                                  | 许可证       | 处理                                                                                                 |
+| ------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
+| shadcn/ui 组件（`src/components/ui`） | MIT © shadcn | 由官方 CLI 生成；MIT 署名见 docs/OPEN_SOURCE_ATTRIBUTION.md、/open-source 页面与 THIRD_PARTY_NOTICES |
+| Better Auth 生成的 Prisma 模型        | MIT          | 在 `prisma/schema.prisma` 中注明来源                                                                 |
+
+## 6. 媒体与元数据
+
+- 演示视频全部为知识共享许可的开放电影（CC BY 2.5 / 3.0 / 4.0、CC BY-SA 3.0），许可证读取自 Wikimedia Commons 文件元数据，署名展示在 /credits、详情页与播放页。CineFlow 不下载、不转码、不修改这些文件，因此不产生 CC BY-SA 的相同方式共享义务（未制作演绎作品）。
+- Mux 托管的 HLS 测试流仅用于演示 HLS 播放，内容为 Big Buck Bunny（CC BY 3.0）。
+- 简介文字为 CineFlow 自行撰写；未使用第三方海报。
+- 未使用 TMDB 等元数据服务。若将来接入，需遵守其条款（商业使用需另行签约、展示 TMDB 标识与免责声明、缓存不超过 6 个月）。
+
+## 7. 本项目自身的许可证
+
+仓库目前**没有** `LICENSE` 文件：项目以何种许可证发布（开源许可证或保留所有权利）属于项目所有者的决定，尚未确定，已列入 docs/tasks.md。在确定之前，代码默认保留所有权利，第三方组件按其各自许可证使用。
+
+## 8. 发布前检查清单
+
+- [ ] `npm run license:check` 通过
+- [ ] 重新生成 `THIRD_PARTY_NOTICES.md` 与 `docs/THIRD_PARTY_LICENSES.md`
+- [ ] 新增直接依赖已登记到 docs/DEPENDENCIES.md
+- [ ] /open-source 与 /credits 页面信息与实际一致
+- [ ] 新增媒体内容具备分发授权并填写了版权说明
