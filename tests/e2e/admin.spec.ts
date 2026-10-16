@@ -1,0 +1,87 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectPlaying, login } from "./helpers";
+
+const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL;
+const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD;
+
+test.skip(!ADMIN_EMAIL || !ADMIN_PASSWORD, "SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD not set");
+test.describe.configure({ mode: "serial" });
+
+async function createMovieFor(page: Page, name: string, filePath: string) {
+  await page.goto("/admin/titles/new");
+  await page.getByLabel("名称 *").fill(name);
+  await page.getByLabel("年份").fill("2026");
+  await page.getByLabel("版权与来源说明").fill("E2E test title");
+  await page.getByRole("button", { name: "创建" }).click();
+  await page.waitForURL((u) => /^\/admin\/titles\/(?!new$)[^/]+$/.test(u.pathname));
+  const titleUrl = page.url();
+
+  await page.goto(`/admin/files?q=${encodeURIComponent(filePath)}`);
+  const row = page.locator("div.space-y-2.p-3", { hasText: filePath });
+  await row.getByLabel("关联到").selectOption({ label: `${name} (2026)` });
+  await row.getByRole("button", { name: "保存" }).click();
+  await expect(row.getByRole("link", { name })).toBeVisible();
+
+  await page.goto(titleUrl);
+  await page.getByRole("button", { name: "发布" }).click();
+  await expect(page.getByRole("button", { name: "下架" })).toBeVisible();
+  return titleUrl;
+}
+
+async function deleteTitle(page: Page, titleUrl: string) {
+  await page.goto(titleUrl);
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "删除" }).click();
+  await page.waitForURL(/\/admin\/titles$/);
+}
+
+test.beforeEach(async ({ page }) => {
+  await login(page, ADMIN_EMAIL!, ADMIN_PASSWORD!, "/admin");
+  await expect(page).toHaveURL(/\/admin$/);
+});
+
+test("dashboard, users and audit pages load", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: "概览" })).toBeVisible();
+  await expect(page.getByText("已发布作品")).toBeVisible();
+  await page.goto("/admin/users");
+  await expect(page.getByText(ADMIN_EMAIL!)).toBeVisible();
+  await page.goto("/admin/audit");
+  await expect(page.getByRole("heading", { name: "操作日志" })).toBeVisible();
+});
+
+test("demo source validates and syncs", async ({ page }) => {
+  await page.goto("/admin/sources");
+  await page.getByRole("link", { name: /Demo/ }).click();
+  await page.getByRole("button", { name: "验证连接" }).click();
+  await expect(page.getByText("已连接").first()).toBeVisible();
+  const before = await page.getByText("成功").count();
+  await page.getByRole("button", { name: "同步并自动匹配" }).click();
+  // The page refreshes itself while the job runs.
+  await expect.poll(() => page.getByText("成功").count(), { timeout: 30_000 }).toBeGreaterThan(before);
+  await page.goto("/admin/sync");
+  await expect(page.getByText("成功").first()).toBeVisible();
+});
+
+test("quark source is reported as unsupported", async ({ page }) => {
+  await page.goto("/admin/sources/new?provider=quark");
+  await expect(page.getByText("当前不可用")).toBeVisible();
+});
+
+test("broken file shows a playback error with retry", async ({ page }) => {
+  const url = await createMovieFor(page, `E2E Broken ${Date.now()}`, "Test/Broken.Stream.Playback.Failure.Test.webm");
+  const slug = await page.getByRole("link", { name: "查看前台" }).getAttribute("href");
+  await page.goto(slug!.replace("/title/", "/watch/"));
+  await expect(page.getByRole("alert").filter({ hasText: "视频加载失败" })).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole("button", { name: "重试" })).toBeVisible();
+  await deleteTitle(page, url);
+});
+
+test("HLS stream plays through hls.js", async ({ page }) => {
+  const h264 = await page.evaluate(() => window.MediaSource?.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"'));
+  test.skip(!h264, "This browser build has no H.264 support (Playwright Chromium); HLS test streams are H.264");
+  const url = await createMovieFor(page, `E2E HLS ${Date.now()}`, "Test/Mux.HLS.Test.Stream.m3u8");
+  const slug = await page.getByRole("link", { name: "查看前台" }).getAttribute("href");
+  await page.goto(slug!.replace("/title/", "/watch/"));
+  await expectPlaying(page, 2);
+  await deleteTitle(page, url);
+});
