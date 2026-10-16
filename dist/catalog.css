@@ -1,6 +1,7 @@
 /* Compact catalogue layout: direct text choices, one condition per row. */
 :root{--catalog-accent:#d83a3a;--page:#111113}
 html,body{background:#111113!important}
+body{touch-action:auto}
 .site-header{position:relative!important;height:78px;background:#151517!important;backdrop-filter:none;padding-top:0;padding-bottom:0;border-bottom:1px solid #29292d}
 .site-header .brand small{color:#73737b}
 .top-nav .emby-tab-button{border-radius:6px!important;padding:7px 17px}
@@ -15,6 +16,11 @@ html,body{background:#111113!important}
 .filter-row .filter-label{display:block!important;width:78px;flex-shrink:0;font-size:12px;color:#85858e;line-height:30px}
 .filter-options{display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:12px!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;min-width:0;padding:3px 1px;flex:1}
 .filter-options::-webkit-scrollbar{display:none}
+.filter-options{touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;overscroll-behavior-x:contain}
+.filter-options.is-scrollable,.filter-options.is-scrollable .filter-chip{cursor:grab}
+.filter-options.is-dragging,.filter-options.is-dragging *{cursor:grabbing!important}
+.filter-options.is-dragging{scroll-behavior:auto}
+.filter-options input{user-select:text;-webkit-user-select:text;cursor:text}
 .filter-chip{flex-shrink:0;padding:5px 11px!important;min-width:47px;white-space:nowrap;font-size:12px!important;line-height:20px;color:#b3b3be;border:0!important;border-radius:4px!important;background:none;font-weight:400;transition:background .15s,color .15s}
 .filter-chip:hover{background:#25252c;color:#eee}
 .filter-chip.selected{background:var(--catalog-accent)!important;color:#fff!important;box-shadow:none;font-weight:550}
