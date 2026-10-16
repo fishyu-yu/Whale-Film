@@ -1,0 +1,53 @@
+/* Original Abyss Spotlight and poster treatment, adapted to the 4321 catalogue. */
+:root{--page:#101010;--abyss-radius:12px}
+html,body{background:#101010!important}
+body.cinema-home .site-header{position:absolute!important;background:linear-gradient(#101010ec,#10101075,transparent)!important;border:0;z-index:10}
+.site-header{border-bottom:0;background:#101010!important}
+.site-header .top-nav .emby-tab-button{border-radius:50px!important}
+.site-header .top-nav .emby-tab-button-active{background:#f5f5f7!important;color:#151515!important}
+.search-box{border-radius:50px;background:#25252575;border-color:#ffffff12}
+.spotlight{height:76svh;min-height:570px;max-height:930px;position:relative}
+.spotlight #backdrop{inset:0;mask-image:linear-gradient(#000 70%,transparent 100%);-webkit-mask-image:linear-gradient(#000 70%,transparent 100%)}
+.spotlight #backdrop img{object-position:center 23%;filter:brightness(.85)}
+.hero-shade{background:linear-gradient(0deg,#101010 0%,#10101055 18%,transparent 75%),linear-gradient(90deg,#10101075,transparent 45%,transparent 75%,#10101055)}
+.spotlight #content{width:100%;padding:130px 3.1% 95px;justify-content:flex-end}
+.spotlight #hero-logo{width:min(46vw,540px);height:190px;object-fit:contain;object-position:left center;filter:drop-shadow(0 2px 10px #0007);margin:0 0 26px}
+.spotlight #title.sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.spotlight #meta{margin-bottom:16px;gap:7px}
+.spotlight .meta-pill{background:#2a2a2abf;border:1px solid #ffffff26;border-radius:8px;padding:6px 12px;font-size:12px;letter-spacing:0;font-weight:550;color:#d7d7d7;backdrop-filter:blur(8px)}
+.spotlight #plot{font-size:clamp(13px,1.1vw,20px);font-weight:550;max-width:min(760px,49vw);line-height:1.6;color:#bfc0c4;margin-bottom:25px}
+.spotlight #buttons{gap:12px;align-items:center}
+.spotlight .btn{min-height:50px;padding:11px 25px;font-size:16px;border-radius:14px!important}
+.spotlight #hero-next{height:48px;width:48px;font-size:24px;background:#ffffff12}
+.spotlight .hero-controls{position:absolute;bottom:20px;left:50%;right:auto;transform:translateX(-50%);gap:10px;padding:8px 12px;background:#25252592;backdrop-filter:blur(16px);border-radius:50px}
+.spotlight #carousel-dots{position:static;margin:0;padding:0;gap:9px}
+.hero-dot{width:7px;height:7px;background:#ffffff39;border-radius:20px}
+.hero-dot.active{width:24px;background:#efefef}
+.hero-dot::after{inset:-7px -2px}
+.carousel-pause{border:0;background:none;color:#aaa;display:flex;padding:0;cursor:pointer}
+.carousel-pause .material-icons-round{font-size:17px}
+.home-shelves{padding:6px 0 32px}
+.shelf-section{margin-bottom:30px}
+.shelf-heading{display:flex;align-items:center;justify-content:space-between;padding:0 3.1%;margin-bottom:22px;gap:15px}
+.shelf-heading h2{font-size:clamp(19px,1.35vw,29px);font-weight:650;letter-spacing:-.3px;color:#c5c5c5;margin:0}
+.shelf-heading h2 span{margin-left:16px;font-size:28px;vertical-align:middle;color:#888}
+.shelf-arrows{display:flex;gap:12px}
+.shelf-arrows .round-btn{width:30px;height:30px;font-size:28px;border:0;background:none;backdrop-filter:none;color:#aaa}
+.shelf-arrows .round-btn:disabled{opacity:.25}
+.poster-row{display:flex;gap:clamp(16px,1.55vw,38px);overflow-x:auto;overflow-y:hidden;padding:0 3.1% 14px;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior-x:contain;user-select:none}
+.poster-row::-webkit-scrollbar{display:none}
+.poster-row .movie-card{flex:0 0 clamp(136px,11.2vw,256px);animation:none;min-width:0}
+.poster-row .poster-link{border-radius:12px!important;box-shadow:0 0 0 1px #ffffff0c;aspect-ratio:2/3}
+.poster-row img{-webkit-user-drag:none}
+.poster-row .movie-title{font-size:14px;color:#c9c9c9;margin-top:10px;font-weight:400}
+.poster-row .movie-meta{font-size:11px;color:#777}
+.poster-row.is-scrollable,.poster-row.is-scrollable a{cursor:grab}
+.poster-row.is-dragging,.poster-row.is-dragging *{cursor:grabbing!important}
+#filters[hidden]{display:none!important}
+.movie-grid .poster-link{border-radius:12px!important}
+.sort-tabs button.active::after{background:#ddd}
+.library,body.subpage .library{padding-top:36px}
+footer{background:#101010}
+@media(min-width:1920px){.spotlight{height:77svh;min-height:690px}.spotlight #content{padding-bottom:95px}.spotlight #hero-logo{height:235px;margin-bottom:36px}.spotlight .meta-pill{font-size:16px}.spotlight .btn{font-size:20px;min-height:58px}.spotlight #hero-next{width:58px;height:58px}.shelf-heading{margin-bottom:27px}}
+@media(max-width:800px){.spotlight{height:72svh;min-height:580px;max-height:780px}.spotlight #content{padding:150px 4% 84px}.spotlight #hero-logo{width:min(68vw,380px);height:145px;margin-bottom:24px}.spotlight #plot{max-width:80vw;font-size:13px}.spotlight .meta-pill{font-size:11px;padding:5px 10px}.spotlight .btn{font-size:14px;min-height:44px;padding:10px 21px}.spotlight #hero-next{height:44px;width:44px}.shelf-heading{padding:0 4%;margin-bottom:18px}.shelf-heading h2{font-size:20px}.poster-row{padding-left:4%;padding-right:4%;gap:18px}.poster-row .movie-card{flex-basis:145px}.poster-row .movie-title{font-size:12px}.home-shelves{padding-top:3px}.shelf-section{margin-bottom:24px}}
+@media(max-width:520px){.spotlight{min-height:560px;height:74svh}.spotlight #backdrop img{object-position:59% center}.spotlight #content{padding-top:165px;padding-bottom:78px}.spotlight #hero-logo{width:78vw;height:135px;margin-bottom:15px}.spotlight #plot{max-width:90vw;font-size:12px;line-height:1.8;margin-bottom:19px}.spotlight #meta{gap:5px;margin-bottom:12px}.spotlight .meta-pill{font-size:10px;padding:4px 8px}.spotlight .btn{font-size:13px;min-height:43px}.spotlight #hero-next{height:42px;width:42px}.spotlight .hero-controls{bottom:20px;padding:7px 10px;gap:9px}.hero-dot{width:6px;height:6px}.hero-dot.active{width:20px}.spotlight #carousel-dots{gap:8px}.shelf-heading h2{font-size:18px}.shelf-heading{margin-bottom:17px}.poster-row .movie-card{flex-basis:135px}.poster-row{gap:16px}.poster-row .movie-title{font-size:12px}.poster-row .movie-meta{font-size:10px}.shelf-arrows{gap:5px}.poster-row .poster-link{border-radius:10px!important}}

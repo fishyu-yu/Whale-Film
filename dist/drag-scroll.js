@@ -1,7 +1,8 @@
 // Native touch scrolling; mouse dragging starts only after a horizontal gesture.
 let gesture = null;
 let suppressClickOn = null;
-const rows = [...document.querySelectorAll('.filter-options')];
+const rowSelector = '.filter-options, [data-drag-scroll]';
+const rows = [...document.querySelectorAll(rowSelector)];
 
 function updateOverflow(row) {
   row.classList.toggle('is-scrollable', row.scrollWidth > row.clientWidth + 1);
@@ -11,7 +12,7 @@ const resizeObserver = new ResizeObserver(entries => {
   for (const entry of entries) updateOverflow(entry.target);
 });
 const contentObserver = new MutationObserver(entries => {
-  for (const row of new Set(entries.map(entry => entry.target.closest('.filter-options')).filter(Boolean))) {
+  for (const row of new Set(entries.map(entry => entry.target.closest(rowSelector)).filter(Boolean))) {
     updateOverflow(row);
   }
 });
@@ -26,7 +27,7 @@ document.addEventListener('pointerdown', event => {
   suppressClickOn = null;
   if (event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary) return;
   if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
-  const row = event.target.closest('.filter-options');
+  const row = event.target.closest(rowSelector);
   if (!row || row.scrollWidth <= row.clientWidth + 1) return;
   gesture = {
     row, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
@@ -66,6 +67,9 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   });
 }
 window.addEventListener('blur', finishGesture);
+document.addEventListener('dragstart', event => {
+  if (event.target.closest(rowSelector)) event.preventDefault();
+});
 
 document.addEventListener('click', event => {
   // A drag release must not choose the chip under the mouse. Keyboard clicks
@@ -78,7 +82,7 @@ document.addEventListener('click', event => {
 
 document.addEventListener('keydown', event => {
   const row = event.target;
-  if (!row.matches?.('.filter-options') || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  if (!row.matches?.(rowSelector) || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
   if (row.scrollWidth <= row.clientWidth + 1) return;
   event.preventDefault();
   row.scrollLeft += event.key === 'ArrowRight' ? 120 : -120;
