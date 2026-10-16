@@ -6,7 +6,20 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "db:dev": "prisma dev -n cineflow-local -d",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:generate": "prisma generate",
+    "postinstall": "prisma generate",
+    "license:check": "node scripts/license-check.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1152.0",
@@ -14,6 +27,7 @@
     "@ctrl/video-filename-parser": "^5.12.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@videojs/hlsjs-video": "^10.1.0",
     "@videojs/react": "^10.1.0",
     "better-auth": "^1.7.10",
     "class-variance-authority": "^0.7.1",
@@ -40,6 +54,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "aws-sdk-client-mock": "^4.1.0",
     "dotenv": "^18.0.8",
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
@@ -56,5 +71,8 @@
     "esbuild@0.28.2": true,
     "prisma@7.10.1": true,
     "unrs-resolver@1.12.2": true
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
