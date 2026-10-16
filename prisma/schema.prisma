@@ -118,8 +118,24 @@ model Title {
   year           Int?
   genres         String[]
   runtimeMin     Int?
+  // Fields used by the 映集 frontend (filters, detail facts, spotlight).
+  countries      String[]       @default([])
+  language       String?
+  director       String?
   posterUrl      String?
   backdropUrl    String?
+  // Transparent title artwork shown in the spotlight hero.
+  logoUrl        String?
+  // Curated order ("精选" sort) and spotlight membership.
+  sortOrder      Int            @default(0)
+  featured       Boolean        @default(false)
+  rating         Float?
+  ratingSource   String?
+  // Where the metadata came from, linked on the detail page.
+  sourceName     String?
+  sourceUrl      String?
+  // Stable id from an imported catalog (e.g. "movie:157336"); makes imports idempotent.
+  externalId     String?        @unique
   // Rights / attribution for the artwork and description, shown on the detail page.
   credit         String?
   status         PublishStatus  @default(DRAFT)
@@ -136,6 +152,7 @@ model Title {
 
   @@index([status, type])
   @@index([status, isAnime])
+  @@index([status, sortOrder])
 }
 
 model Season {
