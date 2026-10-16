@@ -32,7 +32,9 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
   const def = getProviderDefinition(source.provider);
   const caps = def.capabilities;
   const busy = source.syncJobs.some((j) => j.status === "QUEUED" || j.status === "RUNNING");
-  const [unmapped] = await Promise.all([db.mediaFile.count({ where: { sourceId: id, titleId: null, missing: false } })]);
+  const [unmapped] = await Promise.all([
+    db.mediaFile.count({ where: { sourceId: id, titleId: null, missing: false } }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -127,9 +129,19 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
                 <Input id="rootPath" name="rootPath" defaultValue={source.rootPath} />
               </div>
             </div>
-            <ProviderFields fields={def.fields} values={source.config as Record<string, unknown>} hasSecrets={!!source.secrets} />
+            <ProviderFields
+              fields={def.fields}
+              values={source.config as Record<string, unknown>}
+              hasSecrets={!!source.secrets}
+            />
             <div className="flex items-center gap-2">
-              <input id="enabled" name="enabled" type="checkbox" defaultChecked={source.enabled} className="size-4 accent-primary" />
+              <input
+                id="enabled"
+                name="enabled"
+                type="checkbox"
+                defaultChecked={source.enabled}
+                className="size-4 accent-primary"
+              />
               <Label htmlFor="enabled">启用（停用后其文件不可播放）</Label>
             </div>
             <SubmitButton>保存</SubmitButton>

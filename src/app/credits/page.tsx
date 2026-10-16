@@ -28,7 +28,9 @@ export default async function CreditsPage() {
             {titles.map((t) => (
               <li key={t.id}>
                 <span className="font-medium">{t.name}</span>
-                {t.originalName && t.originalName !== t.name && <span className="text-muted-foreground">（{t.originalName}）</span>}
+                {t.originalName && t.originalName !== t.name && (
+                  <span className="text-muted-foreground">（{t.originalName}）</span>
+                )}
                 <span className="text-muted-foreground"> — {t.credit}</span>
               </li>
             ))}
@@ -48,7 +50,12 @@ export default async function CreditsPage() {
               <span className="text-muted-foreground">
                 {" "}
                 — {f.attribution} · {f.license} ·{" "}
-                <a href={f.sourcePage} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                <a
+                  href={f.sourcePage}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-4"
+                >
                   来源
                 </a>
               </span>

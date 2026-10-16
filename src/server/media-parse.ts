@@ -68,7 +68,13 @@ export function slugify(s: string): string {
   return slug || "title";
 }
 
-export type MatchCandidate = { id: string; name: string; originalName?: string | null; year?: number | null; type: "MOVIE" | "SERIES" };
+export type MatchCandidate = {
+  id: string;
+  name: string;
+  originalName?: string | null;
+  year?: number | null;
+  type: "MOVIE" | "SERIES";
+};
 
 /** Picks the best catalog title for a parsed file, or null. */
 export function findMatch(parsed: ParsedMedia, candidates: MatchCandidate[]): MatchCandidate | null {
@@ -76,7 +82,9 @@ export function findMatch(parsed: ParsedMedia, candidates: MatchCandidate[]): Ma
   const wantType = parsed.kind === "movie" ? "MOVIE" : "SERIES";
   const key = normalizeTitle(parsed.title);
   const sameName = candidates.filter(
-    (c) => c.type === wantType && (normalizeTitle(c.name) === key || (c.originalName && normalizeTitle(c.originalName) === key)),
+    (c) =>
+      c.type === wantType &&
+      (normalizeTitle(c.name) === key || (c.originalName && normalizeTitle(c.originalName) === key)),
   );
   if (sameName.length === 0) return null;
   if (parsed.year) {

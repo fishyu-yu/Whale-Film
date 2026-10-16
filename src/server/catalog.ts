@@ -43,7 +43,11 @@ export async function listTitles(opts: Browse = {}): Promise<TitleCard[]> {
     ];
   }
   const orderBy: Prisma.TitleOrderByWithRelationInput[] =
-    opts.sort === "name" ? [{ name: "asc" }] : opts.sort === "year" ? [{ year: "desc" }, { name: "asc" }] : [{ publishedAt: "desc" }, { name: "asc" }];
+    opts.sort === "name"
+      ? [{ name: "asc" }]
+      : opts.sort === "year"
+        ? [{ year: "desc" }, { name: "asc" }]
+        : [{ publishedAt: "desc" }, { name: "asc" }];
   return db.title.findMany({ where, orderBy, take: opts.take ?? 120, select: cardSelect });
 }
 
@@ -118,7 +122,10 @@ export async function getFavorites(userId: string) {
 }
 
 export async function isFavorite(userId: string, titleId: string) {
-  return !!(await db.favorite.findUnique({ where: { userId_titleId: { userId, titleId } }, select: { titleId: true } }));
+  return !!(await db.favorite.findUnique({
+    where: { userId_titleId: { userId, titleId } },
+    select: { titleId: true },
+  }));
 }
 
 export async function getProgressFor(userId: string, titleId: string) {

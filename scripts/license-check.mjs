@@ -23,7 +23,10 @@ const ALLOWED = new Set([
 
 // Reviewed exceptions: package name (prefix match for platform variants) -> reason.
 const REVIEWED = [
-  ["@img/sharp-libvips-", "LGPL-3.0-or-later libvips binary, unmodified, loaded by sharp (optional Next.js image dependency)"],
+  [
+    "@img/sharp-libvips-",
+    "LGPL-3.0-or-later libvips binary, unmodified, loaded by sharp (optional Next.js image dependency)",
+  ],
   ["@img/sharp-win32-", "Apache-2.0 sharp + bundled LGPL-3.0-or-later libvips, see above"],
   ["@img/sharp-wasm32", "Apache-2.0 sharp + bundled LGPL-3.0-or-later libvips, see above"],
   ["caniuse-lite", "CC-BY-4.0 browser support data used by Next.js; attributed in THIRD_PARTY_NOTICES"],
@@ -56,7 +59,8 @@ for (const [l, n] of Object.entries(summary).sort((a, b) => b[1] - a[1])) consol
 if (process.argv.includes("--list")) for (const r of rows) console.log(`${r.name}@${r.version}\t${r.license}`);
 if (reviewed.length) {
   console.log("Reviewed exceptions:");
-  for (const r of reviewed) console.log(`  ${r.name}@${r.version} (${r.license}${r.optional ? ", optional" : ""}) - ${reviewedReason(r.name)}`);
+  for (const r of reviewed)
+    console.log(`  ${r.name}@${r.version} (${r.license}${r.optional ? ", optional" : ""}) - ${reviewedReason(r.name)}`);
 }
 if (problems.length) {
   console.error("\nLicences that need review:");

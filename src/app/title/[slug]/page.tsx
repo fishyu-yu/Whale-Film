@@ -24,7 +24,9 @@ export default async function TitlePage({ params }: PageProps<"/title/[slug]">) 
     : [false, []];
   const progressBy = new Map(progress.map((p) => [p.mediaKey, p]));
   const playable =
-    title.type === "MOVIE" ? title._count.files > 0 : title.seasons.some((s) => s.episodes.some((e) => e._count.files > 0));
+    title.type === "MOVIE"
+      ? title._count.files > 0
+      : title.seasons.some((s) => s.episodes.some((e) => e._count.files > 0));
   const resumable = progress.some((p) => !p.completed && p.positionSec > 5);
 
   return (

@@ -76,7 +76,11 @@ async function ContinueWatching() {
           key={p.id}
           title={p.title}
           progress={p.durationSec ? p.positionSec / p.durationSec : undefined}
-          caption={p.episode ? `S${p.episode.season.number} · E${p.episode.number}${p.episode.name ? ` ${p.episode.name}` : ""}` : undefined}
+          caption={
+            p.episode
+              ? `S${p.episode.season.number} · E${p.episode.number}${p.episode.name ? ` ${p.episode.name}` : ""}`
+              : undefined
+          }
         />
       ))}
     </TitleRail>

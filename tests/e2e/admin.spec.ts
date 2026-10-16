@@ -79,7 +79,9 @@ test("broken file shows a playback error with retry", async ({ page }) => {
 });
 
 test("HLS stream plays through hls.js", async ({ page }) => {
-  const h264 = await page.evaluate(() => window.MediaSource?.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"'));
+  const h264 = await page.evaluate(() =>
+    window.MediaSource?.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"'),
+  );
   test.skip(!h264, "This browser build has no H.264 support (Playwright Chromium); HLS test streams are H.264");
   const url = await createMovieFor(page, `E2E HLS ${Date.now()}`, "Test/Mux.HLS.Test.Stream.m3u8");
   const slug = await page.getByRole("link", { name: "查看前台" }).getAttribute("href");

@@ -46,7 +46,8 @@ export const DEMO_FILES: DemoFile[] = [
     mimeType: "video/webm",
     license: "CC BY 3.0",
     attribution: "Blender Foundation | mango.blender.org",
-    sourcePage: "https://commons.wikimedia.org/wiki/File:Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm",
+    sourcePage:
+      "https://commons.wikimedia.org/wiki/File:Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm",
   },
   {
     path: "Movies/Elephants Dream (2006)/Elephants.Dream.2006.480p.webm",
@@ -70,7 +71,8 @@ export const DEMO_FILES: DemoFile[] = [
     mimeType: "video/webm",
     license: "CC BY-SA 3.0",
     attribution: "Blender Foundation | gooseberry.blender.org",
-    sourcePage: "https://commons.wikimedia.org/wiki/File:Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm",
+    sourcePage:
+      "https://commons.wikimedia.org/wiki/File:Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm",
   },
   {
     path: "Shows/Caminandes/Season 01/Caminandes.S01E01.Llama.Drama.480p.webm",
@@ -86,7 +88,8 @@ export const DEMO_FILES: DemoFile[] = [
     mimeType: "video/webm",
     license: "CC BY-SA 3.0",
     attribution: "Pablo Vazquez, Beorn Leonard, Francesco Siddi / Blender Foundation",
-    sourcePage: "https://commons.wikimedia.org/wiki/File:Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm",
+    sourcePage:
+      "https://commons.wikimedia.org/wiki/File:Caminandes_-_Gran_Dillama_-_Blender_Foundation%27s_new_Open_Movie.webm",
   },
   {
     path: "Shows/Caminandes/Season 01/Caminandes.S01E03.Llamigos.480p.webm",
