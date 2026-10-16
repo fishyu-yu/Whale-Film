@@ -10,6 +10,10 @@ function createClient() {
   const adapter = new PrismaPg({
     connectionString: process.env.DATABASE_URL,
     max: Number(process.env.DATABASE_POOL_MAX ?? 10),
+    // Servers that drop idle connections (e.g. the local `prisma dev`
+    // database) need a short idle timeout, otherwise the pool hands out a
+    // closed connection ("P1017 Server has closed the connection").
+    idleTimeoutMillis: Number(process.env.DATABASE_IDLE_TIMEOUT_MS ?? 10_000),
   });
   return new PrismaClient({ adapter });
 }
