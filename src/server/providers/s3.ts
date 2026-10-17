@@ -15,6 +15,7 @@ import {
   type ProviderContext,
   type ProviderDefinition,
   type ProviderFile,
+  type ProviderFolder,
   folderOf,
 } from "./types";
 
@@ -43,6 +44,11 @@ type S3Config = z.infer<typeof configSchema>;
 type S3Secrets = z.infer<typeof secretsSchema>;
 
 const MAX_KEYS = 1000;
+// Folder picker limits: one listing shows at most this many sub-folders, and
+// "has sub-folders" is probed for them a few requests at a time.
+const MAX_FOLDERS = 1000;
+const CHILD_PROBE_KEYS = 100;
+const CHILD_PROBE_CONCURRENCY = 8;
 
 function normalizePrefix(...parts: string[]) {
   const joined = parts
@@ -61,6 +67,7 @@ export const s3Provider: ProviderDefinition<S3Config, S3Secrets> = {
     listFiles: true,
     playback: true,
     expiringUrls: true,
+    folders: true,
     requiresCredentials: true,
     authorization: "credentials",
     note: "HLS playback from a different origin needs a CORS rule on the bucket allowing GET from this site.",
@@ -130,6 +137,56 @@ export function createS3MediaProvider(
           return { ok: false, message: (e as Error).message };
         }
         return { ok: false, message: "Unknown error" };
+      }
+    },
+    async listFolders(options) {
+      // Object stores have no folders: they are the common prefixes of the keys
+      // below the parent, found with a Delimiter listing. Nothing is downloaded.
+      const parent = (options?.parentPath ?? "").replace(/^\/+|\/+$/g, "");
+      const prefix = normalizePrefix(rootPath, parent);
+      try {
+        const prefixes: string[] = [];
+        let token: string | undefined;
+        do {
+          const res: ListObjectsV2CommandOutput = await s3.send(
+            new ListObjectsV2Command({
+              Bucket: config.bucket,
+              Prefix: prefix,
+              Delimiter: "/",
+              ContinuationToken: token,
+              MaxKeys: MAX_KEYS,
+            }),
+          );
+          for (const p of res.CommonPrefixes ?? []) if (p.Prefix) prefixes.push(p.Prefix);
+          token = res.IsTruncated ? res.NextContinuationToken : undefined;
+        } while (token && prefixes.length < MAX_FOLDERS);
+
+        const folders: ProviderFolder[] = prefixes.slice(0, MAX_FOLDERS).map((p) => {
+          const full = p.replace(/\/$/, "");
+          return { id: full, name: full.split("/").pop()!, path: full.slice(rootPrefix.length) };
+        });
+        folders.sort((a, b) => a.name.localeCompare(b.name));
+
+        // Best effort: look at the first entries of each folder for a nested prefix.
+        for (let i = 0; i < folders.length; i += CHILD_PROBE_CONCURRENCY) {
+          await Promise.all(
+            folders.slice(i, i + CHILD_PROBE_CONCURRENCY).map(async (f) => {
+              const res: ListObjectsV2CommandOutput = await s3.send(
+                new ListObjectsV2Command({
+                  Bucket: config.bucket,
+                  Prefix: `${f.id}/`,
+                  Delimiter: "/",
+                  MaxKeys: CHILD_PROBE_KEYS,
+                }),
+              );
+              // A truncated probe may hide sub-folders further down: offer the arrow.
+              f.hasChildren = (res.CommonPrefixes?.length ?? 0) > 0 || !!res.IsTruncated;
+            }),
+          );
+        }
+        return folders;
+      } catch (err) {
+        return wrap(err);
       }
     },
     async listFiles(options) {
