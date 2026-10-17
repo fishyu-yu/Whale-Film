@@ -124,17 +124,12 @@ export function SearchBox() {
   );
 }
 
+/** Static-shell placeholder; no ids, so it never duplicates the live search box. */
 export function SearchBoxFallback() {
   return (
-    <form className="search-box" role="search" id="search-form" action="/library">
+    <form className="search-box" role="search" action="/library">
       <SearchIcon />
-      <input
-        id="search"
-        name="q"
-        aria-label="搜索电影、英文名或导演"
-        placeholder="搜索电影、英文名、导演"
-        maxLength={100}
-      />
+      <input name="q" aria-label="搜索电影、英文名或导演" placeholder="搜索电影、英文名、导演" maxLength={100} />
     </form>
   );
 }
