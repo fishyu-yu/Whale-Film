@@ -8,6 +8,8 @@ THIRD_PARTY_NOTICES.md
 test-results
 playwright-report
 docs/THIRD_PARTY_LICENSES.md
+.claude
+tmp
 
 # 映集 frontend styles are kept byte-for-byte as delivered
 src/styles/abyss

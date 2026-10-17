@@ -5,8 +5,8 @@ import {
   buildFacets,
   buildTitleWhere,
   channelWhere,
+  firstSortedIds,
   relatedTitles,
-  sortTitles,
   toCatalogItem,
   type CatalogFilters,
   type Channel,
@@ -38,9 +38,15 @@ export type TitleCard = Prisma.TitleGetPayload<{ select: typeof cardSelect }>;
 
 const MAX_RESULTS = 500;
 
+// Sorts every matching title before limiting: the sort keys are small, and
+// the "title" order uses zh-CN collation, which the database cannot match.
 export async function listTitles(filters: CatalogFilters = {}): Promise<TitleCard[]> {
-  const rows = await db.title.findMany({ where: buildTitleWhere(filters), select: cardSelect, take: MAX_RESULTS });
-  return sortTitles(rows, filters.sort);
+  const where = buildTitleWhere(filters);
+  const keys = await db.title.findMany({ where, select: { id: true, name: true, year: true, sortOrder: true } });
+  const ids = firstSortedIds(keys, filters.sort, MAX_RESULTS);
+  const rows = await db.title.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: cardSelect });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
 export async function countPublished(): Promise<number> {

@@ -30,7 +30,8 @@ const configSchema = z.object({
     .url()
     .optional()
     .or(z.literal("").transform(() => undefined)),
-  forcePathStyle: z.coerce.boolean().optional(),
+  // Form values are strings and z.coerce.boolean() turns "false" into true.
+  forcePathStyle: z.union([z.boolean(), z.enum(["true", "false"]).transform((v) => v === "true")]).optional(),
 });
 
 const secretsSchema = z.object({

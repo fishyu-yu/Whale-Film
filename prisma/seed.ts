@@ -7,6 +7,7 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { databaseUrl } from "../src/server/database-url";
 import { hashPassword } from "better-auth/crypto";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { instantiateProvider } from "../src/server/providers/registry";
@@ -16,7 +17,7 @@ import { DEMO_FACTS, DEMO_TITLES } from "../src/server/metadata/open-movies-cata
 
 const db = new PrismaClient({
   adapter: new PrismaPg({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: databaseUrl(),
     max: 1,
     idleTimeoutMillis: Number(process.env.DATABASE_IDLE_TIMEOUT_MS ?? 10_000),
   }),

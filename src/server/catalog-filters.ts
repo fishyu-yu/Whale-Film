@@ -111,6 +111,17 @@ export function sortTitles<T extends Sortable>(list: T[], sort: SortKey = "curat
   return copy;
 }
 
+/** Sorts the whole result set first, then keeps the first `limit` ids. */
+export function firstSortedIds<T extends Sortable & { id: string }>(
+  keys: T[],
+  sort: SortKey = "curated",
+  limit: number,
+): string[] {
+  return sortTitles(keys, sort)
+    .slice(0, limit)
+    .map((t) => t.id);
+}
+
 function prioritised(values: Iterable<string>, priority: string[]): string[] {
   const rank = (v: string) => (priority.includes(v) ? priority.indexOf(v) : 99);
   return [...new Set(values)].filter(Boolean).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "zh-CN"));

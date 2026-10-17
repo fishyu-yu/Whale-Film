@@ -218,17 +218,26 @@ export async function updateEpisode(id: string, _: ActionState, fd: FormData): P
   return { ok: true, message: "已保存" };
 }
 
+// Deleting an episode only nulls MediaFile.episodeId (onDelete: SetNull). The
+// file would keep its titleId, so the title looks playable while no episode
+// plays, and auto-match skips it. Unmap such files in the same transaction.
 export async function deleteEpisode(id: string) {
   const admin = await requireAdmin();
-  await db.episode.delete({ where: { id } });
-  await audit(admin.id, "episode.delete", "Episode", id);
+  const [unmapped] = await db.$transaction([
+    db.mediaFile.updateMany({ where: { episodeId: id }, data: { titleId: null, episodeId: null } }),
+    db.episode.delete({ where: { id } }),
+  ]);
+  await audit(admin.id, "episode.delete", "Episode", id, { unmappedFiles: unmapped.count });
   refresh();
 }
 
 export async function deleteSeason(id: string) {
   const admin = await requireAdmin();
-  await db.season.delete({ where: { id } });
-  await audit(admin.id, "season.delete", "Season", id);
+  const [unmapped] = await db.$transaction([
+    db.mediaFile.updateMany({ where: { episode: { seasonId: id } }, data: { titleId: null, episodeId: null } }),
+    db.season.delete({ where: { id } }),
+  ]);
+  await audit(admin.id, "season.delete", "Season", id, { unmappedFiles: unmapped.count });
   refresh();
 }
 

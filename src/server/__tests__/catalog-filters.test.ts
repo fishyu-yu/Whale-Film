@@ -4,6 +4,7 @@ import {
   buildTitleWhere,
   channelOf,
   filtersToQuery,
+  firstSortedIds,
   parseFilters,
   posterFor,
   relatedTitles,
@@ -69,6 +70,18 @@ describe("sortTitles", () => {
     expect(sortTitles(list, "newest").map((t) => t.year)).toEqual([2014, 2010, null]);
     expect(sortTitles(list, "oldest").map((t) => t.year)).toEqual([null, 2010, 2014]);
     expect(sortTitles(list, "title")[0].name).toBe("阿凡达");
+  });
+});
+
+describe("firstSortedIds", () => {
+  it("sorts by title in zh-CN order before limiting", () => {
+    const keys = [
+      { id: "z", name: "星际穿越", year: 2014, sortOrder: 0 },
+      { id: "d", name: "盗梦空间", year: 2010, sortOrder: 1 },
+      { id: "a", name: "阿凡达", year: 2009, sortOrder: 2 },
+    ];
+    expect(firstSortedIds(keys, "title", 2)).toEqual(["a", "d"]);
+    expect(firstSortedIds(keys, "curated", 1)).toEqual(["z"]);
   });
 });
 
