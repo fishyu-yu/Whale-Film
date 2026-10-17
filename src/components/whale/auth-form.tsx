@@ -4,11 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
-
-// Only allow same-site relative redirects after sign-in.
-export function safeNext(next: string | null) {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
-}
+import { authErrorMessage, safeNext } from "@/lib/auth-messages";
 
 export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
@@ -30,7 +26,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         : await authClient.signUp.email({ email, password, name: String(form.get("name")) });
     setPending(false);
     if (res.error) {
-      setError(res.error.message ?? (mode === "login" ? "邮箱或密码错误" : "注册失败"));
+      setError(authErrorMessage(res.error, mode));
       return;
     }
     router.push(next);
