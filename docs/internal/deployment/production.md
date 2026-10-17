@@ -214,24 +214,24 @@ $ openssl rand -base64 32     # CRON_SECRET
 
 ### 5.2 变量清单（生产）
 
-| 变量                                        | 必填           | 敏感 | 用途与生产原则                                                                                                                                   | 未设置时                                   |
-| ------------------------------------------- | -------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| `CINEFLOW_DOMAIN`                           | 是             | 否   | 对外域名（不含 `https://`）。Caddy 用它申请证书，`BETTER_AUTH_URL` 自动设为 `https://<域名>`                                                     | Compose 报错 `set CINEFLOW_DOMAIN in .env` |
-| `POSTGRES_PASSWORD`                         | 是             | 是   | 数据库密码，可含特殊字符。**首次创建数据卷后再改 `.env` 不会修改数据库里的密码**，见 §6.3                                                        | Compose 报错                               |
-| `BETTER_AUTH_SECRET`                        | 是             | 是   | 会话签名密钥，≥32 字节随机值。更换会使所有登录会话失效                                                                                           | Compose 报错                               |
-| `CREDENTIALS_ENCRYPTION_KEY`                | 是             | 是   | AES-256-GCM 密钥（32 字节 base64），加密媒体来源凭证。**丢失 = 已保存的凭证全部无法解密**；不得与数据库备份放在一起                              | Compose 报错                               |
-| `PLAYBACK_SIGNING_SECRET`                   | 建议           | 是   | 播放令牌 HMAC 密钥。为空则回退使用 `BETTER_AUTH_SECRET`（代码行为，见 `src/server/crypto.ts`）；建议单独设置以便独立轮换                         | 回退到 `BETTER_AUTH_SECRET`                |
-| `PLAYBACK_TOKEN_TTL_SEC`                    | 否             | 否   | 播放授权有效期，默认 14400（4 小时）                                                                                                             | 14400                                      |
-| `CRON_SECRET`                               | 使用定时同步时 | 是   | `POST /api/cron/sync` 的 Bearer 令牌。**为空时该接口返回 503（关闭）**                                                                           | 定时同步关闭                               |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`  | 首次部署必填   | 是   | 创建（或提升）首个管理员。生产环境密码少于 12 位时种子脚本报错。**模板里的 `admin@example.com` 必须改掉**。首次登录成功后建议清空这两项，见 §6.5 | 为空则跳过创建管理员                       |
-| `SEED_DEMO`                                 | 否             | 否   | 是否创建演示来源与 7 部演示开放电影。默认 `true`。**生产建议设为 `false`**，除非要展示演示内容                                                   | `true`                                     |
-| `SEED_WHALE_CATALOG`                        | 否             | 否   | 是否导入 `prisma/whale-catalog.json` 中的 54 部作品。**每次运行都会覆盖后台对这些作品的修改**。首次部署导入后立即设为 `false`                    | `true`                                     |
-| `TMDB_BEARER_TOKEN`                         | 启用 TMDB 时   | 是   | TMDB API 读访问令牌，仅服务端使用，绝不能加 `NEXT_PUBLIC_` 前缀                                                                                  | TMDB 显示 `NOT_CONFIGURED`                 |
-| `TMDB_COMMERCIAL_LICENSE_CONFIRMED`         | 启用 TMDB 时   | 否   | 仅在已与 TMDB 签署商业书面协议后设为 `true`。**它只是确认标记，不授予任何许可**。为 `false` 时生产环境拒绝调用 TMDB                              | `false`                                    |
-| `TMDB_LANGUAGE` / `TMDB_FALLBACK_LANGUAGES` | 否             | 否   | 主语言（默认 `zh-CN`）与逐字段回退（默认 `en-US,original`）                                                                                      | 默认值                                     |
-| `TMDB_ATTRIBUTION_LOGO`                     | 启用 TMDB 时   | 否   | `/credits` 页展示的 TMDB 官方标识路径，文件放在仓库 `public/` 下（构建时打入镜像），见 §9.1                                                      | 不显示标识                                 |
-| `DATABASE_POOL_MAX`                         | 否             | 否   | 每个应用进程的连接池大小，默认 10                                                                                                                | 10                                         |
-| `LOG_LEVEL`                                 | 否             | 否   | pino 日志级别，生产默认 `info`                                                                                                                   | `info`                                     |
+| 变量                                        | 必填           | 敏感 | 用途与生产原则                                                                                                                                                      | 未设置时                                   |
+| ------------------------------------------- | -------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `CINEFLOW_DOMAIN`                           | 是             | 否   | 对外域名（不含 `https://`）。Caddy 用它申请证书，`BETTER_AUTH_URL` 自动设为 `https://<域名>`                                                                        | Compose 报错 `set CINEFLOW_DOMAIN in .env` |
+| `POSTGRES_PASSWORD`                         | 是             | 是   | 数据库密码，可含特殊字符。**首次创建数据卷后再改 `.env` 不会修改数据库里的密码**，见 §6.3                                                                           | Compose 报错                               |
+| `BETTER_AUTH_SECRET`                        | 是             | 是   | 会话签名密钥，≥32 字节随机值。更换会使所有登录会话失效                                                                                                              | Compose 报错                               |
+| `CREDENTIALS_ENCRYPTION_KEY`                | 是             | 是   | AES-256-GCM 密钥（32 字节 base64），加密媒体来源凭证。**丢失 = 已保存的凭证全部无法解密**；不得与数据库备份放在一起                                                 | Compose 报错                               |
+| `PLAYBACK_SIGNING_SECRET`                   | 建议           | 是   | 播放令牌 HMAC 密钥。为空则回退使用 `BETTER_AUTH_SECRET`（代码行为，见 `src/server/crypto.ts`）；建议单独设置以便独立轮换                                            | 回退到 `BETTER_AUTH_SECRET`                |
+| `PLAYBACK_TOKEN_TTL_SEC`                    | 否             | 否   | 播放授权有效期，默认 14400（4 小时）                                                                                                                                | 14400                                      |
+| `CRON_SECRET`                               | 使用定时同步时 | 是   | `POST /api/cron/sync` 的 Bearer 令牌。**为空时该接口返回 503（关闭）**                                                                                              | 定时同步关闭                               |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`  | 首次部署必填   | 是   | 创建（或提升）首个管理员。生产环境密码少于 12 位时种子脚本报错。**模板里的 `admin@example.com` 必须改掉**。首次登录成功后建议清空这两项，见 §6.5                    | 为空则跳过创建管理员                       |
+| `SEED_DEMO`                                 | 否             | 否   | 是否创建演示来源与 7 部演示开放电影。Compose 默认 `false`；仅在要展示演示内容时设为 `true`                                                                          | `false`                                    |
+| `SEED_WHALE_CATALOG`                        | 否             | 否   | 是否导入 `prisma/whale-catalog.json` 中的 54 部作品。**每次运行都会覆盖后台对这些作品的修改**。Compose 默认 `false`；**首次部署**设为 `true` 导入一次，之后删除该项 | `false`                                    |
+| `TMDB_BEARER_TOKEN`                         | 启用 TMDB 时   | 是   | TMDB API 读访问令牌，仅服务端使用，绝不能加 `NEXT_PUBLIC_` 前缀                                                                                                     | TMDB 显示 `NOT_CONFIGURED`                 |
+| `TMDB_COMMERCIAL_LICENSE_CONFIRMED`         | 启用 TMDB 时   | 否   | 仅在已与 TMDB 签署商业书面协议后设为 `true`。**它只是确认标记，不授予任何许可**。为 `false` 时生产环境拒绝调用 TMDB                                                 | `false`                                    |
+| `TMDB_LANGUAGE` / `TMDB_FALLBACK_LANGUAGES` | 否             | 否   | 主语言（默认 `zh-CN`）与逐字段回退（默认 `en-US,original`）                                                                                                         | 默认值                                     |
+| `TMDB_ATTRIBUTION_LOGO`                     | 启用 TMDB 时   | 否   | `/credits` 页展示的 TMDB 官方标识路径，文件放在仓库 `public/` 下（构建时打入镜像），见 §9.1                                                                         | 不显示标识                                 |
+| `DATABASE_POOL_MAX`                         | 否             | 否   | 每个应用进程的连接池大小，默认 10                                                                                                                                   | 10                                         |
+| `LOG_LEVEL`                                 | 否             | 否   | pino 日志级别，生产默认 `info`                                                                                                                                      | `info`                                     |
 
 不在 Compose 中使用（仅开发/测试）：`DATABASE_URL`、`DATABASE_IDLE_TIMEOUT_MS`、`INTEGRATION_DATABASE_URL`、`E2E_BASE_URL`。
 
@@ -294,7 +294,7 @@ $ docker compose exec app wget -qO- http://127.0.0.1:3000/api/health
 
 首次登录 `https://<域名>/admin` 成功后：
 
-1. 在 `.env` 中清空 `SEED_ADMIN_PASSWORD`（也建议清空 `SEED_ADMIN_EMAIL`），把 `SEED_WHALE_CATALOG` 与 `SEED_DEMO` 设为 `false`；
+1. 在 `.env` 中清空 `SEED_ADMIN_PASSWORD`（也建议清空 `SEED_ADMIN_EMAIL`），并删除 `SEED_WHALE_CATALOG=true`（它只应在首次导入时开启）；
 2. `docker compose up -d`（`migrate` 会再次运行但不再改动这些数据）。
 
 这样可避免“管理员账号被删除后，有人用同邮箱注册、下次部署被自动提升为管理员”的风险。
@@ -305,7 +305,7 @@ $ docker compose exec app wget -qO- http://127.0.0.1:3000/api/health
 $ docker compose exec db psql -U cineflow -d cineflow -c 'SELECT (SELECT count(*) FROM "user") AS users, (SELECT count(*) FROM "Title") AS titles, (SELECT count(*) FROM "MediaSource") AS sources;'
 ```
 
-首次部署且 `SEED_WHALE_CATALOG=true` 时，预期 `titles` ≥ 54；`users` ≥ 1。
+首次部署且设置了 `SEED_WHALE_CATALOG=true` 时，预期 `titles` ≥ 54（未设置则只有管理员，目录为空，由后台导入或录入）；`users` ≥ 1。
 
 ---
 

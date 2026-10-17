@@ -16,7 +16,7 @@
 | 7   | 同步任务            | 后台 `/admin/sync`                                                                                              | 没有正在运行的同步任务（有则等待完成）                                                 |
 | 8   | 选择维护窗口并通知  | —                                                                                                               | `migrate` 与重建期间会有短暂中断                                                       |
 
-**映集片库与种子**：`migrate` 服务每次都会运行种子。确认 `.env` 中 `SEED_WHALE_CATALOG=false`（否则会覆盖后台对这些作品的修改），`SEED_DEMO=false`，且 `SEED_ADMIN_PASSWORD` 已清空。
+**映集片库与种子**：`migrate` 服务每次都会运行种子。确认 `.env` 中**没有** `SEED_WHALE_CATALOG=true`（否则每次升级都会覆盖后台对这些作品的修改），没有 `SEED_DEMO=true`（除非有意展示演示内容），且 `SEED_ADMIN_PASSWORD` 已清空。Compose 默认两者均为 `false`。
 
 ## 2. 升级步骤
 

@@ -44,10 +44,12 @@ services:
       <<: *db-connection
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
-      SEED_DEMO: ${SEED_DEMO:-true}
+      # false by default in production; set true to create the demo source and films.
+      SEED_DEMO: ${SEED_DEMO:-false}
       # true re-imports prisma/whale-catalog.json on every run and overwrites
-      # admin edits to those titles; set false in .env after the first deploy.
-      SEED_WHALE_CATALOG: ${SEED_WHALE_CATALOG:-true}
+      # admin edits to those titles. Set true in .env only for the first import,
+      # then remove it again.
+      SEED_WHALE_CATALOG: ${SEED_WHALE_CATALOG:-false}
       NODE_ENV: production
     depends_on:
       db: { condition: service_healthy }
