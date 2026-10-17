@@ -33,6 +33,9 @@ model User {
   auditLogs     AuditLog[]
   syncJobs      SyncJob[]
 
+  metadataSyncJobs MetadataSyncJob[]
+  playbackSessions PlaybackSession[]
+
   @@unique([email])
   @@map("user")
 }
@@ -107,6 +110,14 @@ enum MetadataSource {
   PROVIDER
 }
 
+// Whether the operator holds the rights to stream a title. Checked before
+// every playback grant; independent of metadata and media-provider licences.
+enum RightsStatus {
+  UNSPECIFIED
+  CLEARED
+  RESTRICTED
+}
+
 model Title {
   id             String         @id @default(cuid())
   slug           String         @unique
@@ -145,11 +156,36 @@ model Title {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  seasons       Season[]
-  files         MediaFile[]
-  favorites     Favorite[]
-  watchProgress WatchProgress[]
+  // Metadata provider link (src/server/metadata). TMDB ids are only unique per
+  // type (movie and tv ids overlap), hence the compound unique key.
+  tmdbId            Int?
+  // Provider id from the metadata registry ("tmdb", "open-movies"); its
+  // reference is stored in metadataRef (e.g. "movie:157336").
+  metadataProvider  String?
+  metadataLanguage  String?
+  metadataSyncedAt  DateTime?
+  metadataSyncError String?
+  // Field-level override policy: display fields an administrator has edited.
+  // Metadata syncs never overwrite these.
+  metadataOverrides String[]     @default([])
+  // Normalised source values from the last metadata fetch.
+  metadataSnapshot  Json?
+  voteCount         Int?
+  // { imdb, tvdb, wikidata, ... } from the metadata provider.
+  externalIds       Json?
+  // Top-billed cast: [{ name, character, profileUrl }].
+  cast              Json?
+  rightsStatus      RightsStatus @default(UNSPECIFIED)
+  rightsExpiresAt   DateTime?
 
+  seasons          Season[]
+  files            MediaFile[]
+  favorites        Favorite[]
+  watchProgress    WatchProgress[]
+  playbackSessions PlaybackSession[]
+
+  @@unique([type, tmdbId])
+  @@unique([metadataProvider, metadataRef])
   @@index([status, type])
   @@index([status, isAnime])
   @@index([status, sortOrder])
@@ -164,6 +200,11 @@ model Season {
   overview String?
   episodes Episode[]
 
+  tmdbId            Int?
+  airDate           DateTime?
+  posterUrl         String?
+  metadataOverrides String[]  @default([])
+
   @@unique([titleId, number])
 }
 
@@ -177,6 +218,12 @@ model Episode {
   runtimeMin Int?
   files      MediaFile[]
   progress   WatchProgress[]
+
+  tmdbId            Int?
+  airDate           DateTime?
+  stillUrl          String?
+  metadataOverrides String[]          @default([])
+  playbackSessions  PlaybackSession[]
 
   @@unique([seasonId, number])
 }
@@ -208,11 +255,23 @@ model MediaSource {
   statusMessage   String?
   lastValidatedAt DateTime?
   lastSyncedAt    DateTime?
+  // Minutes between scheduled syncs (POST /api/cron/sync); null = manual only.
+  syncIntervalMin Int?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  files    MediaFile[]
-  syncJobs SyncJob[]
+  files            MediaFile[]
+  syncJobs         SyncJob[]
+  playbackSessions PlaybackSession[]
+}
+
+enum MatchStatus {
+  UNMATCHED
+  // Mapped by the high-confidence rule; an administrator can still change it.
+  AUTO_MATCHED
+  NEEDS_REVIEW
+  CONFIRMED
+  IGNORED
 }
 
 model MediaFile {
@@ -240,9 +299,21 @@ model MediaFile {
   // Lower plays first when several files are mapped to the same item.
   priority  Int      @default(0)
 
+  folderId         String?
+  modifiedAt       DateTime?
+  matchStatus      MatchStatus       @default(UNMATCHED)
+  matchScore       Float?
+  // Catalog / metadata candidates with scores, for the review screen.
+  matchCandidates  Json?
+  // Last playback probe (Range, CORS, content type, HLS manifest).
+  probe            Json?
+  probedAt         DateTime?
+  playbackSessions PlaybackSession[]
+
   @@unique([sourceId, fileKey])
   @@index([titleId])
   @@index([episodeId])
+  @@index([matchStatus])
 }
 
 enum SyncStatus {
@@ -269,7 +340,40 @@ model SyncJob {
   finishedAt    DateTime?
   createdAt     DateTime    @default(now())
 
+  // "manual" or "schedule".
+  trigger       String    @default("manual")
+  // Provider page cursor after the last committed page; lets a failed or
+  // interrupted job resume instead of starting over.
+  cursor        String?
+  // Start of the full listing pass; files not seen since are marked missing.
+  scanStartedAt DateTime?
+  heartbeatAt   DateTime?
+  attempts      Int       @default(0)
+  // [{ at, level, message }], newest last, capped.
+  log           Json      @default("[]")
+
   @@index([sourceId, createdAt])
+}
+
+// Administrator-triggered metadata refresh for one or many titles.
+model MetadataSyncJob {
+  id            String     @id @default(cuid())
+  status        SyncStatus @default(QUEUED)
+  provider      String
+  titleIds      String[]
+  total         Int        @default(0)
+  succeeded     Int        @default(0)
+  failed        Int        @default(0)
+  // [{ titleId, name, error }]
+  errors        Json       @default("[]")
+  error         String?
+  triggeredById String?
+  triggeredBy   User?      @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  createdAt     DateTime   @default(now())
+
+  @@index([createdAt])
 }
 
 // ---------------------------------------------------------------------------
@@ -303,6 +407,36 @@ model WatchProgress {
 
   @@unique([userId, titleId, mediaKey])
   @@index([userId, updatedAt])
+}
+
+enum PlaybackStatus {
+  ACTIVE
+  FAILED
+  REVOKED
+}
+
+// One authorised playback attempt. The stream token carries its id.
+model PlaybackSession {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  titleId     String
+  title       Title          @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  episodeId   String?
+  episode     Episode?       @relation(fields: [episodeId], references: [id], onDelete: SetNull)
+  mediaFileId String?
+  mediaFile   MediaFile?     @relation(fields: [mediaFileId], references: [id], onDelete: SetNull)
+  sourceId    String?
+  source      MediaSource?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  status      PlaybackStatus @default(ACTIVE)
+  // MEDIA_NOT_FOUND, PROVIDER_UNAVAILABLE, ... (src/server/playback-core.ts)
+  errorCode   String?
+  expiresAt   DateTime
+  lastUsedAt  DateTime?
+  createdAt   DateTime       @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 // ---------------------------------------------------------------------------
