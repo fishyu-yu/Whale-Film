@@ -13,14 +13,14 @@ cp .env.example .env
 
 编辑 `.env`，至少填写：
 
-| 变量                                       | 说明                                                                                            |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `CINEFLOW_DOMAIN`                          | 对外域名，Caddy 会为它自动申请 HTTPS 证书                                                       |
-| `POSTGRES_PASSWORD`                        | 数据库密码（`openssl rand -base64 24`）                                                         |
-| `BETTER_AUTH_SECRET`                       | 认证密钥（`openssl rand -base64 32`）                                                           |
-| `CREDENTIALS_ENCRYPTION_KEY`               | 32 字节 base64，加密媒体来源凭证（`openssl rand -base64 32`）。**丢失后已保存的凭证无法解密。** |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | 首个管理员账户（生产环境密码至少 12 位）                                                        |
-| `SEED_DEMO`                                | 是否创建演示来源与演示作品（默认 `true`）                                                       |
+| 变量                                       | 说明                                                                                                  |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `CINEFLOW_DOMAIN`                          | 对外域名，Caddy 会为它自动申请 HTTPS 证书                                                             |
+| `POSTGRES_PASSWORD`                        | 数据库密码（`openssl rand -base64 24`）；可含 `/`、`@`、`:`、`%` 等字符，Compose 分项传入后由应用编码 |
+| `BETTER_AUTH_SECRET`                       | 认证密钥（`openssl rand -base64 32`）                                                                 |
+| `CREDENTIALS_ENCRYPTION_KEY`               | 32 字节 base64，加密媒体来源凭证（`openssl rand -base64 32`）。**丢失后已保存的凭证无法解密。**       |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | 首个管理员账户（生产环境密码至少 12 位）                                                              |
+| `SEED_DEMO`                                | 是否创建演示来源与演示作品（默认 `true`）                                                             |
 
 启动：
 
