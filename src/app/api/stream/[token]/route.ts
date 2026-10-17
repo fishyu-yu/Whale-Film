@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { canUseSource } from "@/server/cloud/access";
 import { verifyPlaybackToken } from "@/server/crypto";
 import { PLAYBACK_ERRORS, playbackCodeForProviderError, type PlaybackErrorCode } from "@/server/playback-core";
 import { getProviderDefinition } from "@/server/providers/registry";
@@ -37,7 +38,11 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/stream/[tok
 
   const file = await db.mediaFile.findUnique({ where: { id: claims.f }, include: { source: true } });
   if (!file || file.missing) return failure("MEDIA_NOT_FOUND");
-  if (!file.source.enabled) return failure("PROVIDER_UNAVAILABLE");
+  // The token names the user; the source must still be theirs to use. This
+  // repeats the authorisation done when the token was issued, so a stolen or
+  // stale token cannot reach another user's drive.
+  if (!canUseSource(file.source, claims.u)) return failure("SOURCE_FORBIDDEN");
+  if (!file.source.enabled || file.source.status === "DISCONNECTED") return failure("PROVIDER_UNAVAILABLE");
   const caps = getProviderDefinition(file.source.provider).capabilities;
   if (!caps.supported || !caps.playback) {
     return failure(caps.authorizationRequired ? "AUTHORIZATION_REQUIRED" : "PLAYBACK_UNSUPPORTED");

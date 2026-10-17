@@ -14,6 +14,7 @@ import {
   type CatalogFilters,
   type Channel,
 } from "@/server/catalog-filters";
+import { LIBRARY_NAMES, LIBRARY_VIEWS } from "@/server/cloud/catalog-resolver";
 import { getUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "片库" };
@@ -51,7 +52,10 @@ function Chip({
 
 export default async function LibraryPage({ searchParams }: PageProps<"/library">) {
   const f = parseFilters(await searchParams);
-  const [titles, total, facets] = await Promise.all([listTitles(f), countPublished(), getFacets()]);
+  const user = await getUser();
+  // "我的影视库" needs a signed-in viewer; anonymous visitors only get the shared views.
+  if (!user && f.lib === "mine") f.lib = "all";
+  const [titles, total, facets] = await Promise.all([listTitles(f, user?.id), countPublished(), getFacets()]);
   const searching = !!f.q;
   const filtered = titles.length !== total;
 
@@ -78,6 +82,14 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
       </div>
 
       <FilterPanel>
+        <div className="filter-row">
+          <span className="filter-label">片库</span>
+          <ScrollRow id="library-options" className="filter-options" role="group" aria-label="按片库来源筛选">
+            {(user ? LIBRARY_VIEWS : LIBRARY_VIEWS.filter((v) => v !== "mine")).map((v) => (
+              <Chip key={v} f={f} patch={{ lib: v }} selected={(f.lib ?? "all") === v} label={LIBRARY_NAMES[v]} />
+            ))}
+          </ScrollRow>
+        </div>
         <div className="filter-row">
           <span className="filter-label">频道</span>
           <ScrollRow id="channel-options" className="filter-options" role="group" aria-label="按频道筛选">

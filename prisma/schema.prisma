@@ -36,6 +36,10 @@ model User {
   metadataSyncJobs MetadataSyncJob[]
   playbackSessions PlaybackSession[]
 
+  cloudSources      MediaSource[]
+  cloudAuthSessions CloudAuthSession[]
+  sourcePreferences PlaybackSourcePreference[]
+
   @@unique([email])
   @@map("user")
 }
@@ -242,6 +246,14 @@ enum SourceStatus {
   AUTHORIZATION_REQUIRED
 }
 
+// Who may use a media source. GLOBAL sources are managed by administrators and
+// can serve the whole site; PRIVATE sources belong to one user (ownerUserId)
+// and are never visible to anybody else. See docs/internal/cloud-integration-plan.md.
+enum CloudScope {
+  GLOBAL
+  PRIVATE
+}
+
 model MediaSource {
   id              String       @id @default(cuid())
   name            String
@@ -262,9 +274,30 @@ model MediaSource {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
+  scope               CloudScope @default(GLOBAL)
+  // Set for PRIVATE sources, always taken from the server-side session.
+  ownerUserId         String?
+  owner               User?      @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  // Account id reported by the provider's authorisation (not a secret).
+  providerAccountId   String?
+  // Bumped whenever the stored credential is replaced or revoked.
+  credentialVersion   Int        @default(1)
+  credentialExpiresAt DateTime?
+  // GLOBAL only: the operator confirms the provider allows shared playback and
+  // distribution. An administrator's own drive benefits never imply it.
+  sharedPlayback      Boolean    @default(true)
+  // Lower is preferred among sources of the same kind.
+  priority            Int        @default(0)
+
   files            MediaFile[]
   syncJobs         SyncJob[]
   playbackSessions PlaybackSession[]
+  syncRoots        CloudSyncRoot[]
+  authSessions     CloudAuthSession[]
+  entitlement      CloudEntitlement?
+  preferences      PlaybackSourcePreference[]
+
+  @@index([scope, ownerUserId])
 }
 
 enum MatchStatus {
@@ -303,6 +336,8 @@ model MediaFile {
 
   folderId         String?
   modifiedAt       DateTime?
+  // Detected from the file name (e.g. 2160); not a promise of what plays.
+  resolutionHeight Int?
   matchStatus      MatchStatus       @default(UNMATCHED)
   matchScore       Float?
   // Catalog / metadata candidates with scores, for the review screen.
@@ -419,26 +454,124 @@ enum PlaybackStatus {
 
 // One authorised playback attempt. The stream token carries its id.
 model PlaybackSession {
-  id          String         @id @default(cuid())
-  userId      String
-  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  titleId     String
-  title       Title          @relation(fields: [titleId], references: [id], onDelete: Cascade)
-  episodeId   String?
-  episode     Episode?       @relation(fields: [episodeId], references: [id], onDelete: SetNull)
-  mediaFileId String?
-  mediaFile   MediaFile?     @relation(fields: [mediaFileId], references: [id], onDelete: SetNull)
-  sourceId    String?
-  source      MediaSource?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
-  status      PlaybackStatus @default(ACTIVE)
+  id                String         @id @default(cuid())
+  userId            String
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  titleId           String
+  title             Title          @relation(fields: [titleId], references: [id], onDelete: Cascade)
+  episodeId         String?
+  episode           Episode?       @relation(fields: [episodeId], references: [id], onDelete: SetNull)
+  mediaFileId       String?
+  mediaFile         MediaFile?     @relation(fields: [mediaFileId], references: [id], onDelete: SetNull)
+  sourceId          String?
+  source            MediaSource?   @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  status            PlaybackStatus @default(ACTIVE)
   // MEDIA_NOT_FOUND, PROVIDER_UNAVAILABLE, ... (src/server/playback-core.ts)
-  errorCode   String?
-  expiresAt   DateTime
-  lastUsedAt  DateTime?
-  createdAt   DateTime       @default(now())
+  errorCode         String?
+  expiresAt         DateTime
+  lastUsedAt        DateTime?
+  createdAt         DateTime       @default(now())
+  // Set when the viewer switched sources: the session this one replaced.
+  previousSessionId String?
 
   @@index([userId, createdAt])
   @@index([createdAt])
+  @@index([sourceId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Cloud connections: authorisation sessions, sync folders, entitlements
+// ---------------------------------------------------------------------------
+
+enum CloudAuthStatus {
+  WAITING
+  SCANNED
+  CONFIRMING
+  SUCCESS
+  EXPIRED
+  CANCELLED
+  FAILED
+  UNSUPPORTED
+}
+
+// One QR authorisation attempt. Belongs to the user who started it; only that
+// user can poll, cancel or complete it. Single use.
+model CloudAuthSession {
+  id            String          @id @default(cuid())
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope         CloudScope
+  // Auth provider id: "quark" (unsupported) or "mock" (development only).
+  provider      String
+  status        CloudAuthStatus @default(WAITING)
+  // Provider-side session reference, AES-256-GCM encrypted JSON.
+  providerState String?
+  displayName   String?
+  error         String?
+  expiresAt     DateTime
+  scannedAt     DateTime?
+  completedAt   DateTime?
+  sourceId      String?
+  source        MediaSource?    @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  createdAt     DateTime        @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model CloudSyncRoot {
+  id             String      @id @default(cuid())
+  sourceId       String
+  source         MediaSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  remoteFolderId String
+  folderName     String
+  // "/"-separated path of the folder inside the provider.
+  folderPath     String
+  recursive      Boolean     @default(true)
+  enabled        Boolean     @default(true)
+  // Sub-folder names or path prefixes skipped during scans.
+  excludes       String[]    @default([])
+  lastSyncedAt   DateTime?
+  createdAt      DateTime    @default(now())
+
+  @@unique([sourceId, remoteFolderId])
+}
+
+enum EntitlementStatus {
+  // Read from an official provider API.
+  VERIFIED
+  // Never checked, or the last check failed.
+  UNVERIFIED
+  // The provider offers no official way to read this.
+  UNSUPPORTED
+}
+
+// Membership and capability of one connected account. Plan, file resolution
+// and browser playability are three different things and are stored apart.
+model CloudEntitlement {
+  sourceId      String            @id
+  source        MediaSource       @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  status        EntitlementStatus @default(UNVERIFIED)
+  tier          String?
+  expiresAt     DateTime?
+  capacityBytes BigInt?
+  usedBytes     BigInt?
+  // Highest resolution the provider officially allows for playback, e.g. "2160p".
+  maxResolution String?
+  message       String?
+  checkedAt     DateTime?
+  updatedAt     DateTime          @updatedAt
+}
+
+// The source a viewer last chose for a title, used as a ranking hint only.
+model PlaybackSourcePreference {
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  titleId   String
+  sourceId  String
+  source    MediaSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  updatedAt DateTime    @updatedAt
+
+  @@id([userId, titleId])
 }
 
 // ---------------------------------------------------------------------------

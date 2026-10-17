@@ -1,0 +1,99 @@
+# 多账户云盘媒体系统开发方案（内部）
+
+日期：2026-10-18　分支：`claude/whale-film-cloud-media-9d5961`（任务要求的 `feat/cloud-media-platform` 作为同一提交的别名分支）
+
+承接 `docs/internal/integration-plan.md`（TMDB 与夸克边界）。本文档记录本次“多账户云盘 + 全局/私人影视库 + 智能播放源”的方案与实现状态。
+
+## 1. 审计结论（Phase 1）
+
+| 项目               | 现状                                                                                                                                    | 本次做法                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 技术栈             | Next.js 16.4.2（Cache Components）、React 19.3、Prisma 7.10 + PostgreSQL、Better Auth 1.7、Video.js 10、Vitest                          | 不变                                                                 |
+| 认证 / 管理员      | Better Auth；`requireUser` / `requireAdmin`；管理员 = `role` 含 `admin`                                                                 | 复用；新增 API 的 `apiUser()` 辅助                                   |
+| TMDB               | 已有 `MetadataProvider`（tmdb / open-movies）、候选评分、导入；商业授权开关 `TMDB_COMMERCIAL_LICENSE_CONFIRMED`                         | 复用，不重做                                                         |
+| 影视库             | `Title → Season → Episode`；`MediaFile` 以 `titleId` / `episodeId` 映射                                                                 | 复用：文件只是“播放来源”，作品与来源已经分离                         |
+| 媒体 Provider      | `MediaProvider` 契约、`MediaSource`（凭证 AES-256-GCM 加密）、`SyncJob`（分页、游标断点续跑、退避重试、幂等 upsert）                    | 复用并扩展，不另建一套                                               |
+| 播放               | `/api/playback` → `PlaybackSession` + HMAC 令牌 → `/api/stream/<token>` 302；Video.js；进度按 `userId + titleId + mediaKey`，不绑定文件 | 复用；选择逻辑改为按用户过滤                                         |
+| 文件名解析         | `@ctrl/video-filename-parser`（MIT）+ 中文规则 + 置信度                                                                                 | 复用                                                                 |
+| 管理后台 / 用户 UI | `(console)` 布局（Tailwind + shadcn/ui）、`(site)` 布局（映集样式，无 Tailwind）。**没有**个人中心页面                                  | 云盘 UI 放在 `(console)`：后台 `/admin/cloud`，个人 `/account/cloud` |
+| 现有 `quark`       | 扩展点，所有方法 `AUTHORIZATION_REQUIRED`                                                                                               | 保持，扫码授权对应 `QuarkAuthProvider` 同样 UNSUPPORTED              |
+| Git                | 工作区干净                                                                                                                              | 在 `claude/whale-film-cloud-media-9d5961` 上开发，不推送             |
+| 许可证             | 仓库 `LICENSE` 与 `package.json` 为 **GPL-3.0-only**，与“商业闭源”的描述冲突（见 §9）                                                   | 未改动许可证；仅使用宽松许可证依赖；**未新增任何依赖**               |
+
+## 2. 与任务书实体的对应关系
+
+任务书建议新增 `CloudConnection`、`CloudMediaFile`、`MediaMatch`、`EpisodeMedia`、`PlaybackGrant`。仓库已有功能相同的模型，重建会造成两套同步 / 匹配 / 播放代码，因此**扩展而不是并行**：
+
+| 任务书实体                    | 实现                                                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CloudConnection`             | `MediaSource` + `scope`（GLOBAL / PRIVATE）、`ownerUserId`、`providerAccountId`、`credentialVersion`、`credentialExpiresAt`、`sharedPlayback`、`priority` |
+| `CloudAuthSession`            | 新模型（二维码授权会话）                                                                                                                                  |
+| `CloudSyncRoot`               | 新模型（同步目录，含递归与排除规则）                                                                                                                      |
+| `CloudMediaFile`              | `MediaFile`（`@@unique([sourceId, fileKey])`；新增 `resolutionHeight`）                                                                                   |
+| `CloudSyncJob`                | `SyncJob`（扩展为按同步目录遍历，游标仍可续跑）                                                                                                           |
+| `CloudEntitlement`            | 新模型（会员 / 容量 / 官方允许的画质，状态 VERIFIED / UNVERIFIED / UNSUPPORTED）                                                                          |
+| `MediaMatch` / `EpisodeMedia` | `MediaFile.titleId / episodeId / matchStatus / matchScore / matchCandidates`                                                                              |
+| `PlaybackGrant`               | `PlaybackSession`（增加 `previousSessionId` 记录来源切换）                                                                                                |
+| `PlaybackSourcePreference`    | 新模型，`(userId, titleId)` 唯一                                                                                                                          |
+
+迁移默认值保证存量数据不变：已有 `MediaSource` 一律 `scope = GLOBAL`、`sharedPlayback = true`（与今天的行为一致）。
+
+## 3. 隔离模型（安全核心）
+
+1. **查询层过滤**：所有读取文件 / 来源的路径都带 `OR[ scope=GLOBAL, scope=PRIVATE ∧ ownerUserId=当前用户 ]`；过滤在数据库查询里完成，而不是取回后再删除。纯函数 `src/server/cloud/access.ts` 给出统一的 where 片段与判断。
+2. **PRIVATE 只由 QR 授权流程创建**，`ownerUserId` 取自服务端会话，永不读取请求体；普通用户无法创建 GLOBAL，也无法把 PRIVATE 改成 GLOBAL（没有任何提升接口，管理员亦不能“接管”用户账户的凭证）。
+3. **GLOBAL 播放需要 `sharedPlayback = true`**：管理员自己的网盘权益不等于对全站用户的分发权；通过扫码新建的 GLOBAL 连接默认 `sharedPlayback = false`，由管理员确认已获授权后才打开。存量来源保持原行为。
+4. **后台默认只看 GLOBAL**：管理员的文件索引、匹配审核、来源列表只包含 GLOBAL；对 PRIVATE 来源只提供任务状态与诊断（名称、状态、文件数），不含文件名、路径、凭证。
+5. **播放**：令牌里的用户必须是 PRIVATE 来源的所有者；断开连接 → 来源 DISCONNECTED、凭证清空、所有 ACTIVE 的 `PlaybackSession` 置 REVOKED；`/api/stream` 在换取地址前再次校验。
+6. **凭证**：只存 `MediaSource.secrets`（AES-256-GCM）；API 响应使用显式白名单 DTO，不返回 `secrets` / `config`；日志只记录 id。
+7. **二维码会话**：随机 256 位令牌，库里只存 SHA-256；会话归属创建者，状态查询 / 取消 / 完成都校验 `userId`；到期即失效；完成使用带状态条件的原子更新，一次性，不可重放。
+8. **SSRF**：用户不能提交任何 URL 或 endpoint；PRIVATE 连接的 Provider 由服务端授权流程决定。
+
+## 4. 授权与 Provider 状态
+
+| 能力                | 状态                                                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `QuarkAuthProvider` | **UNSUPPORTED / BLOCKED_BY_EXTERNAL_AUTHORIZATION**：没有适用的官方二维码 / OAuth 文档与商业条款，不调用任何私有接口       |
+| `MockAuthProvider`  | 仅在 `CLOUD_MOCK_AUTH=true` 且非生产环境可用；二维码内容是明确标注“测试模拟”的占位串；连接到内置开放授权样例（`demo`）来源 |
+| 真实夸克连通性测试  | **未做**（没有授权）。Mock 测试不代表夸克可用                                                                              |
+| 会员权益            | `EntitlementService`：Provider 未实现官方查询 → `UNSUPPORTED`，界面显示“无法验证”；不根据速度 / 文件大小推测               |
+
+## 5. 模块
+
+```
+src/server/cloud/
+  access.ts           作用域规则（纯函数）
+  auth-provider.ts    CloudAuthProvider 接口、Mock / Quark 实现、注册表
+  auth-session.ts     二维码授权状态机与会话服务（Prisma 注入）
+  connections.ts      连接生命周期：创建 / 断开 / 列表 DTO
+  entitlements.ts     EntitlementService
+  folders.ts          文件夹浏览 + 同步目录
+  source-resolver.ts  SourceResolver：用户可用来源 / 排序 / 原因
+  catalog-resolver.ts 全部 / 全局 / 我的 影视库的 where 与去重
+src/app/api/v1/cloud/...  REST 接口（所有接口服务端鉴权）
+src/components/cloud/qr-auth-dialog.tsx  可复用二维码弹窗（10 个状态）
+```
+
+## 6. 同步
+
+沿用 `sync-core.ts`（分页、游标、退避、幂等）。扩展：来源配置了 `CloudSyncRoot` 时，按目录依次列举（每个目录的 `recursive`、排除规则），游标编码为 `<目录序号>|<provider 游标>`；未配置目录时行为不变。执行位置不变（`after()` / Cron，不在页面请求里扫描）。同一来源已有排队 / 运行任务时拒绝新任务。
+
+## 7. 范围外 / 后续
+
+- 用户私有作品（仅自己可见的 Title）：私人文件只能关联到目录中**已发布**的作品；TMDB 导入新作品仍需管理员。
+- S3 等 Provider 的目录浏览（`listFolders` 为可选能力，本次 Demo 与 Mock 实现）。
+- 来源健康检测的定时探测（`probe` 字段已有，周期任务未做）。
+- 真实夸克授权（见 §4）。
+
+## 8. 实现状态
+
+随提交更新，见文末“实现记录”。
+
+## 9. 待运营方决定
+
+- **许可证冲突**：仓库当前是 GPL-3.0-only 开源，而业务目标是闭源商业运营。若要闭源，需要版权所有者重新授权（已有第三方 GPL 贡献则不能单方面更改）并更换 `LICENSE`、`package.json`、`THIRD_PARTY_NOTICES`。本次**没有**改动许可证。
+- TMDB 商业授权、夸克开放平台授权：见 `integration-plan.md`。
+
+## 10. 实现记录
+
+（在每个阶段提交后补充。）

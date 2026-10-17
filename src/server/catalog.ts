@@ -11,6 +11,7 @@ import {
   type CatalogFilters,
   type Channel,
 } from "./catalog-filters";
+import { libraryWhere, playableFilesWhere } from "./cloud/catalog-resolver";
 
 // Read-side queries for the public site. Only PUBLISHED titles are visible.
 
@@ -40,8 +41,10 @@ const MAX_RESULTS = 500;
 
 // Sorts every matching title before limiting: the sort keys are small, and
 // the "title" order uses zh-CN collation, which the database cannot match.
-export async function listTitles(filters: CatalogFilters = {}): Promise<TitleCard[]> {
-  const where = buildTitleWhere(filters);
+export async function listTitles(filters: CatalogFilters = {}, viewerId?: string | null): Promise<TitleCard[]> {
+  const where: Prisma.TitleWhereInput = {
+    AND: [buildTitleWhere(filters), libraryWhere(filters.lib ?? "all", viewerId)],
+  };
   const keys = await db.title.findMany({ where, select: { id: true, name: true, year: true, sortOrder: true } });
   const ids = firstSortedIds(keys, filters.sort, MAX_RESULTS);
   const rows = await db.title.findMany({ where: { AND: [where, { id: { in: ids } }] }, select: cardSelect });
@@ -88,7 +91,9 @@ export async function getSpotlight(take = 7): Promise<TitleCard[]> {
   });
 }
 
-export async function getTitleBySlug(slug: string) {
+/** Playable counts are per viewer: shared GLOBAL sources plus the viewer's own PRIVATE ones. */
+export async function getTitleBySlug(slug: string, viewerId?: string | null) {
+  const files = playableFilesWhere(viewerId);
   return db.title.findFirst({
     where: { slug, status: "PUBLISHED" },
     include: {
@@ -97,11 +102,11 @@ export async function getTitleBySlug(slug: string) {
         include: {
           episodes: {
             orderBy: { number: "asc" },
-            include: { _count: { select: { files: { where: { missing: false, source: { enabled: true } } } } } },
+            include: { _count: { select: { files: { where: files } } } },
           },
         },
       },
-      _count: { select: { files: { where: { missing: false, source: { enabled: true } } } } },
+      _count: { select: { files: { where: files } } },
     },
   });
 }
@@ -170,7 +175,7 @@ export async function getCatalogJson() {
   const rows = await db.title.findMany({
     where: { status: "PUBLISHED" },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    include: { _count: { select: { files: { where: { missing: false, source: { enabled: true } } } } } },
+    include: { _count: { select: { files: { where: playableFilesWhere(null) } } } },
   });
   return { version: 1, curated: true, items: rows.map((t) => toCatalogItem(t, t._count.files > 0)) };
 }

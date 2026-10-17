@@ -9,12 +9,28 @@
 // - after a complete pass, files not seen are marked missing (UNAVAILABLE).
 //   Titles, episodes and file mappings are never deleted.
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { isExcluded } from "./cloud/folders-core";
 import { autoMatchSource } from "./matching";
 import { parseMediaPath } from "./media-parse";
 import { isRetryable, ProviderError, type MediaProvider } from "./providers/types";
 import { uniqueSlug } from "./slug";
 
 export { autoMatchSource, uniqueSlug };
+
+/** "2160p" → 2160; "4K" counts as 2160. */
+export function heightOf(resolution: string | undefined): number | null {
+  const m = /^(d{3,4})p$/i.exec(resolution ?? "");
+  return m ? Number(m[1]) : null;
+}
+
+/** Cursor with sync folders: "<folder index>|<provider cursor>". Without folders it is the raw provider cursor. */
+export function encodeCursor(rootIndex: number, cursor: string | undefined) {
+  return cursor ? `${rootIndex}|${cursor}` : undefined;
+}
+export function decodeCursor(raw: string | null | undefined): { rootIndex: number; cursor: string | undefined } {
+  const m = raw ? /^(d+)|([sS]*)$/.exec(raw) : null;
+  return m ? { rootIndex: Number(m[1]), cursor: m[2] } : { rootIndex: 0, cursor: undefined };
+}
 
 export type SyncStats = { filesSeen: number; filesAdded: number; filesMissing: number; filesMatched: number };
 
@@ -67,7 +83,16 @@ export async function runSyncJob(
       log: log as Prisma.InputJsonValue,
     },
   });
-  let cursor = job.cursor ?? undefined;
+  // Selected sync folders (none = the whole source root, as before).
+  const roots = await db.cloudSyncRoot.findMany({
+    where: { sourceId: job.sourceId, enabled: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  const plan = roots.length ? roots : [null];
+  const resumed = roots.length ? decodeCursor(job.cursor) : { rootIndex: 0, cursor: job.cursor ?? undefined };
+  let rootIndex = Math.min(resumed.rootIndex, plan.length - 1);
+  let cursor = resumed.cursor;
+  const stored = () => (roots.length ? encodeCursor(rootIndex, cursor) : cursor);
 
   try {
     const caps = provider.getCapabilities();
@@ -79,59 +104,71 @@ export async function runSyncJob(
     }
 
     let pages = 0;
-    do {
-      let page;
-      for (let attempt = 1; ; attempt++) {
-        try {
-          page = await provider.listFiles({ recursive: true, cursor, pageSize });
-          break;
-        } catch (err) {
-          if (!isRetryable(err) || attempt >= maxAttempts) throw err;
-          note("warn", `第 ${pages + 1} 页读取失败，${attempt} 秒后重试：${(err as Error).message}`);
-          await sleep(1000 * attempt);
+    for (; rootIndex < plan.length; rootIndex++) {
+      const root = plan[rootIndex];
+      do {
+        let page;
+        for (let attempt = 1; ; attempt++) {
+          try {
+            page = await provider.listFiles({
+              path: root?.folderPath || undefined,
+              recursive: root ? root.recursive : true,
+              cursor,
+              pageSize,
+            });
+            break;
+          } catch (err) {
+            if (!isRetryable(err) || attempt >= maxAttempts) throw err;
+            note("warn", `第 ${pages + 1} 页读取失败，${attempt} 秒后重试：${(err as Error).message}`);
+            await sleep(1000 * attempt);
+          }
         }
-      }
 
-      const now = new Date();
-      for (const f of page.files) {
-        const data = {
-          name: f.name,
-          path: f.path,
-          size: f.size != null ? BigInt(f.size) : null,
-          mimeType: f.mimeType ?? null,
-          folderId: f.folderId ?? null,
-          modifiedAt: f.modifiedAt ?? null,
-          parsed: parseMediaPath(f.path) as unknown as Prisma.InputJsonValue,
-          missing: false,
-          lastSeenAt: now,
-        };
-        const existing = await db.mediaFile.findUnique({
-          where: { sourceId_fileKey: { sourceId: job.sourceId, fileKey: f.key } },
-          select: { id: true, missing: true },
-        });
-        if (existing) {
-          if (existing.missing) note("info", `文件恢复可用：${f.path}`);
-          await db.mediaFile.update({ where: { id: existing.id }, data });
-        } else {
-          await db.mediaFile.create({ data: { ...data, sourceId: job.sourceId, fileKey: f.key } });
-          stats.filesAdded++;
+        const now = new Date();
+        const files = root ? page.files.filter((f) => !isExcluded(f.path, root.excludes)) : page.files;
+        for (const f of files) {
+          const parsed = parseMediaPath(f.path);
+          const data = {
+            name: f.name,
+            path: f.path,
+            size: f.size != null ? BigInt(f.size) : null,
+            mimeType: f.mimeType ?? null,
+            folderId: f.folderId ?? null,
+            modifiedAt: f.modifiedAt ?? null,
+            parsed: parsed as unknown as Prisma.InputJsonValue,
+            resolutionHeight: heightOf(parsed.resolution),
+            missing: false,
+            lastSeenAt: now,
+          };
+          const existing = await db.mediaFile.findUnique({
+            where: { sourceId_fileKey: { sourceId: job.sourceId, fileKey: f.key } },
+            select: { id: true, missing: true },
+          });
+          if (existing) {
+            if (existing.missing) note("info", `文件恢复可用：${f.path}`);
+            await db.mediaFile.update({ where: { id: existing.id }, data });
+          } else {
+            await db.mediaFile.create({ data: { ...data, sourceId: job.sourceId, fileKey: f.key } });
+            stats.filesAdded++;
+          }
         }
-      }
-      stats.filesSeen += page.files.length;
-      pages++;
-      cursor = page.nextCursor ?? undefined;
-      // Checkpoint after every committed page.
-      await db.syncJob.update({
-        where: { id: jobId },
-        data: {
-          cursor: cursor ?? null,
-          heartbeatAt: new Date(),
-          filesSeen: stats.filesSeen,
-          filesAdded: stats.filesAdded,
-          log: log as Prisma.InputJsonValue,
-        },
-      });
-    } while (cursor);
+        stats.filesSeen += files.length;
+        pages++;
+        cursor = page.nextCursor ?? undefined;
+        // Checkpoint after every committed page.
+        await db.syncJob.update({
+          where: { id: jobId },
+          data: {
+            cursor: stored() ?? null,
+            heartbeatAt: new Date(),
+            filesSeen: stats.filesSeen,
+            filesAdded: stats.filesAdded,
+            log: log as Prisma.InputJsonValue,
+          },
+        });
+      } while (cursor);
+      if (root) await db.cloudSyncRoot.update({ where: { id: root.id }, data: { lastSyncedAt: new Date() } });
+    }
     note("info", `列举完成：${pages} 页，${stats.filesSeen} 个文件，新增 ${stats.filesAdded}`);
 
     // Only a complete pass can prove a file is gone.
@@ -172,7 +209,7 @@ export async function runSyncJob(
         status: "FAILED",
         finishedAt: new Date(),
         error: message,
-        cursor: cursor ?? null,
+        cursor: stored() ?? null,
         ...stats,
         log: log as Prisma.InputJsonValue,
       },

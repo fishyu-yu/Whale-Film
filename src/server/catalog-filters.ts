@@ -3,6 +3,7 @@
 // (frontend/prototype/app.js): channel, region, genre, "before year",
 // language, multi-word search and curated/newest/oldest/title sorting.
 import type { Prisma } from "@/generated/prisma/client";
+import { parseLibraryView, type LibraryView } from "./cloud/catalog-resolver";
 import { sizedImage } from "./metadata/images";
 
 export type Channel = "movie" | "tv" | "anime";
@@ -24,6 +25,8 @@ export type CatalogFilters = {
   yearBefore?: number;
   language?: string;
   sort?: SortKey;
+  /** Library view: everything (default), shared global sources, or the viewer's own drives. */
+  lib?: LibraryView;
 };
 
 export function channelOf(t: { type: "MOVIE" | "SERIES"; isAnime: boolean }): Channel {
@@ -47,6 +50,7 @@ export function parseFilters(sp: Params): CatalogFilters {
     yearBefore: Number.isInteger(year) && year >= 1889 && year <= 2100 ? year : undefined,
     language: one(sp.language)?.slice(0, 40),
     sort: SORT_KEYS.includes(sort as SortKey) ? (sort as SortKey) : "curated",
+    lib: parseLibraryView(one(sp.lib)) === "all" ? undefined : parseLibraryView(one(sp.lib)),
   };
 }
 
@@ -61,6 +65,7 @@ export function filtersToQuery(f: CatalogFilters, patch: Partial<CatalogFilters>
   if (merged.yearBefore) p.set("year", String(merged.yearBefore));
   if (merged.language) p.set("language", merged.language);
   if (merged.sort && merged.sort !== "curated") p.set("sort", merged.sort);
+  if (merged.lib && merged.lib !== "all") p.set("lib", merged.lib);
   const s = p.toString();
   return s ? `?${s}` : "";
 }

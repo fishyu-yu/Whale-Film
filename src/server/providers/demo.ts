@@ -25,6 +25,7 @@ export const demoProvider: ProviderDefinition<Record<string, never>, Record<stri
   capabilities: {
     supported: true,
     listFiles: true,
+    folders: true,
     playback: true,
     expiringUrls: false,
     requiresCredentials: false,
@@ -39,6 +40,23 @@ export const demoProvider: ProviderDefinition<Record<string, never>, Record<stri
       getCapabilities: () => demoProvider.capabilities,
       async validateConnection() {
         return { ok: true, message: `${files().length} demo files available` };
+      },
+      async listFolders(options) {
+        const parent = [rootPath, options?.parentPath ?? ""]
+          .filter(Boolean)
+          .join("/")
+          .replace(/^\/+|\/+$/g, "");
+        const prefix = parent ? `${parent}/` : "";
+        const names = new Map<string, boolean>();
+        for (const f of files()) {
+          if (!f.path.startsWith(prefix)) continue;
+          const rest = f.path.slice(prefix.length).split("/");
+          if (rest.length < 2) continue; // a file directly in the parent
+          names.set(rest[0], names.get(rest[0]) || rest.length > 2);
+        }
+        return [...names]
+          .map(([name, hasChildren]) => ({ id: `${prefix}${name}`, name, path: `${prefix}${name}`, hasChildren }))
+          .sort((a, b) => a.name.localeCompare(b.name));
       },
       async listFiles(options) {
         const base = [rootPath, options?.path ?? ""].filter(Boolean).join("/");

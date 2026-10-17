@@ -6,6 +6,8 @@ export type ProviderCapabilities = {
   /** false when the provider cannot be used at all (e.g. no authorised API). */
   supported: boolean;
   listFiles: boolean;
+  /** Implements `listFolders` (folder picker for sync folders). */
+  folders?: boolean;
   /** Returns URLs a browser can play directly (not share pages or downloads). */
   playback: boolean;
   /** Playback URLs expire and must be refreshed by the client. */
@@ -62,9 +64,24 @@ export type FilePage = {
   nextCursor?: string | null;
 };
 
+/** A folder of the connected drive, for the folder picker. */
+export type ProviderFolder = {
+  /** Stable provider id of the folder. */
+  id: string;
+  name: string;
+  /** "/"-separated path from the drive root. */
+  path: string;
+  hasChildren?: boolean;
+};
+
 export interface MediaProvider {
   getCapabilities(): ProviderCapabilities;
   validateConnection(): Promise<ConnectionResult>;
+  /**
+   * Optional: immediate sub-folders of `parentPath` ("" = root), sorted by
+   * name. Present only when `capabilities.folders` is true.
+   */
+  listFolders?(options?: { parentPath?: string }): Promise<ProviderFolder[]>;
   /** One page of video files; call again with `nextCursor` until it is empty. */
   listFiles(options?: ListFilesOptions): Promise<FilePage>;
   getFileInfo(key: string): Promise<ProviderFile | null>;
@@ -114,6 +131,8 @@ export interface ProviderDefinition<C = Record<string, unknown>, S = Record<stri
   id: string;
   displayName: string;
   description: string;
+  /** Not offered in the administrator's "add source" form (created by a connect flow instead). */
+  hidden?: boolean;
   capabilities: ProviderCapabilities;
   fields: ProviderField[];
   configSchema: z.ZodType<C>;

@@ -1,11 +1,17 @@
 import { demoProvider } from "./demo";
+import { mockCloudProvider } from "./mock-cloud";
 import { quarkProvider } from "./quark";
 import { s3Provider } from "./s3";
 import { ProviderError, type MediaProvider, type ProviderDefinition } from "./types";
 
 // Register new providers here. Each one must satisfy the contract tests in
 // src/server/providers/__tests__/contract.test.ts.
-export const PROVIDERS = [demoProvider, s3Provider, quarkProvider] as unknown as ProviderDefinition[];
+export const PROVIDERS = [
+  demoProvider,
+  s3Provider,
+  quarkProvider,
+  mockCloudProvider,
+] as unknown as ProviderDefinition[];
 
 export function getProviderDefinition(id: string): ProviderDefinition {
   const def = PROVIDERS.find((p) => p.id === id);

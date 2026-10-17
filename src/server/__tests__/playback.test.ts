@@ -26,6 +26,9 @@ describe("playback error codes", () => {
         "PLAYBACK_UNSUPPORTED",
         "PLAYBACK_URL_EXPIRED",
         "PROVIDER_UNAVAILABLE",
+        "PROVIDER_UNSUPPORTED",
+        "SOURCE_FORBIDDEN",
+        "SOURCE_UNAVAILABLE",
       ].sort(),
     );
   });

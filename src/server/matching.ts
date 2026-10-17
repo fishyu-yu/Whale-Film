@@ -47,18 +47,28 @@ export function groupKey(p: ParsedMedia): string {
   return `${kind}|${normalizeTitle(p.title)}|${p.kind === "movie" && p.year ? p.year : ""}`;
 }
 
-async function catalogPool(db: Db) {
-  return db.title.findMany({ select: { id: true, name: true, originalName: true, year: true, type: true } });
+/**
+ * Titles a source's files may be matched to. PRIVATE sources only see
+ * published titles: a user's drive must not touch drafts, and matching never
+ * creates titles.
+ */
+async function catalogPool(db: Db, scope: "GLOBAL" | "PRIVATE") {
+  return db.title.findMany({
+    where: scope === "PRIVATE" ? { status: "PUBLISHED" } : {},
+    select: { id: true, name: true, originalName: true, year: true, type: true },
+  });
 }
 
 /** Maps a file to a movie, or to the parsed season/episode of a series (created if missing). */
-async function mapToTitle(
+export async function mapToTitle(
   db: Db,
   fileId: string,
   title: { id: string; type: "MOVIE" | "SERIES" },
   parsed: ParsedMedia,
   status: "AUTO_MATCHED" | "CONFIRMED",
   score: number | null,
+  /** false: only map to seasons / episodes that already exist (user drives must not add catalog rows). */
+  create = true,
 ) {
   if (title.type === "MOVIE") {
     await db.mediaFile.update({
@@ -68,6 +78,18 @@ async function mapToTitle(
     return;
   }
   if (parsed.kind !== "episode") throw new Error("该文件没有识别出季 / 集号，请在文件索引中手动选择具体剧集");
+  if (!create) {
+    const existing = await db.episode.findFirst({
+      where: { number: parsed.episode, season: { titleId: title.id, number: parsed.season } },
+      select: { id: true },
+    });
+    if (!existing) throw new Error("该剧集尚未收录，无法关联");
+    await db.mediaFile.update({
+      where: { id: fileId },
+      data: { titleId: title.id, episodeId: existing.id, matchStatus: status, matchScore: score },
+    });
+    return;
+  }
   const season = await db.season.upsert({
     where: { titleId_number: { titleId: title.id, number: parsed.season } },
     create: { titleId: title.id, number: parsed.season },
@@ -89,13 +111,15 @@ async function mapToTitle(
  * Returns the number of files mapped automatically.
  */
 export async function autoMatchSource(db: Db, sourceId: string): Promise<number> {
+  const source = await db.mediaSource.findUniqueOrThrow({ where: { id: sourceId }, select: { scope: true } });
   const files = await db.mediaFile.findMany({
     // Includes files orphaned when their title or episode was deleted (status kept, mapping null).
     where: { sourceId, missing: false, titleId: null, matchStatus: { not: "IGNORED" } },
     orderBy: { path: "asc" },
   });
   if (files.length === 0) return 0;
-  const pool = await catalogPool(db);
+  const pool = await catalogPool(db, source.scope);
+  const create = source.scope === "GLOBAL";
   let matched = 0;
 
   for (const file of files) {
@@ -103,8 +127,14 @@ export async function autoMatchSource(db: Db, sourceId: string): Promise<number>
     const previous = (file.matchCandidates as StoredCandidates | null) ?? null;
     const catalog = parsed.kind === "unknown" ? [] : rankCandidates(parsed, pool);
     const best = findMatch(parsed, pool);
-    if (best) {
-      await mapToTitle(db, file.id, best, parsed, "AUTO_MATCHED", best.score);
+    const mapped =
+      best &&
+      (await mapToTitle(db, file.id, best, parsed, "AUTO_MATCHED", best.score, create).then(
+        () => true,
+        // A private file for an episode the catalog does not have: leave it for review.
+        () => false,
+      ));
+    if (best && mapped) {
       await db.mediaFile.update({
         where: { id: file.id },
         data: { matchCandidates: json({ ...previous, catalog }) },

@@ -14,7 +14,7 @@ export default async function WatchPage({ params, searchParams }: PageProps<"/wa
   const requested = typeof sp.e === "string" ? sp.e : undefined;
   const user = await requireUser(`/watch/${slug}${requested ? `?e=${requested}` : ""}`);
 
-  const title = await getTitleBySlug(slug);
+  const title = await getTitleBySlug(slug, user.id);
   if (!title) notFound();
   const progress = await getProgressFor(user.id, title.id);
 

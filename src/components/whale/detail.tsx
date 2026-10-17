@@ -19,7 +19,8 @@ function safeSource(url: string | null): string | null {
 // Port of renderDetail() from frontend/prototype/app.js, plus CineFlow's
 // playback, favourites, episode list and rights credit.
 export async function DetailBody({ slug }: { slug: string }) {
-  const [title, user] = await Promise.all([getTitleBySlug(slug), getUser()]);
+  const user = await getUser();
+  const title = await getTitleBySlug(slug, user?.id);
   if (!title) notFound();
   const [related, favorite, progress] = await Promise.all([
     getRelated(title),
