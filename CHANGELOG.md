@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
 - Player source menu with source switching (keeps position, revokes the previous session); new playback errors `SOURCE_FORBIDDEN`, `SOURCE_UNAVAILABLE`, `PROVIDER_UNSUPPORTED`.
 - Pages `/account/cloud`, `/account/library`, `/admin/cloud`; `/api/v1/cloud/*`, `/api/v1/titles|episodes/<id>/sources`, `/api/v1/playback/sessions`. See docs/cloud-media.md.
 - Dependency `qrcode.react` 4.2.0 (ISC).
+- Private titles: a user can match their own cloud files to a work that is not in the published catalog (metadata provider search, or the file name) and get a title only they can see (`Title.status = PRIVATE` + `ownerUserId`, tied by a CHECK constraint). A published title is reused when the catalog already has the work. Filtered in every catalog query (`visibleTitleWhere`), hidden from administrators, no provider artwork. `/api/v1/cloud/media/metadata-search|private-match`, `/api/v1/cloud/private-titles`.
+- Source health: periodic probe (connection check plus a sample-file playback probe) run by `POST /api/cron/sync`, stored on `MediaSource`, shown in the player source menu, `/account/cloud`, `/admin/cloud` and `/admin/sources`; `POST /api/v1/cloud/connections/<id>/health` for an immediate check. A DOWN source is ranked last but never blocked. New env `HEALTH_CHECK_INTERVAL_MIN`, `HEALTH_CHECK_BATCH`.
+- S3 provider `listFolders` (Delimiter-based folder picker).
+- Migration `20261018140000_private_titles_source_health` (additive).
 - Metadata provider layer: TMDB API v3 client (server-side, Bearer token) and a bundled open-movies provider; zh-CN first with per-field fallback; Configuration API image sizes.
 - Admin metadata search, preview, duplicate check, import, link with per-field choices, single and batch refresh, field-level override protection.
 - Match review queue with confidence scores; filename parsing for Chinese season/episode names, EP numbers, fansub releases, resolution and container.

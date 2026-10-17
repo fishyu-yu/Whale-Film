@@ -323,6 +323,12 @@ a.btn {
 .player-source-reason {
   color: #e0b36a;
 }
+.player-source small.player-source-health[data-health="DEGRADED"] {
+  color: #e0b36a;
+}
+.player-source small.player-source-health[data-health="DOWN"] {
+  color: #e57373;
+}
 
 /* 2e. Sign-in / registration --------------------------------------------- */
 .auth-page {

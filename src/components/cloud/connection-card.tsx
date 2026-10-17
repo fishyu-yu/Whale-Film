@@ -130,6 +130,18 @@ export function ConnectionCard({ connection: c, admin }: Props) {
     }
   }
 
+  async function checkHealth() {
+    setBusy(true);
+    try {
+      await apiJson(`/api/v1/cloud/connections/${c.id}/health`, { method: "POST" });
+      router.refresh();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function checkEntitlement() {
     try {
       const r = await apiJson<{ entitlement: EntitlementView }>(`/api/v1/cloud/connections/${c.id}/entitlements`, {
@@ -191,6 +203,17 @@ export function ConnectionCard({ connection: c, admin }: Props) {
           {when(c.lastSyncedAt)}
         </p>
         {c.statusMessage && <p className="text-xs text-amber-500">{c.statusMessage}</p>}
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-health={c.health.health}>
+          <span>播放源健康</span>
+          <StatusBadge status={c.health.health} />
+          <span>最近检测 {when(c.health.checkedAt)}</span>
+          <Button size="xs" variant="ghost" disabled={busy || !c.enabled} onClick={() => void checkHealth()}>
+            <RefreshCwIcon /> 立即检测
+          </Button>
+        </p>
+        {c.health.message && c.health.health !== "HEALTHY" && (
+          <p className="text-xs text-amber-500">{c.health.message}</p>
+        )}
       </CardHeader>
 
       <CardContent className="space-y-5 text-sm">

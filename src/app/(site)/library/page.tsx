@@ -55,7 +55,11 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
   const user = await getUser();
   // "我的影视库" needs a signed-in viewer; anonymous visitors only get the shared views.
   if (!user && f.lib === "mine") f.lib = "all";
-  const [titles, total, facets] = await Promise.all([listTitles(f, user?.id), countPublished(), getFacets()]);
+  const [titles, total, facets] = await Promise.all([
+    listTitles(f, user?.id),
+    countPublished(user?.id),
+    getFacets(user?.id),
+  ]);
   const searching = !!f.q;
   const filtered = titles.length !== total;
 

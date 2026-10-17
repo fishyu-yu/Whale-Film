@@ -2,13 +2,15 @@
 //
 // Every query is limited to files of the actor's own PRIVATE sources by the
 // database filter, so a file id from somebody else is simply not found.
-// Users can only link a file to an already published title (and, for series,
-// an already existing episode): creating or importing titles stays with
-// administrators, and a private match never changes the global catalog.
+// Users can link a file to an already published title (for series, to an
+// already existing episode) or to one of their own private titles (see
+// ./private-titles.ts). They never create or change published titles, and a
+// private match never changes the global catalog.
 import type { MatchStatus, Prisma, PrismaClient } from "@/generated/prisma/client";
 import { buildTitleWhere } from "../catalog-filters";
 import { mapToTitle, parsedOf, type StoredCandidates } from "../matching";
 import { rankCandidates, similarity, type ParsedMedia } from "../media-parse";
+import { matchableTitleWhere } from "../title-access";
 import { type Actor } from "./access";
 import { CloudError } from "./errors";
 
@@ -66,12 +68,12 @@ const fileInclude = {
 
 type FileRow = Prisma.MediaFileGetPayload<{ include: typeof fileInclude }>;
 
-async function candidatesFor(db: Db, row: FileRow): Promise<TitleCandidate[]> {
+async function candidatesFor(db: Db, actor: Actor, row: FileRow): Promise<TitleCandidate[]> {
   const stored = ((row.matchCandidates as StoredCandidates | null)?.catalog ?? []).slice(0, 5);
   if (stored.length === 0) return [];
-  // Only published titles may be offered, whatever an older scan stored.
+  // Only published titles and the actor's own private titles may be offered, whatever an older scan stored.
   const titles = await db.title.findMany({
-    where: { id: { in: stored.map((c) => c.id) }, status: "PUBLISHED" },
+    where: { AND: [{ id: { in: stored.map((c) => c.id) } }, matchableTitleWhere(actor.id)] },
     select: { id: true, slug: true, name: true, originalName: true, year: true, type: true, posterUrl: true },
   });
   const byId = new Map(titles.map((t) => [t.id, t]));
@@ -94,7 +96,7 @@ async function candidatesFor(db: Db, row: FileRow): Promise<TitleCandidate[]> {
   });
 }
 
-async function toView(db: Db, row: FileRow): Promise<OwnMediaView> {
+async function toView(db: Db, actor: Actor, row: FileRow): Promise<OwnMediaView> {
   const parsed = parsedOf(row);
   return {
     id: row.id,
@@ -127,7 +129,7 @@ async function toView(db: Db, row: FileRow): Promise<OwnMediaView> {
         }
       : null,
     candidates:
-      row.matchStatus === "NEEDS_REVIEW" || row.matchStatus === "UNMATCHED" ? await candidatesFor(db, row) : [],
+      row.matchStatus === "NEEDS_REVIEW" || row.matchStatus === "UNMATCHED" ? await candidatesFor(db, actor, row) : [],
   };
 }
 
@@ -153,7 +155,7 @@ export async function listOwnMedia(
     }),
     db.mediaFile.count({ where }),
   ]);
-  return { items: await Promise.all(rows.map((r) => toView(db, r))), total };
+  return { items: await Promise.all(rows.map((r) => toView(db, actor, r))), total };
 }
 
 async function ownFile(db: Db, actor: Actor, id: string): Promise<FileRow> {
@@ -163,10 +165,10 @@ async function ownFile(db: Db, actor: Actor, id: string): Promise<FileRow> {
 }
 
 export async function getOwnMedia(db: Db, actor: Actor, id: string): Promise<OwnMediaView> {
-  return toView(db, await ownFile(db, actor, id));
+  return toView(db, actor, await ownFile(db, actor, id));
 }
 
-/** Searches published titles for a file, by the file's parsed name or a typed query. */
+/** Searches published titles and the actor's own private titles for a file, by the file's parsed name or a typed query. */
 export async function searchTitleCandidates(
   db: Db,
   actor: Actor,
@@ -178,7 +180,7 @@ export async function searchTitleCandidates(
   const q = (query ?? "").trim().slice(0, 100) || parsed.title;
   if (!q) return [];
   const pool = await db.title.findMany({
-    where: buildTitleWhere({ q }),
+    where: buildTitleWhere({ q }, actor.id),
     select: { id: true, slug: true, name: true, originalName: true, year: true, type: true, posterUrl: true },
     take: 100,
   });
@@ -227,8 +229,8 @@ export async function confirmOwnMatch(
   if (files.length !== ids.length) throw new CloudError("NOT_FOUND", "文件不存在。");
 
   const title = await db.title.findFirst({
-    where: { id: input.titleId, status: "PUBLISHED" },
-    select: { id: true, type: true },
+    where: { AND: [{ id: input.titleId }, matchableTitleWhere(actor.id)] },
+    select: { id: true, type: true, status: true },
   });
   if (!title) throw new CloudError("NOT_FOUND", "作品不存在或未发布。");
 
@@ -249,7 +251,8 @@ export async function confirmOwnMatch(
 
   for (const f of files) {
     try {
-      await mapToTitle(db, f.id, title, parsedOf(f), "CONFIRMED", f.matchScore, false);
+      // Published titles only accept existing episodes; the user's own private series may grow new ones.
+      await mapToTitle(db, f.id, title, parsedOf(f), "CONFIRMED", f.matchScore, title.status === "PRIVATE");
     } catch (e) {
       throw new CloudError("BAD_REQUEST", (e as Error).message);
     }

@@ -5,8 +5,9 @@ const ops: unknown[][] = [];
 const op = (name: string) => vi.fn((args: unknown) => ({ name, args }));
 const db = {
   mediaFile: { updateMany: op("mediaFile.updateMany") },
-  episode: { delete: op("episode.delete") },
-  season: { delete: op("season.delete") },
+  // The admin guards look the row up first (private titles are not theirs to touch).
+  episode: { delete: op("episode.delete"), findFirst: vi.fn(async () => ({ id: "found" })) },
+  season: { delete: op("season.delete"), findFirst: vi.fn(async () => ({ id: "found" })) },
   $transaction: vi.fn(async (list: unknown[]) => {
     ops.push(list);
     return [{ count: 2 }, {}];

@@ -12,8 +12,12 @@ import {
   type Channel,
 } from "./catalog-filters";
 import { libraryWhere, playableFilesWhere } from "./cloud/catalog-resolver";
+import { visibleTitleWhere } from "./title-access";
 
-// Read-side queries for the public site. Only PUBLISHED titles are visible.
+// Read-side queries for the public site. Only PUBLISHED titles are visible,
+// plus a signed-in viewer's own private titles where a function takes a
+// viewerId (see ./title-access.ts). Without a viewer id a private title can
+// never be returned.
 
 export const cardSelect = {
   id: true,
@@ -43,7 +47,7 @@ const MAX_RESULTS = 500;
 // the "title" order uses zh-CN collation, which the database cannot match.
 export async function listTitles(filters: CatalogFilters = {}, viewerId?: string | null): Promise<TitleCard[]> {
   const where: Prisma.TitleWhereInput = {
-    AND: [buildTitleWhere(filters), libraryWhere(filters.lib ?? "all", viewerId)],
+    AND: [buildTitleWhere(filters, viewerId), libraryWhere(filters.lib ?? "all", viewerId)],
   };
   const keys = await db.title.findMany({ where, select: { id: true, name: true, year: true, sortOrder: true } });
   const ids = firstSortedIds(keys, filters.sort, MAX_RESULTS);
@@ -52,13 +56,13 @@ export async function listTitles(filters: CatalogFilters = {}, viewerId?: string
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-export async function countPublished(): Promise<number> {
-  return db.title.count({ where: { status: "PUBLISHED" } });
+export async function countPublished(viewerId?: string | null): Promise<number> {
+  return db.title.count({ where: visibleTitleWhere(viewerId) });
 }
 
-export async function listShelf(channel: Channel, take = 30): Promise<TitleCard[]> {
+export async function listShelf(channel: Channel, take = 30, viewerId?: string | null): Promise<TitleCard[]> {
   const rows = await db.title.findMany({
-    where: { status: "PUBLISHED", ...channelWhere(channel) },
+    where: { AND: [visibleTitleWhere(viewerId), channelWhere(channel)] },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     take,
     select: cardSelect,
@@ -66,9 +70,9 @@ export async function listShelf(channel: Channel, take = 30): Promise<TitleCard[
   return rows;
 }
 
-export async function getFacets() {
+export async function getFacets(viewerId?: string | null) {
   const rows = await db.title.findMany({
-    where: { status: "PUBLISHED" },
+    where: visibleTitleWhere(viewerId),
     select: { genres: true, countries: true, language: true },
   });
   return buildFacets(rows);
@@ -95,7 +99,7 @@ export async function getSpotlight(take = 7): Promise<TitleCard[]> {
 export async function getTitleBySlug(slug: string, viewerId?: string | null) {
   const files = playableFilesWhere(viewerId);
   return db.title.findFirst({
-    where: { slug, status: "PUBLISHED" },
+    where: { AND: [{ slug }, visibleTitleWhere(viewerId)] },
     include: {
       seasons: {
         orderBy: { number: "asc" },
@@ -117,12 +121,18 @@ export function isPlayable(t: TitleDetail): boolean {
   return t._count.files > 0;
 }
 
-export async function getRelated(t: { id: string; genres: string[]; director: string | null }, take = 4) {
+export async function getRelated(
+  t: { id: string; genres: string[]; director: string | null },
+  take = 4,
+  viewerId?: string | null,
+) {
   const pool = await db.title.findMany({
     where: {
-      status: "PUBLISHED",
-      id: { not: t.id },
-      OR: [{ genres: { hasSome: t.genres } }, { director: t.director }],
+      AND: [
+        visibleTitleWhere(viewerId),
+        { id: { not: t.id } },
+        { OR: [{ genres: { hasSome: t.genres } }, { director: t.director }] },
+      ],
     },
     select: cardSelect,
     take: 200,
@@ -133,7 +143,7 @@ export async function getRelated(t: { id: string; genres: string[]; director: st
 /** Titles the user has watched, newest first, one entry per title. */
 export async function getHistory(userId: string, take = 200) {
   const rows = await db.watchProgress.findMany({
-    where: { userId, title: { status: "PUBLISHED" } },
+    where: { userId, title: visibleTitleWhere(userId) },
     orderBy: { updatedAt: "desc" },
     take: take * 3,
     include: {
@@ -152,7 +162,7 @@ export async function getWatchedIds(userId: string): Promise<Set<string>> {
 
 export async function getFavorites(userId: string) {
   const rows = await db.favorite.findMany({
-    where: { userId, title: { status: "PUBLISHED" } },
+    where: { userId, title: visibleTitleWhere(userId) },
     orderBy: { createdAt: "desc" },
     include: { title: { select: cardSelect } },
   });

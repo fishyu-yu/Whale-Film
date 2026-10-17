@@ -7,6 +7,7 @@ import { decryptJson } from "../crypto";
 import { getProviderDefinition } from "../providers/registry";
 import { canManageSource, isAdminRole, type Actor } from "./access";
 import { AUTH_PROVIDERS } from "./auth-provider";
+import { toHealthView, type HealthView } from "./health";
 import { CloudError } from "./errors";
 
 type Db = PrismaClient;
@@ -27,6 +28,9 @@ export const connectionSelect = {
   sharedPlayback: true,
   priority: true,
   credentialExpiresAt: true,
+  health: true,
+  healthCheckedAt: true,
+  healthMessage: true,
   createdAt: true,
   _count: { select: { files: { where: { missing: false } }, syncRoots: true } },
 } satisfies Prisma.MediaSourceSelect;
@@ -51,6 +55,8 @@ export type ConnectionView = {
   sharedPlayback: boolean;
   priority: number;
   credentialExpiresAt: string | null;
+  /** Latest periodic probe; shown to the owner (and administrators for GLOBAL sources) only. */
+  health: HealthView;
   createdAt: string;
   fileCount: number;
   syncRootCount: number;
@@ -82,6 +88,7 @@ export function toConnectionView(row: Row): ConnectionView {
     sharedPlayback: row.sharedPlayback,
     priority: row.priority,
     credentialExpiresAt: iso(row.credentialExpiresAt),
+    health: toHealthView(row),
     createdAt: row.createdAt.toISOString(),
     fileCount: row._count.files,
     syncRootCount: row._count.syncRoots,
@@ -206,6 +213,8 @@ export async function privateDiagnostics(db: Db, actor: Actor) {
       provider: true,
       status: true,
       statusMessage: true,
+      health: true,
+      healthCheckedAt: true,
       lastSyncedAt: true,
       createdAt: true,
       _count: { select: { files: { where: { missing: false } } } },
@@ -219,6 +228,9 @@ export async function privateDiagnostics(db: Db, actor: Actor) {
     provider: r.provider,
     status: r.status,
     statusMessage: r.statusMessage,
+    // Level and time only: the probe's detail may quote the owner's file names.
+    health: r.health,
+    healthCheckedAt: iso(r.healthCheckedAt),
     lastSyncedAt: iso(r.lastSyncedAt),
     createdAt: r.createdAt.toISOString(),
     fileCount: r._count.files,

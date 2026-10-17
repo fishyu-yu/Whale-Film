@@ -107,11 +107,12 @@ export default async function MetadataPreview({
     year: meta.year,
   });
   const [target, linkResults] = await Promise.all([
-    titleId ? db.title.findUnique({ where: { id: titleId } }) : null,
+    titleId ? db.title.findFirst({ where: { id: titleId, ownerUserId: null } }) : null,
     linkQ
       ? db.title.findMany({
           where: {
             type,
+            ownerUserId: null,
             OR: [
               { name: { contains: linkQ, mode: "insensitive" } },
               { originalName: { contains: linkQ, mode: "insensitive" } },

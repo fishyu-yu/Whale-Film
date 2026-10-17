@@ -74,6 +74,8 @@ docker compose up -d --build
 curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://<域名>/api/cron/sync
 ```
 
+同一次调用还会运行来源健康检测（见 [cloud-media.md](cloud-media.md)）：超过 `HEALTH_CHECK_INTERVAL_MIN`（默认 30）分钟未检测的来源，每次最多 `HEALTH_CHECK_BATCH`（默认 20）个。因此即使没有设置“定时同步间隔”，也建议配置 `CRON_SECRET` 与调度器。
+
 例如每 10 分钟一次的系统 crontab：`*/10 * * * * curl -fsS -X POST -H "Authorization: Bearer ..." https://<域名>/api/cron/sync`。到期的来源会创建 `trigger=schedule` 的同步任务；超过 10 分钟没有心跳的任务被标记为中断，可在后台“从断点继续”。
 
 ## TMDB

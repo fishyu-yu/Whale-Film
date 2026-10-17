@@ -53,6 +53,12 @@ type SourceOption = {
   playable: boolean;
   reasonMessage: string | null;
   preferred: boolean;
+  health: "UNKNOWN" | "HEALTHY" | "DEGRADED" | "DOWN";
+};
+
+const HEALTH_NOTE: Partial<Record<SourceOption["health"], string>> = {
+  DEGRADED: "最近检测部分异常",
+  DOWN: "最近检测不可用，可能无法播放",
 };
 
 async function requestGrant(
@@ -276,6 +282,11 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
                 </span>
                 {!s.playable && s.reasonMessage && <small className="player-source-reason">{s.reasonMessage}</small>}
                 {s.playable && s.support === "maybe" && <small>部分浏览器可能无法解码</small>}
+                {s.playable && HEALTH_NOTE[s.health] && (
+                  <small className="player-source-health" data-health={s.health}>
+                    {HEALTH_NOTE[s.health]}
+                  </small>
+                )}
               </button>
             );
           })}
