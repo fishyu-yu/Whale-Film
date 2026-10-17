@@ -279,6 +279,50 @@ a.btn {
   bottom: 84px;
   z-index: 5;
 }
+.player-sources {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.player-sources-label {
+  color: #929297;
+  margin-right: 4px;
+}
+.player-source {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid #ffffff20;
+  background: #ffffff0a;
+  color: #f0f0f3;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.player-source:hover:not(:disabled) {
+  background: #ffffff18;
+}
+.player-source[aria-current="true"] {
+  border-color: #f5f5f7;
+  background: #ffffff1c;
+}
+.player-source:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.player-source small {
+  color: #a8a8b0;
+  font-size: 11px;
+}
+.player-source-reason {
+  color: #e0b36a;
+}
 
 /* 2e. Sign-in / registration --------------------------------------------- */
 .auth-page {
