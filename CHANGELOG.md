@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Licence: the project is now proprietary (`LICENSE` replaced, `package.json` `license` set to `UNLICENSED`); this supersedes the GPL-3.0-only decision recorded in 0.2.0. Third-party notices are unchanged. `/open-source` page text updated.
+- `docker-compose.yml`: `SEED_DEMO` and `SEED_WHALE_CATALOG` now default to `false`, so a production `migrate` run no longer creates demo content or overwrites admin edits unless explicitly enabled. Set `SEED_WHALE_CATALOG=true` once for the first import of the 54 catalog titles.
 - CI: actions pinned to commit SHAs, `persist-credentials: false`, job timeouts, reusable via `workflow_call`.
 - Dependabot: grouped updates, `docker-compose` ecosystem, major upgrades of Next.js, Prisma, Better Auth and PostgreSQL left to manual planning.
 - `docker-compose.yml`: container log rotation (20 MB x 5 per service).
@@ -47,7 +49,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- The project is now licensed under GPL-3.0-only.
+- The project was licensed under GPL-3.0-only (superseded by the proprietary licence, see Unreleased).
 - Old routes `/movies`, `/series`, `/anime`, `/search` redirect to `/library`.
 
 ### Fixed

@@ -50,29 +50,29 @@
 
 ## 4. 环境变量审计
 
-| 变量                                                      | 用途                     | 必填                    | 敏感   | 默认值是否安全                              | 未配置时                        |
-| --------------------------------------------------------- | ------------------------ | ----------------------- | ------ | ------------------------------------------- | ------------------------------- |
-| `DATABASE_URL`                                            | 连接串（开发）           | 开发                    | 是     | 示例值含弱口令，仅开发                      | 回退到下面的分项变量            |
-| `DATABASE_HOST/PORT/USER/PASSWORD/NAME`                   | 分项连接（Compose 注入） | 与上互斥                | 是     | —                                           | 无 `DATABASE_HOST` 则连接失败   |
-| `DATABASE_POOL_MAX`                                       | 连接池大小               | 否                      | 否     | 10                                          | 10                              |
-| `DATABASE_IDLE_TIMEOUT_MS`                                | 空闲超时                 | 开发（prisma dev 设 1） | 否     | 10000                                       | 10000                           |
-| `BETTER_AUTH_SECRET`                                      | 会话密钥                 | 是                      | 是     | 无默认；Docker 构建用占位符，不进入运行镜像 | Compose 拒绝启动                |
-| `BETTER_AUTH_URL`                                         | 站点基础 URL             | 是（Compose 自动派生）  | 否     | 示例 localhost                              | —                               |
-| `CREDENTIALS_ENCRYPTION_KEY`                              | 加密来源凭证             | 是                      | 是     | 无默认                                      | 加密/解密抛错；Compose 拒绝启动 |
-| `PLAYBACK_SIGNING_SECRET`                                 | 播放令牌 HMAC            | 否                      | 是     | 回退 `BETTER_AUTH_SECRET`                   | 回退                            |
-| `PLAYBACK_TOKEN_TTL_SEC`                                  | 令牌有效期               | 否                      | 否     | 14400                                       | 14400                           |
-| `CRON_SECRET`                                             | 定时同步令牌             | 定时同步时              | 是     | 空 = 关闭接口（安全）                       | 503                             |
-| `TMDB_BEARER_TOKEN`                                       | TMDB 令牌                | 启用 TMDB               | 是     | 空                                          | `NOT_CONFIGURED`                |
-| `TMDB_COMMERCIAL_LICENSE_CONFIRMED`                       | 商业授权确认标记         | 生产启用 TMDB           | 否     | `false`（安全，生产拒绝调用）               | 生产拒绝调用                    |
-| `TMDB_LANGUAGE`、`TMDB_FALLBACK_LANGUAGES`                | 语言                     | 否                      | 否     | `zh-CN`；`en-US,original`                   | 默认                            |
-| `TMDB_ATTRIBUTION_LOGO`                                   | `/credits` 标识          | 启用 TMDB               | 否     | 空                                          | 不显示                          |
-| `SEED_ADMIN_EMAIL`、`SEED_ADMIN_PASSWORD`                 | 首个管理员               | 首次部署                | 是     | **模板里是 `admin@example.com`，必须改**    | 跳过创建                        |
-| `SEED_DEMO`                                               | 演示数据                 | 否                      | 否     | **默认 `true`，生产不建议**                 | `true`                          |
-| `SEED_WHALE_CATALOG`                                      | 映集片库导入             | 否                      | 否     | **默认 `true`，每次 `up` 覆盖后台修改**     | `true`                          |
-| `LOG_LEVEL`                                               | 日志级别                 | 否                      | 否     | 生产 `info`                                 | `info`/`debug`                  |
-| `CINEFLOW_DOMAIN`、`POSTGRES_PASSWORD`                    | 仅 Compose               | 生产是                  | 后者是 | —                                           | Compose 报错                    |
-| `NODE_ENV`、`PORT`、`HOSTNAME`、`NEXT_TELEMETRY_DISABLED` | 容器内设置               | —                       | 否     | —                                           | —                               |
-| `INTEGRATION_DATABASE_URL`、`E2E_BASE_URL`、`CI`          | 仅测试/CI                | 否                      | 前者是 | —                                           | 集成测试跳过 / 默认 localhost   |
+| 变量                                                      | 用途                     | 必填                    | 敏感   | 默认值是否安全                                                | 未配置时                        |
+| --------------------------------------------------------- | ------------------------ | ----------------------- | ------ | ------------------------------------------------------------- | ------------------------------- |
+| `DATABASE_URL`                                            | 连接串（开发）           | 开发                    | 是     | 示例值含弱口令，仅开发                                        | 回退到下面的分项变量            |
+| `DATABASE_HOST/PORT/USER/PASSWORD/NAME`                   | 分项连接（Compose 注入） | 与上互斥                | 是     | —                                                             | 无 `DATABASE_HOST` 则连接失败   |
+| `DATABASE_POOL_MAX`                                       | 连接池大小               | 否                      | 否     | 10                                                            | 10                              |
+| `DATABASE_IDLE_TIMEOUT_MS`                                | 空闲超时                 | 开发（prisma dev 设 1） | 否     | 10000                                                         | 10000                           |
+| `BETTER_AUTH_SECRET`                                      | 会话密钥                 | 是                      | 是     | 无默认；Docker 构建用占位符，不进入运行镜像                   | Compose 拒绝启动                |
+| `BETTER_AUTH_URL`                                         | 站点基础 URL             | 是（Compose 自动派生）  | 否     | 示例 localhost                                                | —                               |
+| `CREDENTIALS_ENCRYPTION_KEY`                              | 加密来源凭证             | 是                      | 是     | 无默认                                                        | 加密/解密抛错；Compose 拒绝启动 |
+| `PLAYBACK_SIGNING_SECRET`                                 | 播放令牌 HMAC            | 否                      | 是     | 回退 `BETTER_AUTH_SECRET`                                     | 回退                            |
+| `PLAYBACK_TOKEN_TTL_SEC`                                  | 令牌有效期               | 否                      | 否     | 14400                                                         | 14400                           |
+| `CRON_SECRET`                                             | 定时同步令牌             | 定时同步时              | 是     | 空 = 关闭接口（安全）                                         | 503                             |
+| `TMDB_BEARER_TOKEN`                                       | TMDB 令牌                | 启用 TMDB               | 是     | 空                                                            | `NOT_CONFIGURED`                |
+| `TMDB_COMMERCIAL_LICENSE_CONFIRMED`                       | 商业授权确认标记         | 生产启用 TMDB           | 否     | `false`（安全，生产拒绝调用）                                 | 生产拒绝调用                    |
+| `TMDB_LANGUAGE`、`TMDB_FALLBACK_LANGUAGES`                | 语言                     | 否                      | 否     | `zh-CN`；`en-US,original`                                     | 默认                            |
+| `TMDB_ATTRIBUTION_LOGO`                                   | `/credits` 标识          | 启用 TMDB               | 否     | 空                                                            | 不显示                          |
+| `SEED_ADMIN_EMAIL`、`SEED_ADMIN_PASSWORD`                 | 首个管理员               | 首次部署                | 是     | **模板里是 `admin@example.com`，必须改**                      | 跳过创建                        |
+| `SEED_DEMO`                                               | 演示数据                 | 否                      | 否     | Compose 默认 `false`；`npm run db:seed` 默认创建（开发）      | 开发创建 / 生产不创建           |
+| `SEED_WHALE_CATALOG`                                      | 映集片库导入             | 否                      | 否     | Compose 默认 `false`；仅首次导入时设 `true`（会覆盖后台修改） | 开发导入 / 生产不导入           |
+| `LOG_LEVEL`                                               | 日志级别                 | 否                      | 否     | 生产 `info`                                                   | `info`/`debug`                  |
+| `CINEFLOW_DOMAIN`、`POSTGRES_PASSWORD`                    | 仅 Compose               | 生产是                  | 后者是 | —                                                             | Compose 报错                    |
+| `NODE_ENV`、`PORT`、`HOSTNAME`、`NEXT_TELEMETRY_DISABLED` | 容器内设置               | —                       | 否     | —                                                             | —                               |
+| `INTEGRATION_DATABASE_URL`、`E2E_BASE_URL`、`CI`          | 仅测试/CI                | 否                      | 前者是 | —                                                             | 集成测试跳过 / 默认 localhost   |
 
 没有废弃变量；没有 `NEXT_PUBLIC_*`。命名上 `CINEFLOW_DOMAIN` 保留旧代号，为保持部署兼容未改名。Compose 只传递清单中列出的变量，`.env` 里的其他变量不会进入容器。
 
@@ -110,13 +110,13 @@
 
 ### Critical
 
-- **C1 许可证与商业定位冲突。** `LICENSE`、`package.json`（`GPL-3.0-only`）、旧 README、`docs/LICENSE_COMPLIANCE.md`（“所有者确认用于整个项目”）、`CHANGELOG` 0.2.0 都声明 GPL-3.0；任务要求项目是商业闭源。GPL 授予接收者复制/修改/再分发的权利，已经以 GPL 发布的副本无法撤回；只有版权所有者能重新授权。本次**没有**修改 `LICENSE` 或 `package.json`（这是权利人的法律决定），README 如实标注了状态。需要所有者决定：保持 GPL，还是替换为专有声明（并核对映集前端仓库历史是否曾以 GPL 公开）。
+- **C1（已解决 2026-10-18）许可证与商业定位冲突。** 所有者确认改为专有声明：`LICENSE` 已替换，`package.json` 的 `license` 为 `UNLICENSED`，README、AGENTS.md、LICENSE_COMPLIANCE、/open-source 页面同步更新。遗留事项：早期以 GPL-3.0 取得副本的接收者保留其当时的权利，无法撤回；映集前端仓库的历史同理。第三方依赖仍需保留各自的许可证与署名（`THIRD_PARTY_NOTICES.md`）。
 
 ### High
 
 - **H1 Docker Compose 部署从未在真实服务器上运行**；备份/恢复脚本未在 Docker 主机运行。上线前必须按 [production.md §10](deployment/production.md#10-部署验收清单) 与 [backup-recovery.md §5](operations/backup-recovery.md#5-恢复演练计划) 完整演练。
-- **H2 `main` 缺少集成工作。** 本分支起点 `4119e48` 领先 `main` 22 个提交（TMDB/Provider/匹配/播放集成）。从 `main` 部署会缺少这些功能；也要确认发布 tag 取自合并后的 `main`。
-- **H3 生产种子默认值不安全。** `SEED_DEMO` 与 `SEED_WHALE_CATALOG` 默认 `true`，且 `migrate` 每次 `up` 都运行种子：会在生产创建演示内容，并覆盖后台对映集作品的修改。文档要求首次部署后设为 `false`；建议把 Compose 默认值改为 `false` 并显式 opt-in（改动会影响首次部署习惯，需所有者确认，本次未改）。
+- **H2（撤回）**：初稿曾认为 `main` 缺少集成工作，这是因为本地 `main` 分支过期；`git fetch` 后 `origin/main` 就是 `4119e48`，已包含这些提交。
+- **H3（已解决 2026-10-18）生产种子默认值不安全。** Compose 的 `SEED_DEMO` 与 `SEED_WHALE_CATALOG` 默认值改为 `false`，`.env.example` 中两项改为注释。首次导入映集片库时需显式设置 `SEED_WHALE_CATALOG=true` 一次。
 - **H4 GitHub 仓库设置未验证**：是否 Private、是否有分支保护、Secret scanning、Private vulnerability reporting 均不确定（没有 `gh`，匿名访问仓库页面返回 404，说明目前对匿名用户不可见，但这不等于已正确配置）。清单见 [git-workflow.md §5](github/git-workflow.md#5-github-仓库设置检查清单)。
 - **H5 夸克与 TMDB 的授权阻塞。** 夸克没有官方授权接口；TMDB 需要商业协议且**从未发起过真实调用**。不要把这两者描述为生产可用。
 
@@ -146,11 +146,11 @@
 
 ## 9. 本次对仓库做出的工程改动
 
-仅限最小必要的配置与文档：备份脚本；`docker-compose.yml` 增加日志轮换；CI 固定 Action SHA、权限与超时、新增文档/脚本/YAML/Compose/PR 标题检查；新增 `release.yml`（只验证不部署）；Dependabot 调整；`.env.example` 注释；`.dockerignore` 排除文档；`.editorconfig`；`CODEOWNERS`；Issue/PR 模板；`scripts/check-docs.mjs`。**没有修改业务代码、数据库模型或迁移。**
+仅限最小必要的配置与文档：备份脚本；`docker-compose.yml` 增加日志轮换；CI 固定 Action SHA、权限与超时、新增文档/脚本/YAML/Compose/PR 标题检查；新增 `release.yml`（只验证不部署）；Dependabot 调整；`.env.example` 注释；`.dockerignore` 排除文档；`.editorconfig`；`CODEOWNERS`；Issue/PR 模板；`scripts/check-docs.mjs`。2026-10-18 追加：`LICENSE` 改为专有声明、`package.json` 的 `license` 改为 `UNLICENSED`、Compose 种子默认值改为 `false`、/open-source 页面的一句说明。**没有修改业务逻辑、数据库模型或迁移。**
 
 ## 10. 待确认事项
 
-1. 许可证决定（C1）；
+1. ~~许可证决定（C1）~~ 已确认专有声明；
 2. 仓库可见性与 GitHub 设置（H4）；是否有第二位维护者/组织团队（CODEOWNERS 只列了 `@fishyu-yu`）；
 3. 生产服务器系统、地区与提供商；域名；是否使用 Cloudflare；
 4. TMDB 商业协议是否在办理；使用哪种已授权的媒体存储（S3 兼容服务）；
@@ -164,13 +164,10 @@
 
 需要所有者确认后再创建；创建前用 `gh issue list --search` 去重。
 
-| 标题                                                                    | 标签                                  | 内容摘要 |
-| ----------------------------------------------------------------------- | ------------------------------------- | -------- |
-| Decide the repository licence (GPL-3.0 vs proprietary)                  | `documentation`, `priority: critical` | C1       |
-| Run the first production deployment and backup/restore drill            | `priority: high`, `area: deploy`      | H1       |
-| Merge the TMDB/provider integration branch into `main`                  | `priority: high`                      | H2       |
-| Make seed defaults safe for production (SEED_DEMO / SEED_WHALE_CATALOG) | `enhancement`, `area: deploy`         | H3       |
-| Apply GitHub repository settings checklist                              | `security`, `priority: high`          | H4       |
-| Add a Content-Security-Policy                                           | `security`, `enhancement`             | M2       |
-| Retention/cleanup for PlaybackSession, AuditLog and sync tables         | `enhancement`, `area: database`       | M4       |
-| Align package.json version, CHANGELOG and tags                          | `documentation`                       | M8       |
+| 标题                                                            | 标签                             | 内容摘要 |
+| --------------------------------------------------------------- | -------------------------------- | -------- |
+| Run the first production deployment and backup/restore drill    | `priority: high`, `area: deploy` | H1       |
+| Apply GitHub repository settings checklist                      | `security`, `priority: high`     | H4       |
+| Add a Content-Security-Policy                                   | `security`, `enhancement`        | M2       |
+| Retention/cleanup for PlaybackSession, AuditLog and sync tables | `enhancement`, `area: database`  | M4       |
+| Align package.json version, CHANGELOG and tags                  | `documentation`                  | M8       |
