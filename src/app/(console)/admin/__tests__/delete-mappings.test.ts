@@ -41,7 +41,7 @@ describe("deleting episodes and seasons", () => {
       [
         {
           name: "mediaFile.updateMany",
-          args: { where: { episodeId: "ep1" }, data: { titleId: null, episodeId: null } },
+          args: { where: { episodeId: "ep1" }, data: { titleId: null, episodeId: null, matchStatus: "NEEDS_REVIEW" } },
         },
         { name: "episode.delete", args: { where: { id: "ep1" } } },
       ],
@@ -55,7 +55,10 @@ describe("deleting episodes and seasons", () => {
       [
         {
           name: "mediaFile.updateMany",
-          args: { where: { episode: { seasonId: "s1" } }, data: { titleId: null, episodeId: null } },
+          args: {
+            where: { episode: { seasonId: "s1" } },
+            data: { titleId: null, episodeId: null, matchStatus: "NEEDS_REVIEW" },
+          },
         },
         { name: "season.delete", args: { where: { id: "s1" } } },
       ],

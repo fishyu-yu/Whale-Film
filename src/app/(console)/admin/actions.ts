@@ -220,11 +220,15 @@ export async function updateEpisode(id: string, _: ActionState, fd: FormData): P
 
 // Deleting an episode only nulls MediaFile.episodeId (onDelete: SetNull). The
 // file would keep its titleId, so the title looks playable while no episode
-// plays, and auto-match skips it. Unmap such files in the same transaction.
+// plays, and auto-match skips it. Unmap such files in the same transaction
+// and send them back to match review.
 export async function deleteEpisode(id: string) {
   const admin = await requireAdmin();
   const [unmapped] = await db.$transaction([
-    db.mediaFile.updateMany({ where: { episodeId: id }, data: { titleId: null, episodeId: null } }),
+    db.mediaFile.updateMany({
+      where: { episodeId: id },
+      data: { titleId: null, episodeId: null, matchStatus: "NEEDS_REVIEW" },
+    }),
     db.episode.delete({ where: { id } }),
   ]);
   await audit(admin.id, "episode.delete", "Episode", id, { unmappedFiles: unmapped.count });
@@ -234,7 +238,10 @@ export async function deleteEpisode(id: string) {
 export async function deleteSeason(id: string) {
   const admin = await requireAdmin();
   const [unmapped] = await db.$transaction([
-    db.mediaFile.updateMany({ where: { episode: { seasonId: id } }, data: { titleId: null, episodeId: null } }),
+    db.mediaFile.updateMany({
+      where: { episode: { seasonId: id } },
+      data: { titleId: null, episodeId: null, matchStatus: "NEEDS_REVIEW" },
+    }),
     db.season.delete({ where: { id } }),
   ]);
   await audit(admin.id, "season.delete", "Season", id, { unmappedFiles: unmapped.count });
