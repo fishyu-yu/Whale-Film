@@ -82,7 +82,7 @@ services:
 
   caddy:
     logging: *logging
-    image: caddy:2.11.4-alpine
+    image: caddy:2.11.7-alpine
     restart: unless-stopped
     environment:
       CINEFLOW_DOMAIN: ${CINEFLOW_DOMAIN}
