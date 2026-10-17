@@ -45,6 +45,12 @@ export function CustomYear({ value }: { value?: number }) {
   const params = useSearchParams();
   const toast = useToast();
   const [text, setText] = useState(value ? String(value) : "");
+  // Follow the URL when a year preset or "重置筛选" changes the filter.
+  const [shown, setShown] = useState(value);
+  if (value !== shown) {
+    setShown(value);
+    setText(value ? String(value) : "");
+  }
 
   const apply = (year: string) => {
     const next = new URLSearchParams(params.toString());

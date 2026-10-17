@@ -93,6 +93,18 @@ test("library filters, sorting and search", async ({ page }) => {
   await expect(page.locator("#results-count")).toContainText("片库");
   await expect(grid.getByRole("link", { name: /星际穿越/ })).toHaveCount(0);
 
+  // The custom year input follows presets and the reset link.
+  await page.goto("/library");
+  const customYear = page.locator("#custom-year");
+  await customYear.fill("2021");
+  await expect(page).toHaveURL(/year=2021/);
+  await page.locator("#year-presets").getByRole("link", { name: "2010", exact: true }).click();
+  await expect(page).toHaveURL(/year=2010/);
+  await expect(customYear).toHaveValue("2010");
+  await page.locator("#reset-filters").click();
+  await expect(page).toHaveURL(/\/library$/);
+  await expect(customYear).toHaveValue("");
+
   await page.goto("/library");
   await page.locator("#search").fill("诺兰");
   await expect(page).toHaveURL(/q=%E8%AF%BA%E5%85%B0/);
