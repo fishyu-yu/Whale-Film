@@ -34,6 +34,7 @@ export default async function SourcesPage() {
             <TableHead>根目录</TableHead>
             <TableHead>文件</TableHead>
             <TableHead>状态</TableHead>
+            <TableHead>健康</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -51,11 +52,17 @@ export default async function SourcesPage() {
               <TableCell>
                 <StatusBadge status={s.status} />
               </TableCell>
+              <TableCell className="text-xs" title={s.healthMessage ?? undefined}>
+                <StatusBadge status={s.health} />
+                {s.healthCheckedAt && (
+                  <span className="ml-2 text-muted-foreground">{s.healthCheckedAt.toLocaleString("zh-CN")}</span>
+                )}
+              </TableCell>
             </TableRow>
           ))}
           {sources.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
+              <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                 尚未配置媒体来源
               </TableCell>
             </TableRow>

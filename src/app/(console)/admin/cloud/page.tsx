@@ -39,6 +39,7 @@ export default async function AdminCloudPage() {
               <TableHead>编号</TableHead>
               <TableHead>提供方</TableHead>
               <TableHead>状态</TableHead>
+              <TableHead>健康</TableHead>
               <TableHead>文件数</TableHead>
               <TableHead>最近任务</TableHead>
             </TableRow>
@@ -50,6 +51,14 @@ export default async function AdminCloudPage() {
                 <TableCell>{d.provider}</TableCell>
                 <TableCell>
                   <StatusBadge status={d.status} />
+                </TableCell>
+                <TableCell className="text-xs">
+                  <StatusBadge status={d.health} />
+                  {d.healthCheckedAt && (
+                    <span className="ml-2 text-muted-foreground">
+                      {new Date(d.healthCheckedAt).toLocaleString("zh-CN")}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell>{d.fileCount}</TableCell>
                 <TableCell className="text-xs">
@@ -66,7 +75,7 @@ export default async function AdminCloudPage() {
             ))}
             {diagnostics.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                   暂无用户连接云盘
                 </TableCell>
               </TableRow>
