@@ -1,6 +1,58 @@
 import { expect, test } from "@playwright/test";
 import { expectPlaying, register, uniqueEmail, VIEWER_STATE } from "./helpers";
 
+test("mouse wheel scrolls pages, filter rows and modal contents", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 600 });
+  for (const [path, ready] of [
+    ["/", "#shelf-tv"],
+    ["/library", "#movie-grid .movie-card"],
+    ["/title/interstellar-2014", "#detail-title"],
+  ]) {
+    await page.goto(path);
+    await expect(page.locator(ready).first()).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight))
+      .toBeGreaterThan(100);
+    await page.mouse.move(1200, 400);
+    const before = await page.evaluate(() => window.scrollY);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 50);
+  }
+
+  await page.goto("/library");
+  const genres = page.locator("#genre-options");
+  await genres.hover();
+  await page.mouse.wheel(400, 0);
+  await expect.poll(() => genres.evaluate((row) => row.scrollLeft)).toBeGreaterThan(50);
+
+  await page.goto("/");
+  await page.locator("#shelf-tv .poster-link").first().click();
+  const dialog = page.locator("dialog#detail-dialog[open]");
+  await expect(dialog).toBeVisible();
+  const background = await page.evaluate(() => window.scrollY);
+  await dialog.hover({ position: { x: 100, y: 100 } });
+  // End the preceding page/filter wheel gesture before scrolling the modal.
+  await page.waitForTimeout(500);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => dialog.evaluate((element) => element.scrollTop)).toBeGreaterThan(50);
+  // End the wheel gesture before moving between separate scroll containers.
+  await page.waitForTimeout(500);
+  await page.mouse.move(10, 300);
+  await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => window.scrollY)).toBe(background);
+
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+  const restored = await page.evaluate(() => window.scrollY);
+  await page.mouse.move(1200, 400);
+  await page.waitForTimeout(500);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(restored + 50);
+});
+
 test("home shows the spotlight and the 映集 shelves", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#spotlight #hero-detail")).toBeVisible();

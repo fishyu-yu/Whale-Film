@@ -5,9 +5,22 @@
  *   1. replaces the body.cinema-home / body.subpage switches of the static
  *      app.js with a page marker (the home page renders <span class="page-home">);
  *   2. styles elements CineFlow adds: account menu, standalone detail card,
- *      episode list, player, sign-in forms and text pages.
+ *      episode list, player, sign-in forms and text pages;
+ *   3. keeps document scrolling independent of production CSS chunk order.
  * Colours follow the palette of app.css.
  */
+
+/* Production CSS chunks can load spotlight.css after app.css. Outrank its
+   fixed-height body reset while allowing the modal's inline scroll lock. */
+html body {
+  height: auto;
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: auto;
+}
+html:has(dialog:modal) {
+  overflow: hidden;
+}
 
 /* 1. Page state ------------------------------------------------------------ */
 body:has(.page-home) .site-header {
