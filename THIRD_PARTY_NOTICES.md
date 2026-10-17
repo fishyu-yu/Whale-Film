@@ -8,7 +8,7 @@ Each package's full licence text is included in its published package under
 Licence texts for the licences used here are reproduced in
 docs/THIRD_PARTY_LICENSES.md.
 
-Total runtime packages: 257
+Total runtime packages: 258
 
 | Package | Version | Licence | Copyright | Source |
 | --- | --- | --- | --- | --- |
@@ -239,6 +239,7 @@ Total runtime packages: 257
 | postgres-date | 1.0.7 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) | bendrucker/postgres-date |
 | postgres-interval | 1.2.0 | MIT | Copyright (c) Ben Drucker <bvdrucker@gmail.com> (bendrucker.me) | bendrucker/postgres-interval |
 | process-warning | 5.1.1 | MIT | Copyright (c) 2020-present The Fastify team <https://github.com/fastify/fastify#team> | https://github.com/fastify/process-warning |
+| qrcode.react | 4.2.0 | ISC | Copyright (c) 2015, Paul O’Shannessy | https://github.com/zpao/qrcode.react |
 | quick-format-unescaped | 4.0.4 | MIT | Copyright (c) 2016-2019 David Mark Clements | https://github.com/davidmarkclements/quick-format |
 | radix-ui | 1.8.1 | MIT | Copyright (c) 2022 WorkOS | https://github.com/radix-ui/primitives |
 | react | 19.3.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. | https://github.com/react/react |

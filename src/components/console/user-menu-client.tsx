@@ -38,6 +38,9 @@ export function UserMenuClient({ name, email, admin }: { name: string; email: st
         <DropdownMenuItem asChild>
           <Link href="/history">观看历史</Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/account/cloud">我的云盘</Link>
+        </DropdownMenuItem>
         {admin && (
           <DropdownMenuItem asChild>
             <Link href="/admin">管理后台</Link>

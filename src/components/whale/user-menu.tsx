@@ -44,6 +44,9 @@ export function UserMenu({ name, admin }: { name: string; admin: boolean }) {
           <Link role="menuitem" href="/history" onClick={() => setOpen(false)}>
             观影历史
           </Link>
+          <a role="menuitem" href="/account/cloud" onClick={() => setOpen(false)}>
+            我的云盘
+          </a>
           {admin && (
             <Link role="menuitem" href="/admin" onClick={() => setOpen(false)}>
               管理后台

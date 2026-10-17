@@ -9,7 +9,7 @@ Runtime dependencies by licence (from `package-lock.json`, excluding dev and pee
 | MIT | 178 | @better-auth/core, @better-auth/drizzle-adapter, @better-auth/kysely-adapter, @better-auth/memory-adapter, @better-auth/mongo-adapter, @better-auth/prisma-adapter, … |
 | Apache-2.0 | 57 | @aws-sdk/checksums, @aws-sdk/client-s3, @aws-sdk/core, @aws-sdk/credential-provider-env, @aws-sdk/credential-provider-http, @aws-sdk/credential-provider-ini, … |
 | LGPL-3.0-or-later | 10 | @img/sharp-libvips-darwin-arm64, @img/sharp-libvips-darwin-x64, @img/sharp-libvips-linux-arm, @img/sharp-libvips-linux-arm64, @img/sharp-libvips-linux-ppc64, @img/sharp-libvips-linux-riscv64, … |
-| ISC | 5 | lucide-react, pg-int8, picocolors, semver, split2 |
+| ISC | 6 | lucide-react, pg-int8, picocolors, qrcode.react, semver, split2 |
 | Apache-2.0 AND LGPL-3.0-or-later | 3 | @img/sharp-win32-arm64, @img/sharp-win32-ia32, @img/sharp-win32-x64 |
 | Apache-2.0 AND LGPL-3.0-or-later AND MIT | 1 | @img/sharp-wasm32 |
 | CC-BY-4.0 | 1 | caniuse-lite |

@@ -28,6 +28,7 @@
 | next-themes                                       | Paco Coursey                                                  | https://github.com/pacocoursey/next-themes        | MIT        | 0.4.6    | —       | shadcn Toaster 依赖                 | npm 包                        | 否   | 是                 | 否   | 无       |
 | tw-animate-css                                    | Luca Bosin (Wombosvideo)                                      | https://github.com/Wombosvideo/tw-animate-css     | MIT        | 1.4.0    | —       | 动画工具类                          | CSS 导入                      | 否   | 是                 | 否   | 无       |
 | server-only                                       | 未在包内声明作者（React 团队发布的标记包）                    | https://www.npmjs.com/package/server-only         | MIT        | 0.0.1    | —       | 防止服务端模块进入客户端            | npm 包                        | 否   | 是                 | 否   | 无       |
+| qrcode.react                                      | Paul O’Shannessy (zpao)                                       | https://github.com/zpao/qrcode.react              | ISC        | 4.2.0    | —       | 云盘扫码授权弹窗中渲染二维码        | npm 包                        | 否   | 是                 | 否   | 无       |
 
 ## 复制进仓库的第三方源码
 
