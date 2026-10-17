@@ -42,6 +42,7 @@
 - ✅ 媒体提供方总览页；TMDB 署名（/credits、/about）；TMDB 图片按场景取尺寸与失败回退
 - ✅ 测试：154 个单元 / 契约测试 + 61 个集成测试（本地 Prisma Postgres）；23 个端到端测试（dev 服务器与生产构建，本次未重跑）
 - ✅ 多账户云盘（GLOBAL / PRIVATE）、二维码授权状态机与弹窗、同步目录、个人影视库、播放源选择与切换：见 [docs/cloud-media.md](cloud-media.md)。真实夸克授权仍为 BLOCKED_BY_EXTERNAL_AUTHORIZATION，未做真实连通性测试
+- ✅ 私人作品（仅自己可见的作品）、来源健康定时检测、S3 目录浏览：见 [docs/cloud-media.md](cloud-media.md)。S3 目录浏览只用模拟客户端测试过，没有连过真实对象存储
 
 ## 受外部授权限制（BLOCKED_BY_EXTERNAL_AUTHORIZATION）
 
