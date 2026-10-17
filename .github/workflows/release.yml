@@ -1,0 +1,57 @@
+name: Release check
+
+# Validates a release candidate. It does NOT push images, publish a GitHub
+# Release or deploy anything: deployment stays a manual, documented step
+# (docs/internal/deployment/upgrade.md). When a production platform is chosen,
+# add a deploy job that targets a protected GitHub Environment with required
+# reviewers, and keep it behind workflow_dispatch.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to check, without the leading v (must equal package.json and have a CHANGELOG entry)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  verify:
+    name: version · changelog · images
+    runs-on: ubuntu-24.04
+    needs: ci
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Version matches package.json and CHANGELOG
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then version="${REF_NAME#v}"; else version="$INPUT_VERSION"; fi
+          pkg="$(node -p "require('./package.json').version")"
+          echo "release version: $version, package.json: $pkg"
+          [ "$version" = "$pkg" ] || { echo "::error::package.json version ($pkg) does not match $version"; exit 1; }
+          grep -Fq "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no entry for $version"; exit 1; }
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: Build runner image (not pushed)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: runner
+          push: false
+      - name: Build migrate image (not pushed)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: migrate
+          push: false
