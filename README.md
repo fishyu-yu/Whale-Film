@@ -50,14 +50,14 @@ npm run dev
 
 ## 代码来源
 
-| 来源                                       | 位置                                                                          | 方式                                   |
-| ------------------------------------------ | ----------------------------------------------------------------------------- | -------------------------------------- |
-| 映集前端 Whale-Film（GPL-3.0，所有者自有） | `src/styles/site/`、`public/media/`、`prisma/whale-catalog.json`、`frontend/` | Git 合并（保留历史），界面改写为 React |
-| Abyss 主题（MIT，Om Gupta）                | `src/styles/abyss/`                                                           | 随映集前端引入，保留 LICENSE           |
-| `create-next-app@16.4.2`                   | 初始工程配置                                                                  | 官方脚手架                             |
-| shadcn/ui（MIT）                           | `src/components/ui/*`                                                         | 官方 CLI 生成，未修改                  |
-| Better Auth CLI `auth@1.7.10`              | `prisma/schema.prisma` 中的认证模型                                           | 生成，仅增加 CineFlow 关系字段         |
-| 其余所有第三方功能                         | `node_modules`                                                                | npm 软件包，锁定版本，未修改           |
+| 来源                              | 位置                                                                          | 方式                                   |
+| --------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------- |
+| 映集前端 Whale-Film（所有者自有） | `src/styles/site/`、`public/media/`、`prisma/whale-catalog.json`、`frontend/` | Git 合并（保留历史），界面改写为 React |
+| Abyss 主题（MIT，Om Gupta）       | `src/styles/abyss/`                                                           | 随映集前端引入，保留 LICENSE           |
+| `create-next-app@16.4.2`          | 初始工程配置                                                                  | 官方脚手架                             |
+| shadcn/ui（MIT）                  | `src/components/ui/*`                                                         | 官方 CLI 生成，未修改                  |
+| Better Auth CLI `auth@1.7.10`     | `prisma/schema.prisma` 中的认证模型                                           | 生成，仅增加 CineFlow 关系字段         |
+| 其余所有第三方功能                | `node_modules`                                                                | npm 软件包，锁定版本，未修改           |
 
 **CineFlow 自行开发的部分**：影视 / 季 / 集与文件的关联模型，审核与发布流程，Provider 抽象与 Demo / S3 / Quark 实现，同步与自动匹配，播放授权（令牌与重定向），观看进度与续播逻辑，映集界面的 React 实现与后端对接、管理后台，许可证检查与声明生成脚本，测试与部署配置。
 
@@ -83,6 +83,6 @@ npm run dev
 
 ## 许可证与版权
 
-本项目以 [GNU General Public License v3.0](LICENSE) 发布（`GPL-3.0-only`）。第三方组件按其各自许可证使用，见上文清单。
+本项目为闭源商业软件，版权所有，保留所有权利（见 [LICENSE](LICENSE)，`package.json`：`UNLICENSED`）。第三方组件按其各自许可证使用并保留署名，见上文清单与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 影视作品、海报与资料的版权归其原始权利人所有；`public/media/` 中的图片由站点所有者提供并声明已获授权。演示视频为 Blender Foundation 等发布的知识共享许可开放电影，署名见站点 `/credits` 页面。

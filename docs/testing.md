@@ -377,7 +377,7 @@ curl -I http://localhost:3000/api/poster/caminandes-2013
 | 1   | `npm run license:check` 通过                                             | ☐    |
 | 2   | `/open-source` 列出 Abyss（MIT）、Material Icons（Apache-2.0）及主要依赖 | ☐    |
 | 3   | `/credits` 列出资料来源、TMDB 声明与演示视频许可证                       | ☐    |
-| 4   | 仓库根目录有 `LICENSE`（GPL-3.0）、`THIRD_PARTY_NOTICES.md`              | ☐    |
+| 4   | 仓库根目录有 `LICENSE`（专有，版权所有）、`THIRD_PARTY_NOTICES.md`       | ☐    |
 
 ## 10. 测试结束后清理
 

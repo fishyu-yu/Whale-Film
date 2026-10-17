@@ -6,19 +6,19 @@
 
 ## 1. 审计结论（Phase 1）
 
-| 项目               | 现状                                                                                                                                    | 本次做法                                                                       |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 技术栈             | Next.js 16.4.2（Cache Components）、React 19.3、Prisma 7.10 + PostgreSQL、Better Auth 1.7、Video.js 10、Vitest                          | 不变                                                                           |
-| 认证 / 管理员      | Better Auth；`requireUser` / `requireAdmin`；管理员 = `role` 含 `admin`                                                                 | 复用；新增 API 的 `apiUser()` 辅助                                             |
-| TMDB               | 已有 `MetadataProvider`（tmdb / open-movies）、候选评分、导入；商业授权开关 `TMDB_COMMERCIAL_LICENSE_CONFIRMED`                         | 复用，不重做                                                                   |
-| 影视库             | `Title → Season → Episode`；`MediaFile` 以 `titleId` / `episodeId` 映射                                                                 | 复用：文件只是“播放来源”，作品与来源已经分离                                   |
-| 媒体 Provider      | `MediaProvider` 契约、`MediaSource`（凭证 AES-256-GCM 加密）、`SyncJob`（分页、游标断点续跑、退避重试、幂等 upsert）                    | 复用并扩展，不另建一套                                                         |
-| 播放               | `/api/playback` → `PlaybackSession` + HMAC 令牌 → `/api/stream/<token>` 302；Video.js；进度按 `userId + titleId + mediaKey`，不绑定文件 | 复用；选择逻辑改为按用户过滤                                                   |
-| 文件名解析         | `@ctrl/video-filename-parser`（MIT）+ 中文规则 + 置信度                                                                                 | 复用                                                                           |
-| 管理后台 / 用户 UI | `(console)` 布局（Tailwind + shadcn/ui）、`(site)` 布局（映集样式，无 Tailwind）。**没有**个人中心页面                                  | 云盘 UI 放在 `(console)`：后台 `/admin/cloud`，个人 `/account/cloud`           |
-| 现有 `quark`       | 扩展点，所有方法 `AUTHORIZATION_REQUIRED`                                                                                               | 保持，扫码授权对应 `QuarkAuthProvider` 同样 UNSUPPORTED                        |
-| Git                | 工作区干净                                                                                                                              | 在 `claude/whale-film-cloud-media-9d5961` 上开发，不推送                       |
-| 许可证             | 仓库 `LICENSE` 与 `package.json` 为 **GPL-3.0-only**，与“商业闭源”的描述冲突（见 §9）                                                   | 未改动许可证；仅使用宽松许可证依赖；仅新增 `qrcode.react`（ISC）用于渲染二维码 |
+| 项目               | 现状                                                                                                                                    | 本次做法                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 技术栈             | Next.js 16.4.2（Cache Components）、React 19.3、Prisma 7.10 + PostgreSQL、Better Auth 1.7、Video.js 10、Vitest                          | 不变                                                                             |
+| 认证 / 管理员      | Better Auth；`requireUser` / `requireAdmin`；管理员 = `role` 含 `admin`                                                                 | 复用；新增 API 的 `apiUser()` 辅助                                               |
+| TMDB               | 已有 `MetadataProvider`（tmdb / open-movies）、候选评分、导入；商业授权开关 `TMDB_COMMERCIAL_LICENSE_CONFIRMED`                         | 复用，不重做                                                                     |
+| 影视库             | `Title → Season → Episode`；`MediaFile` 以 `titleId` / `episodeId` 映射                                                                 | 复用：文件只是“播放来源”，作品与来源已经分离                                     |
+| 媒体 Provider      | `MediaProvider` 契约、`MediaSource`（凭证 AES-256-GCM 加密）、`SyncJob`（分页、游标断点续跑、退避重试、幂等 upsert）                    | 复用并扩展，不另建一套                                                           |
+| 播放               | `/api/playback` → `PlaybackSession` + HMAC 令牌 → `/api/stream/<token>` 302；Video.js；进度按 `userId + titleId + mediaKey`，不绑定文件 | 复用；选择逻辑改为按用户过滤                                                     |
+| 文件名解析         | `@ctrl/video-filename-parser`（MIT）+ 中文规则 + 置信度                                                                                 | 复用                                                                             |
+| 管理后台 / 用户 UI | `(console)` 布局（Tailwind + shadcn/ui）、`(site)` 布局（映集样式，无 Tailwind）。**没有**个人中心页面                                  | 云盘 UI 放在 `(console)`：后台 `/admin/cloud`，个人 `/account/cloud`             |
+| 现有 `quark`       | 扩展点，所有方法 `AUTHORIZATION_REQUIRED`                                                                                               | 保持，扫码授权对应 `QuarkAuthProvider` 同样 UNSUPPORTED                          |
+| Git                | 工作区干净                                                                                                                              | 在 `claude/whale-film-cloud-media-9d5961` 上开发，不推送                         |
+| 许可证             | 仓库原为 **GPL-3.0-only**，与“商业闭源”的目标冲突；所有者已确认拥有版权并改为闭源专有（见 §9）                                          | 已改为专有许可；仅使用宽松许可证依赖；仅新增 `qrcode.react`（ISC）用于渲染二维码 |
 
 ## 2. 与任务书实体的对应关系
 
@@ -91,7 +91,7 @@ src/components/cloud/qr-auth-dialog.tsx  可复用二维码弹窗（10 个状态
 
 ## 9. 待运营方决定
 
-- **许可证冲突**：仓库当前是 GPL-3.0-only 开源，而业务目标是闭源商业运营。若要闭源，需要版权所有者重新授权（已有第三方 GPL 贡献则不能单方面更改）并更换 `LICENSE`、`package.json`、`THIRD_PARTY_NOTICES`。本次**没有**改动许可证。
+- **许可证（已解决，2026-10-18）**：所有者确认拥有全部版权、其余部件已获授权，决定完全闭源商业运营。已更换 `LICENSE`（专有，版权所有）、`package.json`（`UNLICENSED`）、AGENTS.md / CONTRIBUTING.md 的依赖规则与相关文档。此前以 GPL-3.0 发布并已被他人取得的版本不受影响。若曾有外部贡献者，需要自行确认其授权；本仓库提交记录里有 3 个作者标识（fishyu-yu 及其变体、Sites）。
 - TMDB 商业授权、夸克开放平台授权：见 `integration-plan.md`。
 
 ## 10. 实现记录

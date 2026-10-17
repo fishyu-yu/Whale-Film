@@ -115,8 +115,8 @@
 
 ## 8. 补充：映集前端合并（2026-10-17）
 
-所有者提供了自己的前端仓库 fishyu-yu/Whale-Film（GPL-3.0），由 OpenAI Sites 生成的静态站，基于 [Abyss](https://github.com/AumGupta/abyss-jellyfin)（MIT，Om Gupta）主题。处理方式：
+所有者提供了自己的前端仓库 fishyu-yu/Whale-Film（当时以 GPL-3.0 发布；2026-10-18 起项目整体改为闭源专有，见 docs/LICENSE_COMPLIANCE.md 第 7 节），由 OpenAI Sites 生成的静态站，基于 [Abyss](https://github.com/AumGupta/abyss-jellyfin)（MIT，Om Gupta）主题。处理方式：
 
-- 以 Git 合并方式引入并保留历史；所有者决定整个项目改用 GPL-3.0-only。现有依赖均与 GPLv3 兼容。
+- 以 Git 合并方式引入并保留历史；当时所有者决定使用 GPL-3.0-only，后于 2026-10-18 改为闭源专有。现有依赖均允许闭源商业使用（见 `license:check`）。
 - 样式文件原样复用；页面逻辑（原生 JS）改写为 React，以接入数据库、账户与播放。
 - 海报等图片由所有者声明已获授权，记录在 docs/LICENSE_COMPLIANCE.md。

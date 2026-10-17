@@ -13,8 +13,7 @@ export default function OpenSourcePage() {
             开源组件<span className="heading-dot">.</span>
           </h2>
           <p id="section-description">
-            映集（CineFlow）以 GPL-3.0
-            许可证发布，并复用下列开源项目。所有版权归各自的权利人所有；全部依赖与许可证原文见代码仓库的
+            映集（CineFlow）使用下列开源项目。所有版权归各自的权利人所有；各组件按其自身许可证使用，许可证原文与版权声明见
             THIRD_PARTY_NOTICES.md 与 docs/THIRD_PARTY_LICENSES.md。
           </p>
         </div>
