@@ -31,8 +31,13 @@ async function createMovieFor(page: Page, name: string, filePath: string) {
 async function deleteTitle(page: Page, titleUrl: string) {
   await page.goto(titleUrl);
   page.once("dialog", (d) => d.accept());
-  await page.getByRole("button", { name: "删除" }).click();
+  await page.getByRole("button", { name: "删除", exact: true }).click();
   await page.waitForURL(/\/admin\/titles$/);
+  // The title must really be gone (test data must not leak into the catalog).
+  // (A streamed page cannot change its status after notFound(), so check the list.)
+  const id = titleUrl.split("/").pop()!;
+  await page.goto("/admin/titles?q=E2E");
+  await expect(page.locator(`a[href="/admin/titles/${id}"]`)).toHaveCount(0);
 }
 
 test.use({ storageState: ADMIN_STATE });
