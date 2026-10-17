@@ -1,4 +1,5 @@
-// Catalog metadata for the demo media. Descriptions are written for CineFlow;
+// Catalog metadata for the demo media, used by the seed script and served by
+// the "open-movies" metadata provider. Descriptions are written for CineFlow;
 // licence and attribution come from the Wikimedia Commons file pages listed
 // in src/server/providers/demo-files.ts. No third-party artwork is used.
 

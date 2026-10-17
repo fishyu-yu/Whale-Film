@@ -127,9 +127,5 @@ export async function autoMatchSource(db: PrismaClient, sourceId: string): Promi
   return matched;
 }
 
-export async function uniqueSlug(db: PrismaClient, base: string): Promise<string> {
-  const root = slugify(base);
-  let slug = root;
-  for (let i = 2; await db.title.findUnique({ where: { slug }, select: { id: true } }); i++) slug = `${root}-${i}`;
-  return slug;
-}
+import { uniqueSlug } from "./slug";
+export { uniqueSlug };

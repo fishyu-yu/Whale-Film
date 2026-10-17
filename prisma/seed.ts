@@ -12,7 +12,7 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { instantiateProvider } from "../src/server/providers/registry";
 import { runSyncJob, uniqueSlug } from "../src/server/sync-core";
 import { readFileSync } from "node:fs";
-import { DEMO_FACTS, DEMO_TITLES } from "./demo-catalog";
+import { DEMO_FACTS, DEMO_TITLES } from "../src/server/metadata/open-movies-catalog";
 
 const db = new PrismaClient({
   adapter: new PrismaPg({
