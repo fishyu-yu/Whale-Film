@@ -10,10 +10,32 @@ import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { audit } from "@/server/audit";
 import { encryptJson } from "@/server/crypto";
+import {
+  confirmMatch,
+  createDraftAndMatch,
+  findMetadataCandidates,
+  ignoreFiles,
+  importAndMatch,
+  reopenFiles,
+} from "@/server/matching";
+import {
+  importTitle,
+  linkTitle,
+  MetadataConflictError,
+  releaseOverride,
+  runMetadataSyncJob,
+  setProviderImages,
+  syncTitle,
+  unlinkTitle,
+} from "@/server/metadata/import";
+import { addOverrides, editedFields, TITLE_FIELDS, type TitleField } from "@/server/metadata/merge";
+import { getMetadataProvider } from "@/server/metadata/registry";
+import { describeMetadataError, isUsable, parseRef } from "@/server/metadata/types";
+import { probePlayback } from "@/server/playback-probe";
 import { getProviderDefinition } from "@/server/providers/registry";
 import { providerFor, validateSource } from "@/server/sources";
 import { requireAdmin } from "@/server/session";
-import { autoMatchSource, runSyncJob, uniqueSlug } from "@/server/sync-core";
+import { autoMatchSource, failStaleJobs, runSyncJob, uniqueSlug } from "@/server/sync-core";
 
 // Every action re-checks the admin role on the server and writes an audit
 // entry. Form state is returned as { ok, message } for <ActionForm>.
@@ -113,8 +135,20 @@ export async function updateTitle(id: string, _: ActionState, fd: FormData): Pro
   const admin = await requireAdmin();
   const parsed = readTitle(fd);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
-  await db.title.update({ where: { id }, data: { ...parsed.data, metadataSource: "MANUAL" } });
-  await audit(admin.id, "title.update", "Title", id, { name: parsed.data.name });
+  const current = await db.title.findUniqueOrThrow({ where: { id } });
+  if (current.metadataProvider) {
+    // Linked titles keep their provider link; edited fields become overrides
+    // so later metadata syncs never undo the administrator's change.
+    const edited = editedFields(current, parsed.data);
+    await db.title.update({
+      where: { id },
+      data: { ...parsed.data, metadataOverrides: addOverrides(current.metadataOverrides, edited) },
+    });
+    await audit(admin.id, "title.update", "Title", id, { name: parsed.data.name, overrides: edited });
+  } else {
+    await db.title.update({ where: { id }, data: { ...parsed.data, metadataSource: "MANUAL" } });
+    await audit(admin.id, "title.update", "Title", id, { name: parsed.data.name });
+  }
   refresh();
   return { ok: true, message: "已保存" };
 }
@@ -169,7 +203,14 @@ export async function addEpisode(seasonId: string, _: ActionState, fd: FormData)
 
 export async function updateEpisode(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
-  await db.episode.update({ where: { id }, data: { name: optStr(fd, "name"), overview: optStr(fd, "overview") } });
+  const ep = await db.episode.findUniqueOrThrow({ where: { id } });
+  const data = { name: optStr(fd, "name"), overview: optStr(fd, "overview") };
+  // Edited episode fields are protected from metadata syncs.
+  const edited = (Object.keys(data) as (keyof typeof data)[]).filter((k) => (ep[k] ?? null) !== data[k]);
+  await db.episode.update({
+    where: { id },
+    data: { ...data, metadataOverrides: addOverrides(ep.metadataOverrides, edited) },
+  });
   await audit(admin.id, "episode.update", "Episode", id);
   refresh();
   return { ok: true, message: "已保存" };
@@ -214,7 +255,12 @@ export async function mapFile(fileId: string, _: ActionState, fd: FormData): Pro
   const priority = Number(str(fd, "priority") || 0);
   await db.mediaFile.update({
     where: { id: fileId },
-    data: { titleId, episodeId, priority: Number.isFinite(priority) ? priority : 0 },
+    data: {
+      titleId,
+      episodeId,
+      priority: Number.isFinite(priority) ? priority : 0,
+      matchStatus: titleId ? "CONFIRMED" : "NEEDS_REVIEW",
+    },
   });
   await audit(admin.id, titleId ? "file.map" : "file.unmap", "MediaFile", fileId, { titleId, episodeId });
   refresh();
@@ -229,6 +275,17 @@ export async function autoMatch(sourceId: string) {
 }
 
 // ---------------------------------------------------------------- sources
+
+function sourceStatusFor(caps: { supported: boolean; authorizationRequired?: boolean }) {
+  if (caps.supported) return "UNVERIFIED" as const;
+  return caps.authorizationRequired ? ("AUTHORIZATION_REQUIRED" as const) : ("UNSUPPORTED" as const);
+}
+
+/** Minutes between scheduled syncs; empty or 0 = manual only. */
+function readInterval(fd: FormData): number | null {
+  const n = Number(str(fd, "syncIntervalMin"));
+  return Number.isInteger(n) && n >= 5 && n <= 7 * 24 * 60 ? n : null;
+}
 
 function readSourceForm(providerId: string, fd: FormData) {
   const def = getProviderDefinition(providerId);
@@ -266,8 +323,9 @@ export async function createSource(_: ActionState, fd: FormData): Promise<Action
       config: c.data as object,
       secrets: Object.keys(secrets).length ? encryptJson(s.data) : null,
       rootPath: str(fd, "rootPath"),
-      status: def.capabilities.supported ? "UNVERIFIED" : "UNSUPPORTED",
+      status: sourceStatusFor(def.capabilities),
       statusMessage: def.capabilities.supported ? null : (def.capabilities.note ?? null),
+      syncIntervalMin: readInterval(fd),
     },
   });
   await audit(admin.id, "source.create", "MediaSource", source.id, { name, provider: def.id });
@@ -285,7 +343,8 @@ export async function updateSource(id: string, _: ActionState, fd: FormData): Pr
     rootPath: str(fd, "rootPath"),
     enabled: fd.get("enabled") === "on",
     config: c.data as object,
-    status: def.capabilities.supported ? "UNVERIFIED" : "UNSUPPORTED",
+    status: sourceStatusFor(def.capabilities),
+    syncIntervalMin: readInterval(fd),
   };
   // Secrets are write-only: empty fields keep the stored value.
   if (Object.keys(secrets).length) {
@@ -332,11 +391,34 @@ export async function deleteSource(id: string) {
 export async function startSync(sourceId: string, autoMatchFiles = true) {
   const admin = await requireAdmin();
   const source = await db.mediaSource.findUniqueOrThrow({ where: { id: sourceId } });
+  await failStaleJobs(db, sourceId);
   const running = await db.syncJob.findFirst({ where: { sourceId, status: { in: ["QUEUED", "RUNNING"] } } });
   if (running) return;
   const job = await db.syncJob.create({ data: { sourceId, triggeredById: admin.id, autoMatch: autoMatchFiles } });
   await audit(admin.id, "source.sync", "MediaSource", sourceId, { jobId: job.id });
+  runJobAfterResponse(job.id, source);
+  refresh();
+}
 
+/** Continues a failed or interrupted sync job from its stored cursor. */
+export async function resumeSync(jobId: string) {
+  const admin = await requireAdmin();
+  const job = await db.syncJob.findUniqueOrThrow({ where: { id: jobId }, include: { source: true } });
+  await failStaleJobs(db, job.sourceId);
+  const fresh = await db.syncJob.findUniqueOrThrow({ where: { id: jobId } });
+  if (fresh.status !== "FAILED") return;
+  const running = await db.syncJob.findFirst({
+    where: { sourceId: job.sourceId, status: { in: ["QUEUED", "RUNNING"] } },
+  });
+  if (running) return;
+  await db.syncJob.update({ where: { id: jobId }, data: { status: "QUEUED" } });
+  await audit(admin.id, "source.sync.resume", "MediaSource", job.sourceId, { jobId, cursor: fresh.cursor });
+  runJobAfterResponse(jobId, job.source);
+  refresh();
+}
+
+function runJobAfterResponse(jobId: string, source: Parameters<typeof providerFor>[0]) {
+  const job = { id: jobId };
   // Lightweight in-process job: runs after the response is sent.
   after(async () => {
     try {
@@ -351,7 +433,6 @@ export async function startSync(sourceId: string, autoMatchFiles = true) {
         .catch(() => {});
     }
   });
-  refresh();
 }
 
 // ---------------------------------------------------------------- users
@@ -372,4 +453,281 @@ export async function setUserBanned(userId: string, banned: boolean) {
   else await auth.api.unbanUser({ body: { userId }, headers: h });
   await audit(admin.id, banned ? "user.ban" : "user.unban", "User", userId);
   refresh();
+}
+
+// ---------------------------------------------------------------- metadata (TMDB / open movies)
+
+function metadataProviderFor(id: string) {
+  try {
+    const p = getMetadataProvider(id);
+    const status = p.status();
+    if (!isUsable(status)) return { error: status.message };
+    return { provider: p };
+  } catch {
+    return { error: "未知的元数据提供方" };
+  }
+}
+
+const ids = (fd: FormData) =>
+  str(fd, "fileIds")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 500);
+
+export async function importMetadata(
+  providerId: string,
+  refKey: string,
+  _: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const ref = parseRef(refKey);
+  if (!ref) return fail("无效的元数据编号");
+  const { provider, error } = metadataProviderFor(providerId);
+  if (!provider) return fail(error!);
+  let result;
+  try {
+    result = await importTitle(db, provider, ref, {
+      images: provider.providesImages && fd.get("images") === "on",
+      seasons: fd.get("seasons") === "on",
+    });
+  } catch (err) {
+    return fail(`导入失败：${describeMetadataError(err)}`);
+  }
+  await audit(admin.id, result.created ? "metadata.import" : "metadata.import.duplicate", "Title", result.titleId, {
+    provider: providerId,
+    ref: refKey,
+  });
+  redirect(`/admin/titles/${result.titleId}`);
+}
+
+export async function linkMetadata(
+  providerId: string,
+  refKey: string,
+  _: ActionState,
+  fd: FormData,
+): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const ref = parseRef(refKey);
+  const titleId = str(fd, "titleId");
+  if (!ref || !titleId) return fail("请选择要关联的作品");
+  const { provider, error } = metadataProviderFor(providerId);
+  if (!provider) return fail(error!);
+  const apply = fd
+    .getAll("apply")
+    .filter((v): v is TitleField => typeof v === "string" && (TITLE_FIELDS as readonly string[]).includes(v));
+  try {
+    const r = await linkTitle(db, provider, ref, titleId, {
+      apply,
+      images: provider.providesImages && fd.get("images") === "on",
+      seasons: fd.get("seasons") === "on",
+    });
+    await audit(admin.id, "metadata.link", "Title", titleId, { provider: providerId, ref: refKey, changed: r.changed });
+  } catch (err) {
+    if (err instanceof MetadataConflictError) return fail(err.message);
+    return fail(`关联失败：${describeMetadataError(err)}`);
+  }
+  redirect(`/admin/titles/${titleId}`);
+}
+
+export async function syncTitleMetadata(titleId: string): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const title = await db.title.findUniqueOrThrow({ where: { id: titleId }, select: { metadataProvider: true } });
+  if (!title.metadataProvider) return fail("作品未关联元数据");
+  const { provider, error } = metadataProviderFor(title.metadataProvider);
+  if (!provider) return fail(error!);
+  try {
+    const r = await syncTitle(db, provider, titleId);
+    await audit(admin.id, "metadata.sync", "Title", titleId, { changed: r.changed, kept: r.skippedOverrides });
+    refresh();
+    const kept = r.skippedOverrides.length ? `，保留 ${r.skippedOverrides.length} 个手动修改` : "";
+    const eps = r.episodes ? `，同步 ${r.episodes} 集` : "";
+    return { ok: true, message: `已更新 ${r.changed.length} 个字段${kept}${eps}` };
+  } catch (err) {
+    refresh();
+    return fail(`更新失败：${describeMetadataError(err)}`);
+  }
+}
+
+/** Queues a background refresh of linked titles (all, or one status). */
+export async function startMetadataBatch(_: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const providerId = str(fd, "provider") || "tmdb";
+  const { provider, error } = metadataProviderFor(providerId);
+  if (!provider) return fail(error!);
+  const status = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).safeParse(str(fd, "status"));
+  const running = await db.metadataSyncJob.findFirst({ where: { status: { in: ["QUEUED", "RUNNING"] } } });
+  if (running) return fail("已有批量更新任务在运行");
+  const titles = await db.title.findMany({
+    where: { metadataProvider: providerId, ...(status.success ? { status: status.data } : {}) },
+    select: { id: true },
+    take: 5000,
+  });
+  if (titles.length === 0) return fail("没有关联该提供方的作品");
+  const job = await db.metadataSyncJob.create({
+    data: { provider: providerId, titleIds: titles.map((t) => t.id), total: titles.length, triggeredById: admin.id },
+  });
+  await audit(admin.id, "metadata.batch", "MetadataSyncJob", job.id, { provider: providerId, total: titles.length });
+  after(async () => {
+    try {
+      await runMetadataSyncJob(db, job.id, provider);
+    } catch (err) {
+      logger.error({ err, jobId: job.id }, "metadata batch failed");
+    }
+  });
+  refresh();
+  return { ok: true, message: `已开始更新 ${titles.length} 部作品` };
+}
+
+export async function releaseTitleOverride(titleId: string, field: string) {
+  const admin = await requireAdmin();
+  if (!(TITLE_FIELDS as readonly string[]).includes(field)) return;
+  await releaseOverride(db, titleId, field as TitleField);
+  await audit(admin.id, "metadata.override.release", "Title", titleId, { field });
+  refresh();
+}
+
+export async function setTitleProviderImages(titleId: string, enabled: boolean) {
+  const admin = await requireAdmin();
+  await setProviderImages(db, titleId, enabled);
+  await audit(admin.id, enabled ? "metadata.images.enable" : "metadata.images.disable", "Title", titleId);
+  refresh();
+}
+
+export async function unlinkMetadata(titleId: string) {
+  const admin = await requireAdmin();
+  await unlinkTitle(db, titleId);
+  await audit(admin.id, "metadata.unlink", "Title", titleId);
+  refresh();
+}
+
+export async function updateRights(titleId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const status = z.enum(["UNSPECIFIED", "CLEARED", "RESTRICTED"]).safeParse(str(fd, "rightsStatus"));
+  const date = str(fd, "rightsExpiresAt");
+  const expires = date ? new Date(`${date}T23:59:59`) : null;
+  if (!status.success || (expires && Number.isNaN(expires.getTime()))) return fail("播放权利设置无效");
+  await db.title.update({ where: { id: titleId }, data: { rightsStatus: status.data, rightsExpiresAt: expires } });
+  await audit(admin.id, "title.rights", "Title", titleId, {
+    rightsStatus: status.data,
+    rightsExpiresAt: expires?.toISOString() ?? null,
+  });
+  refresh();
+  return { ok: true, message: "已保存" };
+}
+
+// ---------------------------------------------------------------- match review
+
+export async function reviewConfirm(_: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const fileIds = ids(fd);
+  const titleId = str(fd, "titleId");
+  if (!fileIds.length || !titleId) return fail("请选择作品");
+  try {
+    const n = await confirmMatch(db, fileIds, titleId);
+    await audit(admin.id, "match.confirm", "Title", titleId, { files: fileIds });
+    refresh();
+    return { ok: true, message: `已关联 ${n} 个文件` };
+  } catch (err) {
+    return fail((err as Error).message);
+  }
+}
+
+export async function reviewImport(_: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const fileIds = ids(fd);
+  const ref = parseRef(str(fd, "ref"));
+  if (!fileIds.length || !ref) return fail("请选择元数据");
+  const { provider, error } = metadataProviderFor(str(fd, "provider"));
+  if (!provider) return fail(error!);
+  try {
+    const r = await importAndMatch(db, provider, ref, fileIds, {
+      images: provider.providesImages && fd.get("images") === "on",
+    });
+    await audit(admin.id, "match.import", "Title", r.titleId, {
+      provider: provider.id,
+      ref: str(fd, "ref"),
+      files: fileIds,
+    });
+    refresh();
+    return { ok: true, message: r.created ? "已导入资料并关联（草稿）" : "已关联到已导入的作品" };
+  } catch (err) {
+    return fail(err instanceof MetadataConflictError ? err.message : `导入失败：${describeMetadataError(err)}`);
+  }
+}
+
+export async function reviewSearch(_: ActionState, fd: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const fileIds = ids(fd);
+  const { provider, error } = metadataProviderFor(str(fd, "provider"));
+  if (!provider) return fail(error!);
+  const year = Number(str(fd, "year"));
+  try {
+    const found = await findMetadataCandidates(db, provider, fileIds, {
+      query: str(fd, "query") || undefined,
+      year: Number.isInteger(year) && year > 1800 ? year : undefined,
+    });
+    refresh();
+    return { ok: true, message: found.length ? `找到 ${found.length} 个候选` : "没有找到候选" };
+  } catch (err) {
+    return fail(`搜索失败：${describeMetadataError(err)}`);
+  }
+}
+
+export async function reviewDraft(_: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  try {
+    const titleId = await createDraftAndMatch(db, ids(fd));
+    await audit(admin.id, "match.draft", "Title", titleId, { files: ids(fd) });
+    refresh();
+    return { ok: true, message: "已新建草稿作品并关联" };
+  } catch (err) {
+    return fail((err as Error).message);
+  }
+}
+
+export async function reviewIgnore(_: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const n = await ignoreFiles(db, ids(fd));
+  await audit(admin.id, "match.ignore", "MediaFile", null, { files: ids(fd) });
+  refresh();
+  return { ok: true, message: `已忽略 ${n} 个文件` };
+}
+
+export async function reviewReopen(_: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  await reopenFiles(db, ids(fd));
+  await audit(admin.id, "match.reopen", "MediaFile", null, { files: ids(fd) });
+  refresh();
+  return { ok: true, message: "已放回待审核" };
+}
+
+// ---------------------------------------------------------------- playback probe
+
+export async function probeFile(fileId: string): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const file = await db.mediaFile.findUniqueOrThrow({ where: { id: fileId }, include: { source: true } });
+  let result: { ok: boolean; issues: string[] } & Record<string, unknown>;
+  try {
+    const provider = providerFor(file.source);
+    const src = await provider.getPlaybackSource(file.fileKey, { ttlSec: 300 });
+    await provider.disconnect();
+    result = await probePlayback(src.url, {
+      mimeType: file.mimeType ?? src.mimeType,
+      path: file.path,
+      origin: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000").origin,
+    });
+  } catch (err) {
+    result = {
+      ok: false,
+      checkedAt: new Date().toISOString(),
+      host: null,
+      issues: [`无法获取播放地址：${(err as Error).message}`],
+    };
+  }
+  await db.mediaFile.update({ where: { id: fileId }, data: { probe: result as object, probedAt: new Date() } });
+  await audit(admin.id, "file.probe", "MediaFile", fileId, { ok: result.ok });
+  refresh();
+  return result.ok ? { ok: true, message: "检测通过" } : { ok: false, message: result.issues[0] ?? "检测未通过" };
 }

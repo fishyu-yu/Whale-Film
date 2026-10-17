@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { format } from "date-fns";
+import { resumeSync } from "@/app/(console)/admin/actions";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
+import { SubmitButton } from "@/components/admin/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { db } from "@/lib/db";
 
@@ -15,7 +17,10 @@ export default async function SyncJobsPage() {
   });
   return (
     <div>
-      <PageHeader title="同步任务" description="在媒体来源详情页中触发同步。任务在应用进程内轻量执行。" />
+      <PageHeader
+        title="同步任务"
+        description="在媒体来源详情页手动触发，或由 POST /api/cron/sync 定时触发。任务在应用进程内执行，失败或中断后可从断点继续。"
+      />
       <Table>
         <TableHeader>
           <TableRow>
@@ -52,7 +57,16 @@ export default async function SyncJobsPage() {
                   ? `${((j.finishedAt.getTime() - j.startedAt.getTime()) / 1000).toFixed(1)} 秒`
                   : "—"}
               </TableCell>
-              <TableCell>{j.triggeredBy?.name ?? "系统"}</TableCell>
+              <TableCell>
+                {j.trigger === "schedule" ? "定时" : (j.triggeredBy?.name ?? "系统")}
+                {j.status === "FAILED" && (
+                  <form action={resumeSync.bind(null, j.id)} className="mt-1">
+                    <SubmitButton size="sm" variant="outline">
+                      {j.cursor ? "从断点继续" : "重试"}
+                    </SubmitButton>
+                  </form>
+                )}
+              </TableCell>
             </TableRow>
           ))}
           {jobs.length === 0 && (

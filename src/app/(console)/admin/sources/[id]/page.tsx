@@ -6,6 +6,7 @@ import {
   autoMatch,
   deleteSource,
   disconnectSource,
+  resumeSync,
   startSync,
   testSource,
   updateSource,
@@ -39,8 +40,10 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
   const def = getProviderDefinition(source.provider);
   const caps = def.capabilities;
   const busy = source.syncJobs.some((j) => j.status === "QUEUED" || j.status === "RUNNING");
-  const [unmapped] = await Promise.all([
+  const [unmapped, review, unavailable] = await Promise.all([
     db.mediaFile.count({ where: { sourceId: id, titleId: null, missing: false } }),
+    db.mediaFile.count({ where: { sourceId: id, matchStatus: "NEEDS_REVIEW", missing: false } }),
+    db.mediaFile.count({ where: { sourceId: id, missing: true } }),
   ]);
 
   return (
@@ -75,6 +78,14 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
           </CardHeader>
           <CardContent className="text-2xl font-semibold">
             <Link href={`/admin/files?source=${source.id}`}>{source._count.files}</Link>
+            {unavailable > 0 && (
+              <Link
+                href={`/admin/files?source=${source.id}&filter=missing`}
+                className="ml-2 text-xs font-normal text-destructive"
+              >
+                {unavailable} 个不可用
+              </Link>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -91,6 +102,13 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
               </form>
             )}
           </CardContent>
+          {review > 0 && (
+            <CardContent className="pt-0 text-xs">
+              <Link href="/admin/matching" className="underline">
+                {review} 个待人工审核
+              </Link>
+            </CardContent>
+          )}
         </Card>
         <Card>
           <CardHeader className="pb-1">
@@ -116,6 +134,10 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
           <span>播放：{caps.playback ? "是" : "否"}</span>
           <span>临时地址：{caps.expiringUrls ? "是" : "否"}</span>
           <span>需要凭证：{caps.requiresCredentials ? "是" : "否"}</span>
+          <span>
+            授权方式：
+            {caps.authorization === "oauth" ? "官方 OAuth" : caps.authorization === "credentials" ? "服务端凭证" : "无"}
+          </span>
           {caps.note && <p className="basis-full">{caps.note}</p>}
         </CardContent>
       </Card>
@@ -134,6 +156,20 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
               <div className="space-y-1.5">
                 <Label htmlFor="rootPath">根目录 / 前缀</Label>
                 <Input id="rootPath" name="rootPath" defaultValue={source.rootPath} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="syncIntervalMin">定时同步间隔（分钟）</Label>
+                <Input
+                  id="syncIntervalMin"
+                  name="syncIntervalMin"
+                  type="number"
+                  min={5}
+                  placeholder="留空表示仅手动同步"
+                  defaultValue={source.syncIntervalMin ?? ""}
+                />
+                <p className="text-xs text-muted-foreground">
+                  由外部调度器调用 POST /api/cron/sync（需设置 CRON_SECRET）触发；最小 5 分钟。
+                </p>
               </div>
             </div>
             <ProviderFields
@@ -168,8 +204,30 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
               <span>
                 发现 {j.filesSeen} · 新增 {j.filesAdded} · 缺失 {j.filesMissing} · 匹配 {j.filesMatched}
               </span>
-              <span className="text-xs text-muted-foreground">{ago(j.createdAt)}</span>
+              <span className="text-xs text-muted-foreground">
+                {ago(j.createdAt)} · {j.trigger === "schedule" ? "定时" : "手动"}
+                {j.attempts > 1 ? ` · 第 ${j.attempts} 次尝试` : ""}
+              </span>
+              {j.status === "FAILED" && !busy && (
+                <form action={resumeSync.bind(null, j.id)}>
+                  <SubmitButton size="sm" variant="outline">
+                    {j.cursor ? "从断点继续" : "重试"}
+                  </SubmitButton>
+                </form>
+              )}
               {j.error && <span className="basis-full text-xs text-destructive">{j.error}</span>}
+              {Array.isArray(j.log) && j.log.length > 0 && (
+                <details className="basis-full text-xs text-muted-foreground">
+                  <summary className="cursor-pointer">同步日志（{j.log.length}）</summary>
+                  <ol className="mt-1 space-y-0.5 font-mono">
+                    {(j.log as { at: string; level: string; message: string }[]).map((l, i) => (
+                      <li key={i} className={l.level === "error" ? "text-destructive" : undefined}>
+                        {l.at.slice(11, 19)} {l.message}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
             </div>
           ))}
         </CardContent>

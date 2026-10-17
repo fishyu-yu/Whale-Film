@@ -1,16 +1,18 @@
 import Form from "next/form";
 import Link from "next/link";
 import type { Prisma } from "@/generated/prisma/client";
-import { mapFile } from "@/app/(console)/admin/actions";
+import { mapFile, probeFile } from "@/app/(console)/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { PageHeader } from "@/components/admin/page-header";
+import { StatusBadge } from "@/components/admin/status-badge";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { db } from "@/lib/db";
 import { formatBytes } from "@/lib/format";
-import type { ParsedMedia } from "@/server/media-parse";
+import { confidenceOf, type ParsedMedia } from "@/server/media-parse";
+import type { ProbeResult } from "@/server/playback-probe";
 
 export const metadata = { title: "文件索引" };
 
@@ -19,9 +21,28 @@ const selectClass = "h-8 rounded-md border border-input bg-transparent px-2 text
 function describe(parsed: unknown) {
   const p = parsed as ParsedMedia | null;
   if (!p) return "—";
-  if (p.kind === "movie") return `电影：${p.title}${p.year ? ` (${p.year})` : ""}`;
-  if (p.kind === "episode") return `剧集：${p.title} S${p.season}E${p.episode}`;
+  const extra = [p.resolution, p.container].filter(Boolean).join(" ");
+  const conf = p.kind === "unknown" ? "" : `，置信度 ${Math.round(confidenceOf(p) * 100)}%`;
+  if (p.kind === "movie") return `电影：${p.title}${p.year ? ` (${p.year})` : ""} ${extra}${conf}`;
+  if (p.kind === "episode") return `剧集：${p.title} S${p.season}E${p.episode} ${extra}${conf}`;
   return "未识别";
+}
+
+function ProbeSummary({ probe }: { probe: ProbeResult | null }) {
+  if (!probe) return <span className="text-muted-foreground">未检测</span>;
+  const facts = [
+    probe.host,
+    probe.status != null ? `HTTP ${probe.status}` : null,
+    probe.rangeSupported != null ? `Range ${probe.rangeSupported ? "支持" : "不支持"}` : null,
+    probe.corsAllowed != null ? `CORS ${probe.corsAllowed ? "允许" : "缺失"}` : null,
+    probe.hls ? `HLS ${probe.hls.variants} 路 · 分片 ${probe.hls.segmentStatus ?? "—"}` : null,
+  ].filter(Boolean);
+  return (
+    <span className={probe.ok ? "text-muted-foreground" : "text-destructive"} data-probe-ok={probe.ok}>
+      {probe.ok ? "✓ 可播放" : "✗ 有问题"}：{facts.join(" · ")}
+      {probe.issues?.length ? `。${probe.issues.join("；")}` : ""}
+    </span>
+  );
 }
 
 export default async function AdminFiles({ searchParams }: PageProps<"/admin/files">) {
@@ -34,6 +55,7 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
     ...(filter === "unmapped" ? { titleId: null, missing: false } : {}),
     ...(filter === "missing" ? { missing: true } : {}),
     ...(filter === "mapped" ? { titleId: { not: null } } : {}),
+    ...(filter === "review" ? { matchStatus: "NEEDS_REVIEW" as const, missing: false } : {}),
     ...(q ? { path: { contains: q, mode: "insensitive" } } : {}),
     ...(sourceId ? { sourceId } : {}),
   };
@@ -92,7 +114,8 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
           <option value="">全部</option>
           <option value="unmapped">未关联</option>
           <option value="mapped">已关联</option>
-          <option value="missing">缺失</option>
+          <option value="review">待审核</option>
+          <option value="missing">不可用</option>
         </select>
         <select
           name="source"
@@ -119,7 +142,8 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
             <div key={f.id} className="space-y-2 p-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-mono text-xs break-all">{f.path}</span>
-                {f.missing && <Badge variant="destructive">缺失</Badge>}
+                {f.missing && <Badge variant="destructive">不可用（UNAVAILABLE）</Badge>}
+                <StatusBadge status={f.matchStatus} />
                 <span className="text-xs text-muted-foreground">
                   {f.source.name} · {formatBytes(f.size)} · {f.mimeType ?? "未知格式"} · {describe(f.parsed)}
                 </span>
@@ -151,6 +175,14 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
                   </Link>
                 )}
               </ActionForm>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <ActionForm action={probeFile.bind(null, f.id)}>
+                  <SubmitButton size="sm" variant="ghost" disabled={f.missing}>
+                    播放检测
+                  </SubmitButton>
+                </ActionForm>
+                <ProbeSummary probe={f.probe as ProbeResult | null} />
+              </div>
             </div>
           );
         })}

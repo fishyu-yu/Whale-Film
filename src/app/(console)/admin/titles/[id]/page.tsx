@@ -14,6 +14,7 @@ import { ActionForm } from "@/components/admin/action-form";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { SubmitButton } from "@/components/admin/submit-button";
+import { TitleMetadataCard, TitleRightsCard } from "@/components/admin/title-metadata-card";
 import { TitleFields } from "@/components/admin/title-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,7 +46,7 @@ export default async function EditTitlePage({ params }: PageProps<"/admin/titles
           <span className="flex items-center gap-2">
             <StatusBadge status={title.status} />
             <span>
-              元数据：{title.metadataSource}
+              元数据：{title.metadataProvider ?? title.metadataSource}
               {title.metadataRef ? `（${title.metadataRef}）` : ""}
             </span>
             {title.status === "PUBLISHED" && (
@@ -83,6 +84,8 @@ export default async function EditTitlePage({ params }: PageProps<"/admin/titles
         }
       />
 
+      <TitleMetadataCard title={title} />
+
       <Card>
         <CardHeader>
           <CardTitle>基本信息</CardTitle>
@@ -93,6 +96,8 @@ export default async function EditTitlePage({ params }: PageProps<"/admin/titles
           </ActionForm>
         </CardContent>
       </Card>
+
+      <TitleRightsCard title={title} />
 
       {title.type === "SERIES" && (
         <Card>

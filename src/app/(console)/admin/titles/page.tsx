@@ -32,9 +32,14 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
         title="影视作品"
         description="同步自动生成的作品为草稿，审核后发布才会在前台显示。"
         actions={
-          <Button asChild>
-            <Link href="/admin/titles/new">新建作品</Link>
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href="/admin/metadata">搜索 TMDB</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/admin/titles/new">新建作品</Link>
+            </Button>
+          </>
         }
       />
       <Form action="/admin/titles" className="mb-4 flex flex-wrap gap-2">
@@ -78,7 +83,17 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
               </TableCell>
               <TableCell>{t.year ?? "—"}</TableCell>
               <TableCell>{t._count.files}</TableCell>
-              <TableCell className="text-xs text-muted-foreground">{t.metadataSource}</TableCell>
+              <TableCell className="text-xs text-muted-foreground">
+                {t.metadataProvider ? (
+                  <span title={t.metadataSyncError ?? undefined}>
+                    {t.metadataProvider}
+                    {t.tmdbId ? ` #${t.tmdbId}` : ""}
+                    {t.metadataSyncError ? " · 同步失败" : t.metadataSyncedAt ? "" : " · 未同步"}
+                  </span>
+                ) : (
+                  t.metadataSource
+                )}
+              </TableCell>
               <TableCell>
                 <StatusBadge status={t.status} />
               </TableCell>
