@@ -17,9 +17,9 @@ import { uniqueSlug } from "./slug";
 
 export { autoMatchSource, uniqueSlug };
 
-/** "2160p" → 2160; "4K" counts as 2160. */
+/** "2160p" → 2160 (the file-name parser already reports 4K / UHD as "2160p"). */
 export function heightOf(resolution: string | undefined): number | null {
-  const m = /^(d{3,4})p$/i.exec(resolution ?? "");
+  const m = /^(\d{3,4})p$/i.exec(resolution ?? "");
   return m ? Number(m[1]) : null;
 }
 
@@ -28,7 +28,7 @@ export function encodeCursor(rootIndex: number, cursor: string | undefined) {
   return cursor ? `${rootIndex}|${cursor}` : undefined;
 }
 export function decodeCursor(raw: string | null | undefined): { rootIndex: number; cursor: string | undefined } {
-  const m = raw ? /^(d+)|([sS]*)$/.exec(raw) : null;
+  const m = raw ? /^(\d+)\|([\s\S]*)$/.exec(raw) : null;
   return m ? { rootIndex: Number(m[1]), cursor: m[2] } : { rootIndex: 0, cursor: undefined };
 }
 
