@@ -21,6 +21,7 @@ cp .env.example .env
 | `CREDENTIALS_ENCRYPTION_KEY`               | 32 字节 base64，加密媒体来源凭证（`openssl rand -base64 32`）。**丢失后已保存的凭证无法解密。**       |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | 首个管理员账户（生产环境密码至少 12 位）                                                              |
 | `SEED_DEMO`                                | 是否创建演示来源与演示作品（默认 `true`）                                                             |
+| `SEED_WHALE_CATALOG`                       | 是否导入映集目录 `prisma/whale-catalog.json`（默认 `true`），会覆盖后台对这些作品的修改，见下文“升级” |
 
 启动：
 
@@ -48,6 +49,8 @@ docker compose up -d --build
 ```
 
 迁移随 `migrate` 任务自动执行。升级前建议备份数据库。
+
+`migrate` 每次启动都会运行种子脚本。`SEED_WHALE_CATALOG=true` 时，映集目录中已有作品的名称、简介、图片、推荐和排序等字段会被重新写入，**后台对这些作品的修改会被覆盖**。首次部署导入目录后，请在 `.env` 中设置 `SEED_WHALE_CATALOG=false`，再执行升级。
 
 ## 备份与恢复
 

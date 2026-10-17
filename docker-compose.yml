@@ -36,6 +36,9 @@ services:
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       SEED_DEMO: ${SEED_DEMO:-true}
+      # true re-imports prisma/whale-catalog.json on every run and overwrites
+      # admin edits to those titles; set false in .env after the first deploy.
+      SEED_WHALE_CATALOG: ${SEED_WHALE_CATALOG:-true}
       NODE_ENV: production
     depends_on:
       db: { condition: service_healthy }
