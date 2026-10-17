@@ -278,3 +278,44 @@ Total runtime packages: 257
   and test-streams.mux.dev and are not redistributed by CineFlow.
 - caniuse-lite (CC-BY-4.0): browser support data © Alexis Deveria and
   contributors, https://github.com/browserslist/caniuse-lite.
+- 映集 catalog artwork (public/media): posters, backdrops and title logos
+  supplied by the site owner, who states they hold the rights to use them.
+  Metadata sources (TMDB, Cinemeta, TVmaze, Wikipedia) are linked per title.
+  This product uses TMDB data but is not endorsed or certified by TMDB.
+
+## Vendored files (not installed from npm)
+
+### Abyss theme — src/styles/abyss/abyss.css, spotlight.css
+
+https://github.com/AumGupta/abyss-jellyfin (snapshot 2f809171ed7f3a34b5e78297608b5f2b63dd3f0f),
+adapted for the 映集 frontend (remote font import removed, icon font made local).
+
+```text
+MIT License
+
+Copyright (c) 2026 Om Gupta
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### Material Icons Round font — src/styles/abyss/material-icons-round.woff2
+
+Copyright Google LLC, Apache License 2.0 (https://github.com/google/material-design-icons),
+taken from the material-icons npm package 1.13.12 (https://github.com/marella/material-icons).
+The Apache-2.0 text is reproduced in docs/THIRD_PARTY_LICENSES.md.

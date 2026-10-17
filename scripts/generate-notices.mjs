@@ -95,6 +95,27 @@ md += `
   and test-streams.mux.dev and are not redistributed by CineFlow.
 - caniuse-lite (CC-BY-4.0): browser support data © Alexis Deveria and
   contributors, https://github.com/browserslist/caniuse-lite.
+- 映集 catalog artwork (public/media): posters, backdrops and title logos
+  supplied by the site owner, who states they hold the rights to use them.
+  Metadata sources (TMDB, Cinemeta, TVmaze, Wikipedia) are linked per title.
+  This product uses TMDB data but is not endorsed or certified by TMDB.
+
+## Vendored files (not installed from npm)
+
+### Abyss theme — src/styles/abyss/abyss.css, spotlight.css
+
+https://github.com/AumGupta/abyss-jellyfin (snapshot 2f809171ed7f3a34b5e78297608b5f2b63dd3f0f),
+adapted for the 映集 frontend (remote font import removed, icon font made local).
+
+\`\`\`text
+${readFileSync("src/styles/abyss/LICENSE", "utf8").trim()}
+\`\`\`
+
+### Material Icons Round font — src/styles/abyss/material-icons-round.woff2
+
+Copyright Google LLC, Apache License 2.0 (https://github.com/google/material-design-icons),
+taken from the material-icons npm package 1.13.12 (https://github.com/marella/material-icons).
+The Apache-2.0 text is reproduced in docs/THIRD_PARTY_LICENSES.md.
 `;
 
 writeFileSync("THIRD_PARTY_NOTICES.md", md);
