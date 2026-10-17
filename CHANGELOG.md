@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Multi-account cloud connections with GLOBAL (administrator) and PRIVATE (per user) scopes; PRIVATE sources are invisible and unusable for everybody else, administrators included. Migration `20261018090000_cloud_connections` (additive; existing sources become GLOBAL with shared playback, as before).
+- QR authorisation: `CloudAuthSession` state machine (owner-bound, expiring, single-use), reusable `QrAuthDialog`, development-only mock account; Quark stays BLOCKED_BY_EXTERNAL_AUTHORIZATION.
+- Sync folders (`CloudSyncRoot`: several, recursive, excludes), folder picker, per-connection sync queue with resume / cancel; `EntitlementService` ("无法验证" when no official API exists).
+- `SourceResolver` / `CatalogResolver`: per-viewer playback sources, `/library?lib=all|global|mine`, one card per work.
+- Player source menu with source switching (keeps position, revokes the previous session); new playback errors `SOURCE_FORBIDDEN`, `SOURCE_UNAVAILABLE`, `PROVIDER_UNSUPPORTED`.
+- Pages `/account/cloud`, `/account/library`, `/admin/cloud`; `/api/v1/cloud/*`, `/api/v1/titles|episodes/<id>/sources`, `/api/v1/playback/sessions`. See docs/cloud-media.md.
+- Dependency `qrcode.react` 4.2.0 (ISC).
 - Metadata provider layer: TMDB API v3 client (server-side, Bearer token) and a bundled open-movies provider; zh-CN first with per-field fallback; Configuration API image sizes.
 - Admin metadata search, preview, duplicate check, import, link with per-field choices, single and batch refresh, field-level override protection.
 - Match review queue with confidence scores; filename parsing for Chinese season/episode names, EP numbers, fansub releases, resolution and container.
@@ -18,6 +25,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Administrator file index, review queue, source list and sync actions only cover GLOBAL sources.
+- Playback selection takes the viewer into account; the stream route re-checks source ownership.
 - Sync no longer creates draft titles from filenames; unmatched files go to review.
 - QuarkProvider reports AUTHORIZATION_REQUIRED instead of UNSUPPORTED.
 - `prisma/demo-catalog.ts` moved to `src/server/metadata/open-movies-catalog.ts`.

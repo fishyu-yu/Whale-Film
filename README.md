@@ -79,7 +79,7 @@ npm run dev
 
 ## 文档
 
-[前端整合](docs/frontend.md) · [测试流程](docs/testing.md) · [架构](docs/architecture.md) · [Provider 契约](docs/provider-contract.md) · [部署](docs/deployment.md) · [任务](docs/tasks.md) · [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [变更记录](CHANGELOG.md) · [AI 代理约定](AGENTS.md)
+[前端整合](docs/frontend.md) · [测试流程](docs/testing.md) · [架构](docs/architecture.md) · [Provider 契约](docs/provider-contract.md) · [云盘与播放源](docs/cloud-media.md) · [部署](docs/deployment.md) · [任务](docs/tasks.md) · [贡献指南](CONTRIBUTING.md) · [安全策略](SECURITY.md) · [变更记录](CHANGELOG.md) · [AI 代理约定](AGENTS.md)
 
 ## 许可证与版权
 

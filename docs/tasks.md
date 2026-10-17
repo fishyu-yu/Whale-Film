@@ -40,7 +40,8 @@
 - ✅ 匹配审核页；同步不再自动创建作品
 - ✅ 播放会话、六种错误码、格式选择与跨文件回退、播放检测（Range / CORS / HLS）
 - ✅ 媒体提供方总览页；TMDB 署名（/credits、/about）；TMDB 图片按场景取尺寸与失败回退
-- ✅ 测试：109 个单元 / 契约测试 + 20 个集成测试（本地 Prisma Postgres）；23 个端到端测试（dev 服务器与生产构建）
+- ✅ 测试：154 个单元 / 契约测试 + 61 个集成测试（本地 Prisma Postgres）；23 个端到端测试（dev 服务器与生产构建，本次未重跑）
+- ✅ 多账户云盘（GLOBAL / PRIVATE）、二维码授权状态机与弹窗、同步目录、个人影视库、播放源选择与切换：见 [docs/cloud-media.md](cloud-media.md)。真实夸克授权仍为 BLOCKED_BY_EXTERNAL_AUTHORIZATION，未做真实连通性测试
 
 ## 受外部授权限制（BLOCKED_BY_EXTERNAL_AUTHORIZATION）
 

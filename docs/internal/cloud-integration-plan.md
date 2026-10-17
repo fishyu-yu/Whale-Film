@@ -6,19 +6,19 @@
 
 ## 1. 审计结论（Phase 1）
 
-| 项目               | 现状                                                                                                                                    | 本次做法                                                             |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 技术栈             | Next.js 16.4.2（Cache Components）、React 19.3、Prisma 7.10 + PostgreSQL、Better Auth 1.7、Video.js 10、Vitest                          | 不变                                                                 |
-| 认证 / 管理员      | Better Auth；`requireUser` / `requireAdmin`；管理员 = `role` 含 `admin`                                                                 | 复用；新增 API 的 `apiUser()` 辅助                                   |
-| TMDB               | 已有 `MetadataProvider`（tmdb / open-movies）、候选评分、导入；商业授权开关 `TMDB_COMMERCIAL_LICENSE_CONFIRMED`                         | 复用，不重做                                                         |
-| 影视库             | `Title → Season → Episode`；`MediaFile` 以 `titleId` / `episodeId` 映射                                                                 | 复用：文件只是“播放来源”，作品与来源已经分离                         |
-| 媒体 Provider      | `MediaProvider` 契约、`MediaSource`（凭证 AES-256-GCM 加密）、`SyncJob`（分页、游标断点续跑、退避重试、幂等 upsert）                    | 复用并扩展，不另建一套                                               |
-| 播放               | `/api/playback` → `PlaybackSession` + HMAC 令牌 → `/api/stream/<token>` 302；Video.js；进度按 `userId + titleId + mediaKey`，不绑定文件 | 复用；选择逻辑改为按用户过滤                                         |
-| 文件名解析         | `@ctrl/video-filename-parser`（MIT）+ 中文规则 + 置信度                                                                                 | 复用                                                                 |
-| 管理后台 / 用户 UI | `(console)` 布局（Tailwind + shadcn/ui）、`(site)` 布局（映集样式，无 Tailwind）。**没有**个人中心页面                                  | 云盘 UI 放在 `(console)`：后台 `/admin/cloud`，个人 `/account/cloud` |
-| 现有 `quark`       | 扩展点，所有方法 `AUTHORIZATION_REQUIRED`                                                                                               | 保持，扫码授权对应 `QuarkAuthProvider` 同样 UNSUPPORTED              |
-| Git                | 工作区干净                                                                                                                              | 在 `claude/whale-film-cloud-media-9d5961` 上开发，不推送             |
-| 许可证             | 仓库 `LICENSE` 与 `package.json` 为 **GPL-3.0-only**，与“商业闭源”的描述冲突（见 §9）                                                   | 未改动许可证；仅使用宽松许可证依赖；**未新增任何依赖**               |
+| 项目               | 现状                                                                                                                                    | 本次做法                                                                       |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 技术栈             | Next.js 16.4.2（Cache Components）、React 19.3、Prisma 7.10 + PostgreSQL、Better Auth 1.7、Video.js 10、Vitest                          | 不变                                                                           |
+| 认证 / 管理员      | Better Auth；`requireUser` / `requireAdmin`；管理员 = `role` 含 `admin`                                                                 | 复用；新增 API 的 `apiUser()` 辅助                                             |
+| TMDB               | 已有 `MetadataProvider`（tmdb / open-movies）、候选评分、导入；商业授权开关 `TMDB_COMMERCIAL_LICENSE_CONFIRMED`                         | 复用，不重做                                                                   |
+| 影视库             | `Title → Season → Episode`；`MediaFile` 以 `titleId` / `episodeId` 映射                                                                 | 复用：文件只是“播放来源”，作品与来源已经分离                                   |
+| 媒体 Provider      | `MediaProvider` 契约、`MediaSource`（凭证 AES-256-GCM 加密）、`SyncJob`（分页、游标断点续跑、退避重试、幂等 upsert）                    | 复用并扩展，不另建一套                                                         |
+| 播放               | `/api/playback` → `PlaybackSession` + HMAC 令牌 → `/api/stream/<token>` 302；Video.js；进度按 `userId + titleId + mediaKey`，不绑定文件 | 复用；选择逻辑改为按用户过滤                                                   |
+| 文件名解析         | `@ctrl/video-filename-parser`（MIT）+ 中文规则 + 置信度                                                                                 | 复用                                                                           |
+| 管理后台 / 用户 UI | `(console)` 布局（Tailwind + shadcn/ui）、`(site)` 布局（映集样式，无 Tailwind）。**没有**个人中心页面                                  | 云盘 UI 放在 `(console)`：后台 `/admin/cloud`，个人 `/account/cloud`           |
+| 现有 `quark`       | 扩展点，所有方法 `AUTHORIZATION_REQUIRED`                                                                                               | 保持，扫码授权对应 `QuarkAuthProvider` 同样 UNSUPPORTED                        |
+| Git                | 工作区干净                                                                                                                              | 在 `claude/whale-film-cloud-media-9d5961` 上开发，不推送                       |
+| 许可证             | 仓库 `LICENSE` 与 `package.json` 为 **GPL-3.0-only**，与“商业闭源”的描述冲突（见 §9）                                                   | 未改动许可证；仅使用宽松许可证依赖；仅新增 `qrcode.react`（ISC）用于渲染二维码 |
 
 ## 2. 与任务书实体的对应关系
 
@@ -96,4 +96,41 @@ src/components/cloud/qr-auth-dialog.tsx  可复用二维码弹窗（10 个状态
 
 ## 10. 实现记录
 
-（在每个阶段提交后补充。）
+按任务书阶段对照（✅ 已实现并验证；◐ 部分；⛔ 被外部授权阻塞；— 未做）。
+
+| 阶段 | 内容                             | 状态                                                                                     | 验证                                                                                                                                                                                     |
+| ---- | -------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 审计                             | ✅                                                                                       | 本文 §1                                                                                                                                                                                  |
+| 2    | 连接模型与 GLOBAL / PRIVATE 隔离 | ✅                                                                                       | 迁移在本地 Postgres 执行；`cloud-isolation.test.ts`（26 个）                                                                                                                             |
+| 3    | 二维码授权状态机与 UI            | ✅（Mock）；⛔（夸克）                                                                   | `cloud-auth-sync.test.ts`；开发服务器中手动走通 Mock 全流程，确认 WAITING、SCANNED、SUCCESS 与夸克的 UNSUPPORTED 状态（EXPIRED、CANCELLED、FAILED 仅由集成测试覆盖，未在界面中手动查看） |
+| 4    | 个人与管理员账户页面             | ✅                                                                                       | 开发服务器手动验证；生产构建通过                                                                                                                                                         |
+| 5    | 文件夹选择与同步                 | ✅（Demo / Mock 提供方）；◐（S3 目录浏览、提供方增量接口未做）                           | 集成测试：选择目录、排除、幂等、断点续跑、跨连接不覆盖                                                                                                                                   |
+| 6    | 文件名解析与匹配                 | ◐ 复用既有解析与候选评分；用户侧只能关联到已发布作品；管理员侧 TMDB 流程沿用既有实现     | 既有测试 + 用户侧集成测试                                                                                                                                                                |
+| 7    | 影视库去重                       | ✅                                                                                       | `/library?lib=…`，开发服务器中 7 个文件显示为 6 张卡片                                                                                                                                   |
+| 8    | SourceResolver 与来源切换        | ✅                                                                                       | 集成测试 + 开发服务器中切换来源，库里确认旧会话 REVOKED、新会话带 `previousSessionId`、偏好已保存                                                                                        |
+| 9    | 会员状态与来源健康               | ◐ 会员状态展示（均为“无法验证”，没有真实 Provider 提供官方接口）；来源健康的定时探测未做 | 集成测试                                                                                                                                                                                 |
+| 10   | 测试、审计、文档                 | ✅                                                                                       | 见下                                                                                                                                                                                     |
+
+### 安全测试对照（任务书 §14）
+
+1. 用户 A 访问用户 B 的连接 → `loadManageable` NOT_FOUND（含管理员）。
+2. A 扫描 B 的网盘 → 目录、同步根、同步任务全部先校验连接归属。
+3. 通过文件 ID 取 B 的文件 → `getOwnMedia`、`confirmOwnMatch`、`selectPlayback` 均不可取。
+4. PRIVATE 升级为 GLOBAL → 没有接口；`updateConnection` 对 PRIVATE 拒绝共享与优先级；数据库 CHECK 约束拒绝 scope / owner 不一致。
+5. 修改参数冒用管理员 → 所有者与角色取自会话；`strict` 的请求体校验拒绝多余字段。
+6. 凭证进日志 → pino 脱敏路径测试。
+7. 凭证进 API 响应 → 视图白名单；测试断言响应不含密文与明文。
+8. 断开后播放授权失效 → ACTIVE 会话置 REVOKED，流接口再次校验。
+9. 二维码绑定错误用户 → 他人读取、取消、完成都是 NOT_FOUND。
+10. 播放源先过滤 → 过滤在数据库查询里完成。
+11. 影视库合并泄露 → `libraryWhere` / `resolveSources` 测试。
+12. 同步跨连接覆盖 → `(sourceId, fileKey)` 唯一，测试两连接相同远端 ID。
+    IDOR / 越权 / 凭证泄露 / 会话重放（一次性、过期、并发）均有测试；SSRF：没有任何接受 URL 或 endpoint 的用户输入，测试在浏览与同步期间 `fetch` 从未被调用。
+
+### 已知限制
+
+- 没有对真实夸克做任何连通性测试；真实授权后需要实现 `QuarkAuthProvider`、官方 Provider 与契约测试。
+- 管理员无法预览自己尚未开启共享的 GLOBAL 来源（`sharedPlayback = false` 时对所有人不可见）；要试播请先打开共享。
+- 播放页面里的来源列表在页面加载后才请求（`/api/v1/.../sources`），首屏无来源时菜单不显示。
+- 已存在的 Playwright 用例未重跑；新页面没有端到端用例（生产构建禁用模拟授权）。
+- 旧的 GLOBAL 来源行为不变（`sharedPlayback` 默认 true）。

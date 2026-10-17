@@ -55,17 +55,26 @@ interface ProviderDefinition<C, S> {
 
 不得让管理员在普通表单中提交网盘账户密码或浏览器 Cookie。需要用户授权的网盘应实现 `oauth`（授权地址、授权码换令牌、撤销），令牌作为 secrets 加密保存。
 
+### 可选能力
+
+- `listFolders({ parentPath })` + `capabilities.folders`：返回某目录下的子目录（`{ id, name, path, hasChildren }`，按名称排序），供同步目录选择器使用。路径以 `/` 分隔，相对网盘根目录。
+- `getEntitlement()`：只有服务商提供**官方**会员 / 容量接口时才实现，返回 `{ tier, expiresAt?, capacityBytes?, usedBytes?, maxResolution? }`。没有实现的提供方在界面上显示“无法验证”，不得根据下载速度、文件大小等推测。
+- `ProviderDefinition.hidden`：只能通过账户授权流程创建的提供方（如 `mock-cloud`），不出现在后台“新增来源”表单中。
+
+二维码授权由另一套契约 `CloudAuthProvider`（`src/server/cloud/auth-provider.ts`）描述：`availability()`、`start()`、`poll()`、`cancel?()`、`revoke?()`，并声明授权成功后使用哪个媒体 Provider（`mediaProvider`）。详见 [cloud-media.md](cloud-media.md)。
+
 ## 同步
 
 `src/server/sync-core.ts`：逐页 upsert（按 `sourceId + fileKey` 去重），每页提交后保存游标与心跳；单页失败按退避重试 3 次，仍失败则任务 FAILED 并保留游标，可在后台“从断点继续”；超过 10 分钟没有心跳的任务视为中断。只有完整扫描结束后，才把本轮未出现的文件标记为不可用（`missing`，界面显示 UNAVAILABLE）。不会删除作品、剧集或文件关联。定时同步见 `docs/deployment.md`。
 
 ## 已实现的媒体 Provider
 
-| id      | 状态                                             | 说明                                                                                                                                                                                                              |
-| ------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `demo`  | 可用                                             | 公开的开放电影与 HLS 测试流（含一个故意失效的文件用于测试错误处理）。无需凭证。                                                                                                                                   |
-| `s3`    | 可用（契约测试通过；未对真实存储桶做端到端验证） | AWS SDK v3；`HeadBucket` 验证、`ListObjectsV2` 分页（ContinuationToken 即游标，无总数上限）、`HeadObject`、预签名 `GetObject`。适用于 AWS S3、Cloudflare R2、Backblaze B2 等。HLS 跨域播放需要在存储桶配置 CORS。 |
-| `quark` | 不可用（AUTHORIZATION_REQUIRED）                 | 仅保留扩展点，见下。                                                                                                                                                                                              |
+| id           | 状态                                             | 说明                                                                                                                                                                                                              |
+| ------------ | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `demo`       | 可用                                             | 公开的开放电影与 HLS 测试流（含一个故意失效的文件用于测试错误处理）。无需凭证。                                                                                                                                   |
+| `s3`         | 可用（契约测试通过；未对真实存储桶做端到端验证） | AWS SDK v3；`HeadBucket` 验证、`ListObjectsV2` 分页（ContinuationToken 即游标，无总数上限）、`HeadObject`、预签名 `GetObject`。适用于 AWS S3、Cloudflare R2、Backblaze B2 等。HLS 跨域播放需要在存储桶配置 CORS。 |
+| `quark`      | 不可用（AUTHORIZATION_REQUIRED）                 | 仅保留扩展点，见下。                                                                                                                                                                                              |
+| `mock-cloud` | 仅开发（`CLOUD_MOCK_AUTH=true`，生产禁用）       | “测试模拟云盘”：用公开授权的样例影片演示目录浏览、同步、播放；隐藏提供方，只由模拟授权创建。不代表任何真实网盘。                                                                                                  |
 
 ## QuarkProvider 的边界
 
