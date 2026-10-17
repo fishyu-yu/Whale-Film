@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logger } from "@/lib/logger";
@@ -34,6 +35,8 @@ export async function run(request: Request, handler: (actor: Actor) => Promise<R
     }
     return await handler({ id: user.id, role: user.role });
   } catch (err) {
+    // Let Next.js interrupts (prerender, redirect, not-found) through; only real failures are handled here.
+    unstable_rethrow(err);
     if (err instanceof CloudError) return json({ error: err.code, message: err.message }, HTTP_STATUS[err.code]);
     if (err instanceof z.ZodError) return json({ error: "BAD_REQUEST", message: "请求参数无效。" }, 400);
     // Never echo internals; the message may carry provider or database details.
