@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { DetailBody } from "@/components/whale/detail";
 import { DetailDialog } from "@/components/whale/detail-dialog";
 import { getTitleBySlug } from "@/server/catalog";
@@ -14,8 +15,10 @@ export async function generateMetadata({ params }: PageProps<"/title/[slug]">): 
 export default async function TitlePage({ params }: PageProps<"/title/[slug]">) {
   const { slug } = await params;
   return (
-    <DetailDialog mode="page">
-      <DetailBody slug={slug} />
-    </DetailDialog>
+    <Suspense>
+      <DetailDialog mode="page">
+        <DetailBody slug={slug} />
+      </DetailDialog>
+    </Suspense>
   );
 }
