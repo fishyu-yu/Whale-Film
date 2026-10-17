@@ -2,7 +2,7 @@
 // provider are injected so scripts and integration tests can use it.
 import type { Prisma, PrismaClient, Title } from "@/generated/prisma/client";
 import { normalizeTitle } from "../media-parse";
-import { uniqueSlug } from "../slug";
+import { privateSlug, uniqueSlug } from "../slug";
 import {
   addOverrides,
   buildSnapshot,
@@ -81,13 +81,17 @@ export async function findDuplicates(
   const tmdbId = tmdbIdFor(providerId, ref);
   const select = { id: true, name: true, year: true, status: true } as const;
   const linked =
-    (await db.title.findFirst({ where: { metadataProvider: providerId, metadataRef: refKey(ref) }, select })) ??
-    (tmdbId != null ? await db.title.findFirst({ where: { type, tmdbId }, select }) : null);
+    (await db.title.findFirst({
+      where: { metadataProvider: providerId, metadataRef: refKey(ref), ownerUserId: null },
+      select,
+    })) ?? (tmdbId != null ? await db.title.findFirst({ where: { type, tmdbId, ownerUserId: null }, select }) : null);
 
   const names = [hint?.name, hint?.originalName].filter((n): n is string => !!n).map(normalizeTitle);
   const pool = await db.title.findMany({
     where: {
       type,
+      // Administrator duplicate check: never look into somebody's private titles.
+      ownerUserId: null,
       id: linked ? { not: linked.id } : undefined,
       OR: [
         // Catalog imports keep the original "movie:<id>" ids in externalId.
@@ -181,6 +185,63 @@ export async function importTitle(
   }
 
   if (opts.seasons && ref.kind === "tv") await syncSeasons(db, provider, titleId, meta, opts.images);
+  return { titleId, created: true };
+}
+
+/** Key stored in Title.ownerRef: the provider and record a user picked for a private title. */
+export const ownerRefKey = (providerId: string, ref: MetadataRef) => `${providerId}:${refKey(ref)}`;
+
+/**
+ * Creates a PRIVATE title for one user from provider metadata, or returns the
+ * one that user already created from the same record. Nothing here touches
+ * the published catalog: the title carries no provider link, tmdb id or
+ * external id (so the catalog's unique keys cannot collide), gets a randomised
+ * slug, and takes no provider artwork (an administrator's rights decision).
+ */
+export async function createPrivateTitle(
+  db: Db,
+  provider: MetadataProvider,
+  ref: MetadataRef,
+  ownerUserId: string,
+  opts: { seasons: boolean; /** Already fetched record, saves a provider call. */ meta?: MetadataTitle },
+): Promise<{ titleId: string; created: boolean }> {
+  const ownerRef = ownerRefKey(provider.id, ref);
+  const existing = await db.title.findFirst({ where: { ownerUserId, ownerRef }, select: { id: true } });
+  if (existing) return { titleId: existing.id, created: false };
+
+  const meta = opts.meta ?? (await provider.getTitle(ref));
+  const { data } = mergeTitle({}, sourceValues(meta), [], { images: false });
+  const name = (data.name as string | undefined) ?? meta.originalName ?? `${ref.kind}:${ref.id}`;
+  let titleId: string;
+  try {
+    const created = await db.title.create({
+      data: {
+        ...(displayData(data) as Prisma.TitleCreateInput),
+        name,
+        slug: await privateSlug(
+          db,
+          meta.year ? `${meta.originalName ?? name} ${meta.year}` : (meta.originalName ?? name),
+        ),
+        type: kindToTitleType(ref.kind),
+        status: "PRIVATE",
+        owner: { connect: { id: ownerUserId } },
+        ownerRef,
+        metadataSource: "PROVIDER",
+        metadataLanguage: meta.requestedLanguage,
+        metadataSyncedAt: new Date(),
+      },
+      select: { id: true },
+    });
+    titleId = created.id;
+  } catch (err) {
+    // The same user created it concurrently: reuse that one.
+    if ((err as { code?: string }).code === "P2002") {
+      const again = await db.title.findFirst({ where: { ownerUserId, ownerRef }, select: { id: true } });
+      if (again) return { titleId: again.id, created: false };
+    }
+    throw err;
+  }
+  if (opts.seasons && ref.kind === "tv") await syncSeasons(db, provider, titleId, meta, false);
   return { titleId, created: true };
 }
 

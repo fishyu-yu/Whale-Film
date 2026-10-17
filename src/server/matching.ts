@@ -48,13 +48,18 @@ export function groupKey(p: ParsedMedia): string {
 }
 
 /**
- * Titles a source's files may be matched to. PRIVATE sources only see
- * published titles: a user's drive must not touch drafts, and matching never
- * creates titles.
+ * Titles a source's files may be matched to. GLOBAL sources see the whole
+ * administrator catalog (drafts included) but never somebody's private title.
+ * PRIVATE sources see published titles plus their owner's own private titles:
+ * a user's drive must not touch drafts, and automatic matching never creates
+ * titles.
  */
-async function catalogPool(db: Db, scope: "GLOBAL" | "PRIVATE") {
+async function catalogPool(db: Db, scope: "GLOBAL" | "PRIVATE", ownerUserId: string | null) {
   return db.title.findMany({
-    where: scope === "PRIVATE" ? { status: "PUBLISHED" } : {},
+    where:
+      scope === "PRIVATE"
+        ? { OR: [{ status: "PUBLISHED" }, ...(ownerUserId ? [{ status: "PRIVATE" as const, ownerUserId }] : [])] }
+        : { ownerUserId: null },
     select: { id: true, name: true, originalName: true, year: true, type: true },
   });
 }
@@ -111,14 +116,17 @@ export async function mapToTitle(
  * Returns the number of files mapped automatically.
  */
 export async function autoMatchSource(db: Db, sourceId: string): Promise<number> {
-  const source = await db.mediaSource.findUniqueOrThrow({ where: { id: sourceId }, select: { scope: true } });
+  const source = await db.mediaSource.findUniqueOrThrow({
+    where: { id: sourceId },
+    select: { scope: true, ownerUserId: true },
+  });
   const files = await db.mediaFile.findMany({
     // Includes files orphaned when their title or episode was deleted (status kept, mapping null).
     where: { sourceId, missing: false, titleId: null, matchStatus: { not: "IGNORED" } },
     orderBy: { path: "asc" },
   });
   if (files.length === 0) return 0;
-  const pool = await catalogPool(db, source.scope);
+  const pool = await catalogPool(db, source.scope, source.ownerUserId);
   const create = source.scope === "GLOBAL";
   let matched = 0;
 
@@ -164,7 +172,11 @@ async function reviewFiles(db: Db, fileIds: string[]) {
 
 /** Administrator confirms that the files belong to an existing title. */
 export async function confirmMatch(db: Db, fileIds: string[], titleId: string) {
-  const title = await db.title.findUniqueOrThrow({ where: { id: titleId }, select: { id: true, type: true } });
+  // Administrator path: a user's private title is not part of this catalog.
+  const title = await db.title.findUniqueOrThrow({
+    where: { id: titleId, ownerUserId: null },
+    select: { id: true, type: true },
+  });
   const files = await reviewFiles(db, fileIds);
   for (const f of files) {
     await mapToTitle(db, f.id, title, parsedOf(f), "CONFIRMED", f.matchScore);

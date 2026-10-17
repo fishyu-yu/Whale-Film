@@ -25,8 +25,8 @@ export const metadata = { title: "编辑作品" };
 
 export default async function EditTitlePage({ params }: PageProps<"/admin/titles/[id]">) {
   const { id } = await params;
-  const title = await db.title.findUnique({
-    where: { id },
+  const title = await db.title.findFirst({
+    where: { id, ownerUserId: null },
     include: {
       seasons: {
         orderBy: { number: "asc" },

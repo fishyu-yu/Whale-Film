@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { getUser } from "@/server/session";
+import { ownPrivateTitleWhere } from "@/server/title-access";
 
 // Generated poster for titles without licensed artwork (2:3 SVG with the
 // title), so every card in the 映集 frontend has an image.
@@ -26,10 +28,17 @@ function wrap(text: string, max: number): string[] {
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/poster/[slug]">) {
   const { slug } = await ctx.params;
-  const title = await db.title.findFirst({
-    where: { slug, status: "PUBLISHED" },
-    select: { name: true, originalName: true, year: true },
-  });
+  const select = { name: true, originalName: true, year: true } as const;
+  let title = await db.title.findFirst({ where: { slug, status: "PUBLISHED" }, select });
+  // A private title's poster is only generated for its owner and is never cached by shared caches.
+  let isPrivate = false;
+  if (!title) {
+    const user = await getUser();
+    if (user) {
+      title = await db.title.findFirst({ where: { AND: [{ slug }, ownPrivateTitleWhere(user.id)] }, select });
+      isPrivate = !!title;
+    }
+  }
   if (!title) return new Response("Not found", { status: 404 });
 
   const h = hash(slug);
@@ -49,7 +58,7 @@ ${lines.map((l, i) => `<text x="32" y="${470 - (lines.length - 1 - i) * 52}" fon
   return new Response(svg, {
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": isPrivate ? "private, no-store" : "public, max-age=3600",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
     },
   });

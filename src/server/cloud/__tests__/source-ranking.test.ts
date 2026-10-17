@@ -17,6 +17,8 @@ const row = (id: string, over: Partial<Row> = {}): Row => ({
   reason: null,
   reasonMessage: null,
   preferred: false,
+  health: "UNKNOWN",
+  healthCheckedAt: null,
   sourcePriority: 0,
   filePriority: 0,
   ...over,

@@ -9,7 +9,13 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { audit } from "@/server/audit";
-import { assertGlobalFiles, assertGlobalSource } from "@/server/cloud/guards";
+import {
+  assertGlobalFiles,
+  assertGlobalSource,
+  assertPublicEpisode,
+  assertPublicSeason,
+  assertPublicTitle,
+} from "@/server/cloud/guards";
 import { encryptJson } from "@/server/crypto";
 import {
   confirmMatch,
@@ -134,6 +140,7 @@ export async function createTitle(_: ActionState, fd: FormData): Promise<ActionS
 
 export async function updateTitle(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertPublicTitle(db, id);
   const parsed = readTitle(fd);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
   const current = await db.title.findUniqueOrThrow({ where: { id } });
@@ -156,6 +163,7 @@ export async function updateTitle(id: string, _: ActionState, fd: FormData): Pro
 
 export async function setTitleStatus(id: string, status: "DRAFT" | "PUBLISHED" | "ARCHIVED") {
   const admin = await requireAdmin();
+  await assertPublicTitle(db, id);
   const s = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).parse(status);
   const current = await db.title.findUniqueOrThrow({ where: { id }, select: { publishedAt: true } });
   await db.title.update({
@@ -173,6 +181,7 @@ export async function setTitleStatus(id: string, status: "DRAFT" | "PUBLISHED" |
 
 export async function deleteTitle(id: string) {
   const admin = await requireAdmin();
+  await assertPublicTitle(db, id);
   // Files stay in the index (mapping is set to null); send them back to review.
   await db.mediaFile.updateMany({ where: { titleId: id }, data: { matchStatus: "NEEDS_REVIEW", matchScore: null } });
   const t = await db.title.delete({ where: { id } });
@@ -182,6 +191,7 @@ export async function deleteTitle(id: string) {
 
 export async function addSeason(titleId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertPublicTitle(db, titleId);
   const number = Number(str(fd, "number"));
   if (!Number.isInteger(number) || number < 0 || number > 1000) return fail("季号无效");
   const exists = await db.season.findUnique({ where: { titleId_number: { titleId, number } } });
@@ -194,6 +204,7 @@ export async function addSeason(titleId: string, _: ActionState, fd: FormData): 
 
 export async function addEpisode(seasonId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertPublicSeason(db, seasonId);
   const number = Number(str(fd, "number"));
   if (!Number.isInteger(number) || number < 0 || number > 10000) return fail("集号无效");
   const exists = await db.episode.findUnique({ where: { seasonId_number: { seasonId, number } } });
@@ -206,6 +217,7 @@ export async function addEpisode(seasonId: string, _: ActionState, fd: FormData)
 
 export async function updateEpisode(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertPublicEpisode(db, id);
   const ep = await db.episode.findUniqueOrThrow({ where: { id } });
   const data = { name: optStr(fd, "name"), overview: optStr(fd, "overview") };
   // Edited episode fields are protected from metadata syncs.
@@ -225,6 +237,7 @@ export async function updateEpisode(id: string, _: ActionState, fd: FormData): P
 // and send them back to match review.
 export async function deleteEpisode(id: string) {
   const admin = await requireAdmin();
+  await assertPublicEpisode(db, id);
   const [unmapped] = await db.$transaction([
     db.mediaFile.updateMany({
       where: { episodeId: id },
@@ -238,6 +251,7 @@ export async function deleteEpisode(id: string) {
 
 export async function deleteSeason(id: string) {
   const admin = await requireAdmin();
+  await assertPublicSeason(db, id);
   const [unmapped] = await db.$transaction([
     db.mediaFile.updateMany({
       where: { episode: { seasonId: id } },
@@ -258,12 +272,15 @@ export async function mapFile(fileId: string, _: ActionState, fd: FormData): Pro
   let titleId: string | null = null;
   let episodeId: string | null = null;
   if (target.startsWith("title:")) {
-    const t = await db.title.findUnique({ where: { id: target.slice(6) }, select: { id: true, type: true } });
+    const t = await db.title.findFirst({
+      where: { id: target.slice(6), ownerUserId: null },
+      select: { id: true, type: true },
+    });
     if (!t || t.type !== "MOVIE") return fail("请选择电影，剧集请选择具体某一集");
     titleId = t.id;
   } else if (target.startsWith("episode:")) {
-    const ep = await db.episode.findUnique({
-      where: { id: target.slice(8) },
+    const ep = await db.episode.findFirst({
+      where: { id: target.slice(8), season: { title: { ownerUserId: null } } },
       select: { id: true, season: { select: { titleId: true } } },
     });
     if (!ep) return fail("剧集不存在");
@@ -540,6 +557,7 @@ export async function linkMetadata(
   const ref = parseRef(refKey);
   const titleId = str(fd, "titleId");
   if (!ref || !titleId) return fail("请选择要关联的作品");
+  await assertPublicTitle(db, titleId);
   const { provider, error } = metadataProviderFor(providerId);
   if (!provider) return fail(error!);
   const apply = fd
@@ -561,6 +579,7 @@ export async function linkMetadata(
 
 export async function syncTitleMetadata(titleId: string): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertPublicTitle(db, titleId);
   const title = await db.title.findUniqueOrThrow({ where: { id: titleId }, select: { metadataProvider: true } });
   if (!title.metadataProvider) return fail("作品未关联元数据");
   const { provider, error } = metadataProviderFor(title.metadataProvider);
@@ -588,7 +607,7 @@ export async function startMetadataBatch(_: ActionState, fd: FormData): Promise<
   const running = await db.metadataSyncJob.findFirst({ where: { status: { in: ["QUEUED", "RUNNING"] } } });
   if (running) return fail("已有批量更新任务在运行");
   const titles = await db.title.findMany({
-    where: { metadataProvider: providerId, ...(status.success ? { status: status.data } : {}) },
+    where: { ownerUserId: null, metadataProvider: providerId, ...(status.success ? { status: status.data } : {}) },
     select: { id: true },
     take: 5000,
   });
@@ -610,6 +629,7 @@ export async function startMetadataBatch(_: ActionState, fd: FormData): Promise<
 
 export async function releaseTitleOverride(titleId: string, field: string) {
   const admin = await requireAdmin();
+  await assertPublicTitle(db, titleId);
   if (!(TITLE_FIELDS as readonly string[]).includes(field)) return;
   await releaseOverride(db, titleId, field as TitleField);
   await audit(admin.id, "metadata.override.release", "Title", titleId, { field });
@@ -618,6 +638,7 @@ export async function releaseTitleOverride(titleId: string, field: string) {
 
 export async function setTitleProviderImages(titleId: string, enabled: boolean) {
   const admin = await requireAdmin();
+  await assertPublicTitle(db, titleId);
   await setProviderImages(db, titleId, enabled);
   await audit(admin.id, enabled ? "metadata.images.enable" : "metadata.images.disable", "Title", titleId);
   refresh();
@@ -625,6 +646,7 @@ export async function setTitleProviderImages(titleId: string, enabled: boolean) 
 
 export async function unlinkMetadata(titleId: string) {
   const admin = await requireAdmin();
+  await assertPublicTitle(db, titleId);
   await unlinkTitle(db, titleId);
   await audit(admin.id, "metadata.unlink", "Title", titleId);
   refresh();
@@ -632,6 +654,7 @@ export async function unlinkMetadata(titleId: string) {
 
 export async function updateRights(titleId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertPublicTitle(db, titleId);
   const status = z.enum(["UNSPECIFIED", "CLEARED", "RESTRICTED"]).safeParse(str(fd, "rightsStatus"));
   const date = str(fd, "rightsExpiresAt");
   const expires = date ? new Date(`${date}T23:59:59`) : null;

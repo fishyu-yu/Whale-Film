@@ -76,6 +76,7 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
     }),
     db.mediaSource.findMany({ where: GLOBAL_ONLY, select: { id: true, name: true } }),
     db.title.findMany({
+      where: { ownerUserId: null },
       orderBy: { name: "asc" },
       select: {
         id: true,

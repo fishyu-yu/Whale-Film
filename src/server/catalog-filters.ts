@@ -5,6 +5,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { parseLibraryView, type LibraryView } from "./cloud/catalog-resolver";
 import { sizedImage } from "./metadata/images";
+import { visibleTitleWhere } from "./title-access";
 
 export type Channel = "movie" | "tv" | "anime";
 export type SortKey = "curated" | "newest" | "oldest" | "title";
@@ -75,9 +76,12 @@ export function channelWhere(channel: Channel): Prisma.TitleWhereInput {
   return { isAnime: false, type: channel === "tv" ? "SERIES" : "MOVIE" };
 }
 
-/** Prisma filter for published titles matching the filters. */
-export function buildTitleWhere(f: CatalogFilters): Prisma.TitleWhereInput {
-  const and: Prisma.TitleWhereInput[] = [{ status: "PUBLISHED" }];
+/**
+ * Prisma filter for the titles matching the filters: published ones, plus the
+ * viewer's own private titles when a viewer is given (nobody else's).
+ */
+export function buildTitleWhere(f: CatalogFilters, viewerId?: string | null): Prisma.TitleWhereInput {
+  const and: Prisma.TitleWhereInput[] = [visibleTitleWhere(viewerId)];
   if (f.channel) and.push(channelWhere(f.channel));
   if (f.genre) and.push({ genres: { has: f.genre } });
   if (f.region) and.push({ countries: { has: f.region } });

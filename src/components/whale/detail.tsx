@@ -23,7 +23,7 @@ export async function DetailBody({ slug }: { slug: string }) {
   const title = await getTitleBySlug(slug, user?.id);
   if (!title) notFound();
   const [related, favorite, progress] = await Promise.all([
-    getRelated(title),
+    getRelated(title, 4, user?.id),
     user ? isFavorite(user.id, title.id) : false,
     user ? getProgressFor(user.id, title.id) : [],
   ]);

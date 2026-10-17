@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { visibleTitleWhere } from "@/server/title-access";
 import { getUser } from "@/server/session";
 
 export async function toggleFavorite(titleId: string): Promise<{ ok: boolean; favorite?: boolean; error?: string }> {
@@ -10,7 +11,10 @@ export async function toggleFavorite(titleId: string): Promise<{ ok: boolean; fa
   if (!user) return { ok: false, error: "请先登录" };
   const id = z.string().min(1).parse(titleId);
 
-  const title = await db.title.findFirst({ where: { id, status: "PUBLISHED" }, select: { id: true } });
+  const title = await db.title.findFirst({
+    where: { AND: [{ id }, visibleTitleWhere(user.id)] },
+    select: { id: true },
+  });
   if (!title) return { ok: false, error: "作品不存在" };
 
   const key = { userId_titleId: { userId: user.id, titleId: id } };

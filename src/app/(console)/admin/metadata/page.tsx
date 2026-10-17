@@ -48,14 +48,20 @@ export default async function MetadataPage({ searchParams }: PageProps<"/admin/m
   // Which results are already in the catalog (same provider ref).
   const linked = results?.results.length
     ? await db.title.findMany({
-        where: { metadataProvider: provider.id, metadataRef: { in: results.results.map((r) => refKey(r.ref)) } },
+        where: {
+          ownerUserId: null,
+          metadataProvider: provider.id,
+          metadataRef: { in: results.results.map((r) => refKey(r.ref)) },
+        },
         select: { id: true, metadataRef: true },
       })
     : [];
   const linkedBy = new Map(linked.map((t) => [t.metadataRef, t.id]));
 
   const [linkTarget, jobs, linkedCounts] = await Promise.all([
-    titleId ? db.title.findUnique({ where: { id: titleId }, select: { id: true, name: true } }) : null,
+    titleId
+      ? db.title.findFirst({ where: { id: titleId, ownerUserId: null }, select: { id: true, name: true } })
+      : null,
     db.metadataSyncJob.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
     db.title.groupBy({ by: ["metadataProvider"], where: { metadataProvider: { not: null } }, _count: true }),
   ]);

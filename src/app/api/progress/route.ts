@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { isCompleted } from "@/server/progress";
 import { getUser } from "@/server/session";
+import { visibleTitleWhere } from "@/server/title-access";
 
 const body = z.object({
   titleId: z.string().min(1),
@@ -37,7 +38,10 @@ export async function POST(request: Request) {
   if (!parsed.success) return NextResponse.json({ error: "invalid_request" }, { status: 400 });
   const { titleId, episodeId, positionSec, durationSec } = parsed.data;
 
-  const title = await db.title.findFirst({ where: { id: titleId, status: "PUBLISHED" }, select: { id: true } });
+  const title = await db.title.findFirst({
+    where: { AND: [{ id: titleId }, visibleTitleWhere(user.id)] },
+    select: { id: true },
+  });
   if (!title) return NextResponse.json({ error: "not_found" }, { status: 404 });
   if (episodeId) {
     const ep = await db.episode.findFirst({ where: { id: episodeId, season: { titleId } }, select: { id: true } });

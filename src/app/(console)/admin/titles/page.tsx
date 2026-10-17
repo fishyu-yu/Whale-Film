@@ -17,6 +17,8 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
     typeof sp.status === "string" && ["DRAFT", "PUBLISHED", "ARCHIVED"].includes(sp.status) ? sp.status : undefined;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const where: Prisma.TitleWhereInput = {
+    // Private titles belong to their owners and are not part of the administrator's catalog.
+    ownerUserId: null,
     ...(status ? { status: status as "DRAFT" | "PUBLISHED" | "ARCHIVED" } : {}),
     ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
   };

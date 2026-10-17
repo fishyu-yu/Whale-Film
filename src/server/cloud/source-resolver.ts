@@ -6,9 +6,10 @@
 // disconnected sources, unsupported formats) only decides *playable* and the
 // reason shown, never *visible*. Another user's files cannot appear here.
 // Framework-agnostic: the Prisma client is injected.
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { PrismaClient, SourceHealth } from "@/generated/prisma/client";
 import { browserSupport, SUPPORT_RANK, type BrowserSupport } from "../browser-support";
 import { getProviderDefinition } from "../providers/registry";
+import { visibleTitleWhere } from "../title-access";
 import { BLOCKED_SOURCE_STATUS, UNAVAILABLE_MESSAGES, visibleSourceWhere, type UnavailableReason } from "./access";
 
 export type SourceKind = "own" | "global";
@@ -30,6 +31,9 @@ export type ResolvedSource = {
   reasonMessage: string | null;
   /** The viewer's remembered choice for this title. */
   preferred: boolean;
+  /** Latest periodic probe of the source (informational; see ./health.ts). */
+  health: SourceHealth;
+  healthCheckedAt: string | null;
 };
 
 export type ResolvedSources =
@@ -41,7 +45,7 @@ export type ResolvedSources =
 
 export const resolutionLabel = (height: number | null) => (height ? (height >= 2160 ? "4K" : `${height}p`) : null);
 
-/** Pure ranking, exported for tests: playable first, then preferred, own before global, then quality. */
+/** Pure ranking, exported for tests: playable first, then not-DOWN, preferred, own before global, then quality. */
 export function rankSources<T extends ResolvedSource & { sourcePriority: number; filePriority: number }>(
   list: T[],
 ): T[] {
@@ -52,6 +56,8 @@ export function rankSources<T extends ResolvedSource & { sourcePriority: number;
       const y = b.s;
       return (
         Number(y.playable) - Number(x.playable) ||
+        // Only a source that failed its probes is demoted; UNKNOWN / DEGRADED keep their place.
+        Number(x.health === "DOWN") - Number(y.health === "DOWN") ||
         Number(y.preferred) - Number(x.preferred) ||
         (x.kind === y.kind ? 0 : x.kind === "own" ? -1 : 1) ||
         SUPPORT_RANK[x.support] - SUPPORT_RANK[y.support] ||
@@ -69,7 +75,8 @@ export async function resolveSources(
   input: { userId?: string | null; titleId: string; episodeId?: string | null },
 ): Promise<ResolvedSources> {
   const title = await db.title.findFirst({
-    where: { id: input.titleId, status: "PUBLISHED" },
+    // A private title resolves only for its owner.
+    where: { AND: [{ id: input.titleId }, visibleTitleWhere(input.userId)] },
     select: { id: true, type: true, rightsStatus: true, rightsExpiresAt: true },
   });
   if (!title) return { title: null };
@@ -96,6 +103,8 @@ export async function resolveSources(
           enabled: true,
           status: true,
           priority: true,
+          health: true,
+          healthCheckedAt: true,
           preferences: userId ? { where: { userId, titleId: title.id }, select: { sourceId: true } } : false,
         },
       },
@@ -137,6 +146,8 @@ export async function resolveSources(
       reason,
       reasonMessage: reason ? UNAVAILABLE_MESSAGES[reason] : null,
       preferred: Array.isArray(f.source.preferences) && f.source.preferences.length > 0,
+      health: f.source.health,
+      healthCheckedAt: f.source.healthCheckedAt ? f.source.healthCheckedAt.toISOString() : null,
       sourcePriority: f.source.priority,
       filePriority: f.priority,
     };
