@@ -112,3 +112,11 @@
 - LunaTV 当前 LICENSE 文件原文（未纳入，不影响本项目）。
 - 夸克官方是否提供第三方开放平台及其条款（需运营方向夸克官方书面确认）。
 - TMDB 商业使用协议（如需接入）。
+
+## 8. 补充：映集前端合并（2026-10-17）
+
+所有者提供了自己的前端仓库 fishyu-yu/Whale-Film（GPL-3.0），由 OpenAI Sites 生成的静态站，基于 [Abyss](https://github.com/AumGupta/abyss-jellyfin)（MIT，Om Gupta）主题。处理方式：
+
+- 以 Git 合并方式引入并保留历史；所有者决定整个项目改用 GPL-3.0-only。现有依赖均与 GPLv3 兼容。
+- 样式文件原样复用；页面逻辑（原生 JS）改写为 React，以接入数据库、账户与播放。
+- 海报等图片由所有者声明已获授权，记录在 docs/LICENSE_COMPLIANCE.md。

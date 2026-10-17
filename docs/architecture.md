@@ -15,26 +15,29 @@ CineFlow 是一个 Next.js 16 单体应用（App Router，开启 Cache Component
 
 ## 目录
 
-| 路径                                               | 内容                                                            | 来源                                         |
-| -------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| `src/app/`                                         | 路由：前台页面、`/admin` 后台、`/api/*` 路由                    | 自研                                         |
-| `src/app/admin/actions.ts`                         | 后台全部 Server Actions（每个都重新校验管理员身份并写审计日志） | 自研                                         |
-| `src/components/ui/`                               | shadcn/ui 组件                                                  | CLI 生成，未修改                             |
-| `src/components/{site,catalog,player,admin,auth}/` | 业务组件                                                        | 自研                                         |
-| `src/lib/auth.ts`、`auth-client.ts`                | Better Auth 配置                                                | 配置                                         |
-| `src/lib/db.ts`                                    | Prisma 客户端单例（pg 适配器）                                  | 配置                                         |
-| `src/server/session.ts`                            | 数据访问层：`getUser` / `requireUser` / `requireAdmin`          | 自研                                         |
-| `src/server/catalog.ts`                            | 前台查询（仅 PUBLISHED）                                        | 自研                                         |
-| `src/server/providers/`                            | Provider 契约、Demo / S3 / Quark 实现、注册表                   | 自研（S3 基于 AWS SDK）                      |
-| `src/server/sync-core.ts`、`media-parse.ts`        | 文件索引同步与自动匹配                                          | 自研（解析基于 @ctrl/video-filename-parser） |
-| `src/server/playback.ts`、`crypto.ts`              | 播放授权与令牌、凭证加密                                        | 自研（基于 node:crypto）                     |
-| `prisma/`                                          | 模型、迁移、种子、演示目录                                      | 模型部分由 Better Auth CLI 生成              |
-| `tests/e2e/`、`src/**/__tests__/`                  | Playwright 与 Vitest 测试                                       | 自研                                         |
+| 路径                                                     | 内容                                                                                                     | 来源                                         |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `src/app/(site)/`                                        | 前台路由（映集设计，根布局只加载映集样式）；`@modal/(.)title` 拦截路由实现详情弹窗                       | 自研（界面来自映集前端）                     |
+| `src/app/(console)/admin/`、`actions.ts`                 | 管理后台（Tailwind + shadcn/ui 根布局）与全部后台 Server Actions（每个都重新校验管理员身份并写审计日志） | 自研                                         |
+| `src/components/ui/`                                     | shadcn/ui 组件                                                                                           | CLI 生成，未修改                             |
+| `src/components/whale/`、`player/`、`admin/`、`console/` | 前台组件（对应原 `app.js`）、播放器、后台组件                                                            | 自研                                         |
+| `src/styles/abyss/`、`src/styles/site/`                  | Abyss 主题（MIT）与映集样式（原样保留），`bridge.css` 为 CineFlow 适配                                   | 映集前端 / 自研                              |
+| `src/app/api/v1/catalog`、`api/poster`                   | 原 catalog.json 格式的片库接口、自动生成封面                                                             | 自研                                         |
+| `src/server/catalog-filters.ts`                          | 频道、筛选、排序、相关推荐与 catalog.json 映射（纯函数，有单元测试）                                     | 自研                                         |
+| `src/lib/auth.ts`、`auth-client.ts`                      | Better Auth 配置                                                                                         | 配置                                         |
+| `src/lib/db.ts`                                          | Prisma 客户端单例（pg 适配器）                                                                           | 配置                                         |
+| `src/server/session.ts`                                  | 数据访问层：`getUser` / `requireUser` / `requireAdmin`                                                   | 自研                                         |
+| `src/server/catalog.ts`                                  | 前台查询（仅 PUBLISHED）                                                                                 | 自研                                         |
+| `src/server/providers/`                                  | Provider 契约、Demo / S3 / Quark 实现、注册表                                                            | 自研（S3 基于 AWS SDK）                      |
+| `src/server/sync-core.ts`、`media-parse.ts`              | 文件索引同步与自动匹配                                                                                   | 自研（解析基于 @ctrl/video-filename-parser） |
+| `src/server/playback.ts`、`crypto.ts`                    | 播放授权与令牌、凭证加密                                                                                 | 自研（基于 node:crypto）                     |
+| `prisma/`                                                | 模型、迁移、种子、演示目录                                                                               | 模型部分由 Better Auth CLI 生成              |
+| `tests/e2e/`、`src/**/__tests__/`                        | Playwright 与 Vitest 测试                                                                                | 自研                                         |
 
 ## 数据模型
 
 - Better Auth：`user`（含 `role`、`banned`）、`session`、`account`、`verification`。
-- 影视：`Title`（MOVIE / SERIES，`isAnime`，`status` = DRAFT / PUBLISHED / ARCHIVED，`metadataSource`，`credit` 版权说明）→ `Season` → `Episode`。
+- 影视：`Title`（MOVIE / SERIES，`isAnime`，国家、语言、导演、海报 / 背景 / Logo、精选排序 `sortOrder`、首页轮播 `featured`、资料来源、导入用 `externalId`，`status` = DRAFT / PUBLISHED / ARCHIVED，`metadataSource`，`credit` 版权说明）→ `Season` → `Episode`。
 - 媒体：`MediaSource`（provider id、非敏感 `config`、AES-256-GCM 加密的 `secrets`、`rootPath`、状态）→ `MediaFile`（`fileKey`、`parsed` 解析结果、`missing`、映射到 `titleId` 或 `episodeId`、`priority`）。
 - 运营：`SyncJob`、`AuditLog`。
 - 观众：`Favorite`、`WatchProgress`（`mediaKey` = 剧集 id 或 `movie`，保证唯一键非空）。
@@ -70,4 +73,4 @@ CineFlow 是一个 Next.js 16 单体应用（App Router，开启 Cache Component
 
 ## 关于 Cache Components
 
-保留脚手架默认开启的 `cacheComponents`。几乎所有页面都需要按请求读取会话或数据库，因此它们在 `loading.tsx` 的 Suspense 边界后流式输出；导航组件中的 `usePathname()` 也放在 Suspense 中。开发期的“即时导航”校验改为按需开启（`experimental.instantInsights.validationLevel = "manual-warning"`）。
+保留脚手架默认开启的 `cacheComponents`。应用有两个根布局（`(site)` 与 `(console)`），因此启用了 `experimental.globalNotFound`。几乎所有页面都需要按请求读取会话或数据库，因此它们在 `loading.tsx` 的 Suspense 边界后流式输出；导航组件中的 `usePathname()` 也放在 Suspense 中。开发期的“即时导航”校验改为按需开启（`experimental.instantInsights.validationLevel = "manual-warning"`）。

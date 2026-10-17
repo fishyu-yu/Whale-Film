@@ -19,6 +19,17 @@
 - 🟡 Docker Compose（Postgres + migrate + app + Caddy HTTPS）：已编写；开发机无 Docker，未在本机运行 `docker compose up`
 - 🟡 S3Provider：契约测试通过（mock SDK）；未连接真实存储桶验证
 
+## 已完成（v0.2.0，映集前端合并）
+
+- ✅ 合并 fishyu-yu/Whale-Film（保留 Git 历史），项目许可证改为 GPL-3.0-only
+- ✅ 映集界面改写为 Next.js 页面：Spotlight 首页与横排、片库筛选 / 排序 / 实时搜索、详情弹窗（拦截路由）、观影历史、收藏、登录注册、播放页、关于 / 开源组件 / 资料来源
+- ✅ 前台与后台分为两个根布局，映集 CSS 原样保留，适配写在 bridge.css
+- ✅ 数据模型新增国家、语言、导演、Logo、精选排序、首页轮播、资料来源、外部 ID；种子导入 54 部映集片库
+- ✅ 后台作品表单支持新字段与站内图片路径
+- ✅ `/api/v1/catalog`（原 catalog.json 格式）与 `/api/poster/[slug]` 自动生成封面
+- ✅ 测试：50 个单元测试；16 个端到端测试在 dev 服务器与生产 standalone 构建（本地 Prisma Postgres，连续两轮）上通过
+- ✅ 修复：`prisma dev` 空闲连接被关闭导致的 P1017（`DATABASE_IDLE_TIMEOUT_MS`）；E2E 清理现在会验证测试作品已删除
+
 ## 受外部授权限制
 
 - ⛔ QuarkProvider：需要夸克官方的开放平台授权与正式 API 文档（服务器访问、在线播放、多用户共享、商业分发、公众访问五项均需书面确认）。在此之前保持 UNSUPPORTED。
@@ -26,7 +37,9 @@
 
 ## 待办
 
-- ⬜ 确定本项目自身的许可证并添加 `LICENSE`（所有者决定）
+- ⬜ 为映集片库 54 部作品上传有授权的片源（目前只有资料与图片）
+- ⬜ 运营前由运营方确认 TMDB / Cinemeta / TVmaze / Wikipedia 资料与图片的使用条款
+- ⬜ 首页轮播顺序独立于精选排序（原前端为固定的 heroTitles 列表）
 - ⬜ 用真实 S3 兼容存储（如 Cloudflare R2）做端到端验证，并补充 CORS 配置示例
 - ⬜ 在目标服务器上执行 `docker compose up` 的首次部署验证
 - ⬜ 邮箱验证与找回密码（Better Auth 支持，需要配置邮件发送服务）
