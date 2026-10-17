@@ -1,9 +1,16 @@
 import { z } from "zod";
 import { DEMO_FILES, type DemoFile } from "./demo-files";
-import { ProviderError, type MediaProvider, type ProviderDefinition, type ProviderFile } from "./types";
+import { folderOf, ProviderError, type MediaProvider, type ProviderDefinition, type ProviderFile } from "./types";
 
 function toProviderFile(f: DemoFile): ProviderFile {
-  return { key: f.path, name: f.path.split("/").pop()!, path: f.path, size: f.size, mimeType: f.mimeType };
+  return {
+    key: f.path,
+    name: f.path.split("/").pop()!,
+    path: f.path,
+    size: f.size,
+    mimeType: f.mimeType,
+    folderId: folderOf(f.path),
+  };
 }
 
 function within(path: string, root: string) {
@@ -21,6 +28,7 @@ export const demoProvider: ProviderDefinition<Record<string, never>, Record<stri
     playback: true,
     expiringUrls: false,
     requiresCredentials: false,
+    authorization: "none",
   },
   fields: [],
   configSchema: z.object({}).strict() as z.ZodType<Record<string, never>>,
@@ -34,9 +42,14 @@ export const demoProvider: ProviderDefinition<Record<string, never>, Record<stri
       },
       async listFiles(options) {
         const base = [rootPath, options?.path ?? ""].filter(Boolean).join("/");
-        return DEMO_FILES.filter((f) => within(f.path, base))
+        const all = DEMO_FILES.filter((f) => within(f.path, base))
           .filter((f) => options?.recursive !== false || !f.path.slice(base.length + 1).includes("/"))
           .map(toProviderFile);
+        // Cursor = offset into the stable list.
+        const start = Number(options?.cursor ?? 0) || 0;
+        const size = Math.max(1, options?.pageSize ?? 500);
+        const end = start + size;
+        return { files: all.slice(start, end), nextCursor: end < all.length ? String(end) : null };
       },
       async getFileInfo(key) {
         const f = files().find((x) => x.path === key);

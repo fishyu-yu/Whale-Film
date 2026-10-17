@@ -15,6 +15,7 @@ import {
   type ProviderContext,
   type ProviderDefinition,
   type ProviderFile,
+  folderOf,
 } from "./types";
 
 // S3-compatible object storage (AWS S3, Cloudflare R2, Backblaze B2, Wasabi,
@@ -40,7 +41,7 @@ const secretsSchema = z.object({
 type S3Config = z.infer<typeof configSchema>;
 type S3Secrets = z.infer<typeof secretsSchema>;
 
-const MAX_LIST = 10_000;
+const MAX_KEYS = 1000;
 
 function normalizePrefix(...parts: string[]) {
   const joined = parts
@@ -60,6 +61,7 @@ export const s3Provider: ProviderDefinition<S3Config, S3Secrets> = {
     playback: true,
     expiringUrls: true,
     requiresCredentials: true,
+    authorization: "credentials",
     note: "HLS playback from a different origin needs a CORS rule on the bucket allowing GET from this site.",
   },
   fields: [
@@ -102,6 +104,7 @@ export function createS3MediaProvider(
     size,
     mimeType: mimeFromName(key),
     modifiedAt,
+    folderId: folderOf(key),
   });
 
   const wrap = (err: unknown): never => {
@@ -130,28 +133,26 @@ export function createS3MediaProvider(
     },
     async listFiles(options) {
       const prefix = normalizePrefix(rootPath, options?.path ?? "");
-      const out: ProviderFile[] = [];
-      let token: string | undefined;
+      // One ListObjectsV2 call per page; the continuation token is the cursor.
       try {
-        do {
-          const res: ListObjectsV2CommandOutput = await s3.send(
-            new ListObjectsV2Command({
-              Bucket: config.bucket,
-              Prefix: prefix,
-              ContinuationToken: token,
-              Delimiter: options?.recursive === false ? "/" : undefined,
-            }),
-          );
-          for (const obj of res.Contents ?? []) {
-            if (!obj.Key || obj.Key.endsWith("/") || !mimeFromName(obj.Key)) continue;
-            out.push(toFile(obj.Key, obj.Size, obj.LastModified));
-          }
-          token = res.IsTruncated ? res.NextContinuationToken : undefined;
-        } while (token && out.length < MAX_LIST);
+        const res: ListObjectsV2CommandOutput = await s3.send(
+          new ListObjectsV2Command({
+            Bucket: config.bucket,
+            Prefix: prefix,
+            ContinuationToken: options?.cursor,
+            MaxKeys: Math.min(MAX_KEYS, Math.max(1, options?.pageSize ?? MAX_KEYS)),
+            Delimiter: options?.recursive === false ? "/" : undefined,
+          }),
+        );
+        const files: ProviderFile[] = [];
+        for (const obj of res.Contents ?? []) {
+          if (!obj.Key || obj.Key.endsWith("/") || !mimeFromName(obj.Key)) continue;
+          files.push(toFile(obj.Key, obj.Size, obj.LastModified));
+        }
+        return { files, nextCursor: res.IsTruncated ? (res.NextContinuationToken ?? null) : null };
       } catch (err) {
-        wrap(err);
+        return wrap(err);
       }
-      return out;
     },
     async getFileInfo(key) {
       if (!key.startsWith(rootPrefix)) return null;

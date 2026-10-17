@@ -238,6 +238,8 @@ enum SourceStatus {
   ERROR
   UNSUPPORTED
   DISCONNECTED
+  // The provider needs an official authorisation (API agreement / OAuth app) first.
+  AUTHORIZATION_REQUIRED
 }
 
 model MediaSource {

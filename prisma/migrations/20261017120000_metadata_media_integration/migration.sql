@@ -2,6 +2,9 @@
 -- resumable sync jobs and playback sessions. Additive only: no column or table
 -- is dropped and existing rows keep their values.
 
+-- AlterEnum
+ALTER TYPE "SourceStatus" ADD VALUE 'AUTHORIZATION_REQUIRED';
+
 -- CreateEnum
 CREATE TYPE "RightsStatus" AS ENUM ('UNSPECIFIED', 'CLEARED', 'RESTRICTED');
 

@@ -6,13 +6,14 @@ import { DEMO_FILES } from "../demo-files";
 import { quarkProvider } from "../quark";
 import { getProviderDefinition, instantiateProvider, PROVIDERS } from "../registry";
 import { createS3MediaProvider } from "../s3";
-import { ProviderError, type MediaProvider } from "../types";
+import { listAllFiles, ProviderError, type MediaProvider } from "../types";
 
 // Every registered provider must expose the full contract.
 describe.each(PROVIDERS.map((p) => [p.id, p] as const))("provider %s: shape", (_id, def) => {
   it("declares capabilities and schemas", () => {
     expect(typeof def.displayName).toBe("string");
     expect(def.capabilities).toHaveProperty("supported");
+    expect(["none", "credentials", "oauth"]).toContain(def.capabilities.authorization);
     expect(def.configSchema).toBeDefined();
     expect(def.secretsSchema).toBeDefined();
   });
@@ -47,24 +48,41 @@ describe("DemoProvider", () => {
   });
 
   it("lists all demo files recursively", async () => {
-    const files = await demo.listFiles({ recursive: true });
+    const files = await listAllFiles(demo, { recursive: true });
     expect(files).toHaveLength(DEMO_FILES.length);
-    expect(files.every((f) => f.key && f.name && f.mimeType)).toBe(true);
+    expect(files.every((f) => f.key && f.name && f.mimeType && f.folderId !== undefined)).toBe(true);
   });
 
   it("honours the root path", async () => {
     const shows = demoProvider.create({ config: {}, secrets: {}, rootPath: "Shows" });
-    const files = await shows.listFiles();
+    const files = await listAllFiles(shows);
     expect(files.length).toBe(3);
     expect(files.every((f) => f.path.startsWith("Shows/"))).toBe(true);
   });
 
   it("returns playback sources and errors for unknown keys", async () => {
-    const [first] = await demo.listFiles();
+    const [first] = (await demo.listFiles()).files;
     const src = await demo.getPlaybackSource(first.key, { ttlSec: 60 });
     expect(src.url).toMatch(/^https:\/\//);
     await expect(demo.getPlaybackSource("nope", { ttlSec: 60 })).rejects.toBeInstanceOf(ProviderError);
     expect(await demo.getFileInfo("nope")).toBeNull();
+  });
+
+  it("pages with an opaque cursor without gaps or duplicates", async () => {
+    const first = await demo.listFiles({ pageSize: 5 });
+    expect(first.files).toHaveLength(5);
+    expect(first.nextCursor).toBeTruthy();
+    const keys = new Set<string>();
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const page = await demo.listFiles({ pageSize: 5, cursor });
+      page.files.forEach((f) => keys.add(f.key));
+      cursor = page.nextCursor ?? undefined;
+      pages++;
+    } while (cursor);
+    expect(pages).toBe(Math.ceil(DEMO_FILES.length / 5));
+    expect(keys.size).toBe(DEMO_FILES.length);
   });
 
   it("only uses https sources", () => {
@@ -108,9 +126,20 @@ describe("S3Provider (mocked AWS SDK)", () => {
         IsTruncated: false,
         Contents: [{ Key: "library/b/Show.S01E01.mkv", Size: 20 }, { Key: "library/b/" }],
       });
-    const files = await make().listFiles({ recursive: true });
+    const provider = make();
+    const first = await provider.listFiles({ recursive: true });
+    expect(first.nextCursor).toBe("t1");
+    expect(first.files.map((f) => f.path)).toEqual(["a/Movie.2001.mp4"]);
+    const second = await provider.listFiles({ recursive: true, cursor: "t1" });
+    expect(second.nextCursor).toBeNull();
+    const files = await listAllFiles(make(), { recursive: true });
     expect(files.map((f) => f.path)).toEqual(["a/Movie.2001.mp4", "b/Show.S01E01.mkv"]);
-    expect(files[0]).toMatchObject({ key: "library/a/Movie.2001.mp4", size: 10, mimeType: "video/mp4" });
+    expect(files[0]).toMatchObject({
+      key: "library/a/Movie.2001.mp4",
+      size: 10,
+      mimeType: "video/mp4",
+      folderId: "library/a",
+    });
   });
 
   it("returns null file info for missing objects and for keys outside the root", async () => {
@@ -137,14 +166,28 @@ describe("S3Provider (mocked AWS SDK)", () => {
 describe("QuarkProvider", () => {
   const quark = quarkProvider.create({ config: {}, secrets: {}, rootPath: "" });
 
-  it("is declared unsupported", () => {
-    expect(quark.getCapabilities().supported).toBe(false);
+  it("is declared unsupported until an official authorisation exists", () => {
+    expect(quark.getCapabilities()).toMatchObject({
+      supported: false,
+      listFiles: false,
+      playback: false,
+      authorizationRequired: true,
+    });
+    expect(quarkProvider.fields).toEqual([]);
+    expect(quarkProvider.oauth).toBeUndefined();
   });
 
   it("reports unsupported on validation and refuses file access", async () => {
-    expect(await quark.validateConnection()).toMatchObject({ ok: false, unsupported: true });
-    await expect(quark.listFiles()).rejects.toMatchObject({ code: "UNSUPPORTED" });
-    await expect(quark.getPlaybackSource("x", { ttlSec: 60 })).rejects.toMatchObject({ code: "UNSUPPORTED" });
+    expect(await quark.validateConnection()).toMatchObject({
+      ok: false,
+      unsupported: true,
+      authorizationRequired: true,
+    });
+    await expect(quark.listFiles()).rejects.toMatchObject({ code: "AUTHORIZATION_REQUIRED" });
+    await expect(quark.getFileInfo("x")).rejects.toMatchObject({ code: "AUTHORIZATION_REQUIRED" });
+    await expect(quark.getPlaybackSource("x", { ttlSec: 60 })).rejects.toMatchObject({
+      code: "AUTHORIZATION_REQUIRED",
+    });
   });
 });
 
