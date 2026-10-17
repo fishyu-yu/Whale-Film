@@ -3,6 +3,7 @@
 // (frontend/prototype/app.js): channel, region, genre, "before year",
 // language, multi-word search and curated/newest/oldest/title sorting.
 import type { Prisma } from "@/generated/prisma/client";
+import { sizedImage } from "./metadata/images";
 
 export type Channel = "movie" | "tv" | "anime";
 export type SortKey = "curated" | "newest" | "oldest" | "title";
@@ -148,9 +149,17 @@ export function relatedTitles<T extends Relatable>(title: Relatable, pool: T[], 
     .map((x) => x.t);
 }
 
-/** Poster URL with a generated fallback, so every card has artwork. */
-export function posterFor(t: { slug: string; posterUrl: string | null }): string {
-  return t.posterUrl || `/api/poster/${encodeURIComponent(t.slug)}`;
+/** Generated cover, used when a title has no artwork or its image fails to load. */
+export function generatedPoster(t: { slug: string }): string {
+  return `/api/poster/${encodeURIComponent(t.slug)}`;
+}
+
+/** Poster URL with a generated fallback, so every card has artwork. TMDB images are resized per scenario. */
+export function posterFor(
+  t: { slug: string; posterUrl: string | null },
+  variant: "poster-list" | "poster-detail" | "poster-thumb" = "poster-list",
+): string {
+  return sizedImage(t.posterUrl, variant) || generatedPoster(t);
 }
 
 export type CatalogItem = {

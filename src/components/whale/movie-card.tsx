@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { CHANNEL_NAMES, channelOf, posterFor } from "@/server/catalog-filters";
+import { CHANNEL_NAMES, channelOf, generatedPoster, posterFor } from "@/server/catalog-filters";
 import type { TitleCard } from "@/server/catalog";
+import { FallbackImg } from "./fallback-img";
 
 // Port of movieCard() from frontend/prototype/app.js. Opening a card goes to
 // /title/[slug], which the (site)/@modal slot intercepts and shows as a dialog.
@@ -26,8 +27,14 @@ export function MovieCard({
         aria-label={`查看${title.name}详情`}
       >
         {/* Artwork is admin-provided and arbitrary, so next/image remote patterns can't be fixed upfront. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={posterFor(title)} alt={`${title.name}海报`} loading="lazy" width={400} height={600} />
+        <FallbackImg
+          src={posterFor(title, "poster-list")}
+          fallback={generatedPoster(title)}
+          alt={`${title.name}海报`}
+          loading="lazy"
+          width={400}
+          height={600}
+        />
         <span className="poster-index">{String(index + 1).padStart(2, "0")}</span>
         {watched && (
           <span className="watched-badge" title="已看过">

@@ -52,7 +52,15 @@ export function Spotlight({ items }: { items: SpotlightItem[] }) {
     <section className="spotlight" aria-label="精选电影" id="spotlight">
       <div id="backdrop" className="loaded">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img id="backdrop-img" src={current.backdropUrl || FALLBACK_BACKDROP} alt="" fetchPriority="high" />
+        <img
+          id="backdrop-img"
+          src={current.backdropUrl || FALLBACK_BACKDROP}
+          alt=""
+          fetchPriority="high"
+          onError={(e) => {
+            if (!e.currentTarget.src.endsWith(FALLBACK_BACKDROP)) e.currentTarget.src = FALLBACK_BACKDROP;
+          }}
+        />
       </div>
       <div className="hero-shade" />
       <div id="content" className="visible">

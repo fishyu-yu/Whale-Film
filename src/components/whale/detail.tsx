@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getProgressFor, getRelated, getTitleBySlug, isFavorite, isPlayable } from "@/server/catalog";
-import { posterFor } from "@/server/catalog-filters";
+import { generatedPoster, posterFor } from "@/server/catalog-filters";
+import { sizedImage } from "@/server/metadata/images";
 import { getUser } from "@/server/session";
+import { FallbackImg } from "./fallback-img";
 import { FavoriteButton } from "./favorite-button";
 
 function safeSource(url: string | null): string | null {
@@ -31,18 +33,25 @@ export async function DetailBody({ slug }: { slug: string }) {
   const pills = [title.year, ...title.genres, title.runtimeMin ? `${title.runtimeMin} 分钟` : null].filter(Boolean);
   const source = safeSource(title.sourceUrl);
   const episodes = title.seasons.flatMap((s) => s.episodes.map((e) => ({ ...e, season: s.number })));
+  const cast = (Array.isArray(title.cast) ? (title.cast as { name: string }[]) : []).slice(0, 5);
 
   return (
     <div id="detail-body">
       {title.backdropUrl && (
         <div className="detail-backdrop">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={title.backdropUrl} alt="" />
+          <img src={sizedImage(title.backdropUrl, "backdrop")} alt="" />
         </div>
       )}
       <div className="detail-layout">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="detail-poster" src={posterFor(title)} alt={`${title.name}海报`} width={400} height={600} />
+        <FallbackImg
+          className="detail-poster"
+          src={posterFor(title, "poster-detail")}
+          fallback={generatedPoster(title)}
+          alt={`${title.name}海报`}
+          width={400}
+          height={600}
+        />
         <div className="detail-copy">
           <p className="detail-kicker">THE FILM COLLECTION · {String(title.sortOrder + 1).padStart(2, "0")}</p>
           <h2 id="detail-title">{title.name}</h2>
@@ -76,6 +85,11 @@ export async function DetailBody({ slug }: { slug: string }) {
           <div className="detail-language">
             <span>原始主要语言</span> {title.language || "未收录"}
           </div>
+          {cast.length > 0 && (
+            <div className="detail-language">
+              <span>主演</span> {cast.map((c) => c.name).join(" / ")}
+            </div>
+          )}
           <div className="watch-actions">
             {playable ? (
               <Link className="btn btn-play" id="play-btn" href={`/watch/${title.slug}`} prefetch={false}>
@@ -159,8 +173,14 @@ export async function DetailBody({ slug }: { slug: string }) {
           <div className="related-grid">
             {related.map((r) => (
               <Link key={r.id} className="related-card" href={`/title/${r.slug}`} prefetch={false} replace>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={posterFor(r)} alt={`${r.name}海报`} loading="lazy" width={44} height={66} />
+                <FallbackImg
+                  src={posterFor(r, "poster-thumb")}
+                  fallback={generatedPoster(r)}
+                  alt={`${r.name}海报`}
+                  loading="lazy"
+                  width={44}
+                  height={66}
+                />
                 <span>
                   <strong>{r.name}</strong>
                   <small>

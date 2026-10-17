@@ -11,6 +11,10 @@ export default async function CreditsPage() {
     select: { id: true, name: true, originalName: true, credit: true, sourceName: true, sourceUrl: true },
   });
   const demo = DEMO_FILES.filter((f) => f.license !== "n/a");
+  const tmdbTitles = await db.title.count({ where: { status: "PUBLISHED", metadataProvider: "tmdb" } });
+  // TMDB requires its logo next to the notice; the operator downloads the official
+  // file from themoviedb.org/about/logos-attribution and points this at it.
+  const logo = process.env.TMDB_ATTRIBUTION_LOGO || null;
 
   return (
     <section className="library prose-page" aria-labelledby="library-title">
@@ -24,6 +28,29 @@ export default async function CreditsPage() {
         </div>
       </div>
       <div className="prose">
+        <h3>TMDB</h3>
+        <p>
+          {logo && (
+            // Official TMDB logo supplied by the operator (TMDB_ATTRIBUTION_LOGO), shown smaller than the site logo.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logo}
+              alt="TMDB"
+              height={16}
+              style={{ height: 16, width: "auto", verticalAlign: "middle", marginRight: 8 }}
+            />
+          )}
+          本站部分影视资料{tmdbTitles > 0 ? `（${tmdbTitles} 部作品）` : ""}来自{" "}
+          <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">
+            The Movie Database (TMDB)
+          </a>
+          。本站使用 TMDB 及其 API，但未获得 TMDB 的认可、认证或其他形式的批准，也不由 TMDB 运营。
+        </p>
+        <p lang="en">
+          <small>
+            This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+          </small>
+        </p>
         <h3>影视资料与海报</h3>
         <p>
           片库资料整理自 TMDB、Cinemeta、TVmaze 与 Wikipedia

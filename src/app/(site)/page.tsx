@@ -4,6 +4,7 @@ import { MovieCard } from "@/components/whale/movie-card";
 import { Shelf } from "@/components/whale/shelf";
 import { Spotlight } from "@/components/whale/spotlight";
 import { getHistory, getSpotlight, getWatchedIds, listShelf } from "@/server/catalog";
+import { sizedImage } from "@/server/metadata/images";
 import { getUser } from "@/server/session";
 
 // 映集 home ("discover" view): spotlight + shelves.
@@ -19,7 +20,9 @@ export default async function HomePage() {
     <>
       {/* Marker for bridge.css: the header floats over the spotlight on the home page. */}
       <span className="page-home" hidden />
-      {spotlight.length > 0 && <Spotlight items={spotlight} />}
+      {spotlight.length > 0 && (
+        <Spotlight items={spotlight.map((t) => ({ ...t, backdropUrl: sizedImage(t.backdropUrl, "backdrop") }))} />
+      )}
       <section id="home-shelves" className="home-shelves" aria-label="影视海报列表">
         <Suspense fallback={null}>
           <HistoryShelf />
