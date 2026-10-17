@@ -8,3 +8,11 @@ THIRD_PARTY_NOTICES.md
 test-results
 playwright-report
 docs/THIRD_PARTY_LICENSES.md
+
+# 映集 frontend styles are kept byte-for-byte as delivered
+src/styles/abyss
+src/styles/site/app.css
+src/styles/site/catalog.css
+src/styles/site/cinema.css
+frontend/prototype
+prisma/whale-catalog.json

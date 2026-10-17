@@ -108,7 +108,11 @@ export function isPlayable(t: TitleDetail): boolean {
 
 export async function getRelated(t: { id: string; genres: string[]; director: string | null }, take = 4) {
   const pool = await db.title.findMany({
-    where: { status: "PUBLISHED", id: { not: t.id }, OR: [{ genres: { hasSome: t.genres } }, { director: t.director }] },
+    where: {
+      status: "PUBLISHED",
+      id: { not: t.id },
+      OR: [{ genres: { hasSome: t.genres } }, { director: t.director }],
+    },
     select: cardSelect,
     take: 200,
   });

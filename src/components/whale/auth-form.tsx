@@ -33,12 +33,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       setError(res.error.message ?? (mode === "login" ? "邮箱或密码错误" : "注册失败"));
       return;
     }
-    // The console (/admin) has its own root layout and needs a full page load.
-    if (next.startsWith("/admin")) window.location.assign(next);
-    else {
-      router.push(next);
-      router.refresh();
-    }
+    router.push(next);
+    router.refresh();
   }
 
   const other = mode === "login" ? "/register" : "/login";
@@ -51,7 +47,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {mode === "login" ? "登录映集" : "创建账户"}
           <span className="heading-dot">.</span>
         </h1>
-        <p className="auth-lead">{mode === "login" ? "登录后即可观看、收藏和续播。" : "免费注册，无需绑定任何网盘。"}</p>
+        <p className="auth-lead">
+          {mode === "login" ? "登录后即可观看、收藏和续播。" : "免费注册，无需绑定任何网盘。"}
+        </p>
         {mode === "register" && (
           <label className="auth-field">
             <span>昵称</span>

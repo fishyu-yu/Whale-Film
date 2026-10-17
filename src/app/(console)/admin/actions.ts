@@ -29,6 +29,21 @@ const optStr = (fd: FormData, k: string) => str(fd, k) || null;
 
 // ---------------------------------------------------------------- titles
 
+// Artwork may be an https URL or a path under public/ (e.g. /media/x.jpg).
+const imageRef = z
+  .string()
+  .max(2000)
+  .refine(
+    (v) => v.startsWith("https://") || (v.startsWith("/") && !v.startsWith("//")),
+    "图片地址需为 https 链接或以 / 开头的站内路径",
+  )
+  .nullable();
+const listOf = (fd: FormData, k: string) =>
+  str(fd, k)
+    .split(/[,，、]/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+
 const titleSchema = z.object({
   name: z.string().min(1, "请填写名称").max(200),
   originalName: z.string().max(200).nullable(),
@@ -38,8 +53,19 @@ const titleSchema = z.object({
   runtimeMin: z.number().int().min(1).max(1000).nullable(),
   overview: z.string().max(5000).nullable(),
   genres: z.array(z.string().min(1).max(40)).max(20),
-  posterUrl: z.url().max(2000).nullable(),
-  backdropUrl: z.url().max(2000).nullable(),
+  countries: z.array(z.string().min(1).max(40)).max(20),
+  language: z.string().max(40).nullable(),
+  director: z.string().max(200).nullable(),
+  posterUrl: imageRef,
+  backdropUrl: imageRef,
+  logoUrl: imageRef,
+  sortOrder: z.number().int().min(0).max(1_000_000),
+  featured: z.boolean(),
+  sourceName: z.string().max(200).nullable(),
+  sourceUrl: z
+    .url({ protocol: /^https$/ })
+    .max(2000)
+    .nullable(),
   credit: z.string().max(1000).nullable(),
 });
 
@@ -53,12 +79,17 @@ function readTitle(fd: FormData) {
     year: num("year"),
     runtimeMin: num("runtimeMin"),
     overview: optStr(fd, "overview"),
-    genres: str(fd, "genres")
-      .split(/[,，、]/)
-      .map((g) => g.trim())
-      .filter(Boolean),
+    genres: listOf(fd, "genres"),
+    countries: listOf(fd, "countries"),
+    language: optStr(fd, "language"),
+    director: optStr(fd, "director"),
     posterUrl: optStr(fd, "posterUrl"),
     backdropUrl: optStr(fd, "backdropUrl"),
+    logoUrl: optStr(fd, "logoUrl"),
+    sortOrder: num("sortOrder") ?? 0,
+    featured: fd.get("featured") === "on",
+    sourceName: optStr(fd, "sourceName"),
+    sourceUrl: optStr(fd, "sourceUrl"),
     credit: optStr(fd, "credit"),
   });
 }

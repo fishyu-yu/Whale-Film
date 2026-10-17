@@ -1,7 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import type { Prisma } from "@/generated/prisma/client";
-import { mapFile } from "@/app/admin/actions";
+import { mapFile } from "@/app/(console)/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { PageHeader } from "@/components/admin/page-header";
 import { SubmitButton } from "@/components/admin/submit-button";

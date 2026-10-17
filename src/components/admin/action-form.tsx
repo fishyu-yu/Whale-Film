@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, type ReactNode } from "react";
 import { toast } from "sonner";
-import type { ActionState } from "@/app/admin/actions";
+import type { ActionState } from "@/app/(console)/admin/actions";
 
 // Wraps a server action of shape (prevState, formData) => ActionState and
 // reports the result as a toast.

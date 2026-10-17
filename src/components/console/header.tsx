@@ -12,10 +12,9 @@ export function ConsoleHeader() {
           映集 <span className="text-sm font-normal text-muted-foreground">管理后台</span>
         </Link>
         <div className="ml-auto flex items-center gap-3">
-          {/* Different root layout: a plain anchor gives the expected full page load. */}
-          <a href="/" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <Link href="/" className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
             前台首页 <ExternalLinkIcon className="size-3.5" />
-          </a>
+          </Link>
           <Suspense fallback={<Skeleton className="h-8 w-16" />}>
             <UserMenu />
           </Suspense>

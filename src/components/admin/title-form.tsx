@@ -76,11 +76,50 @@ export function TitleFields({ title }: { title?: Title }) {
           <Textarea id="overview" name="overview" rows={4} defaultValue={title?.overview ?? ""} />
         </Field>
       </div>
-      <Field label="海报 URL" htmlFor="posterUrl" hint="仅使用已获授权的图片；留空则显示生成的封面。">
-        <Input id="posterUrl" name="posterUrl" type="url" defaultValue={title?.posterUrl ?? ""} />
+      <Field label="国家 / 地区" htmlFor="countries" hint="用逗号分隔，例如：美国, 英国">
+        <Input id="countries" name="countries" defaultValue={title?.countries.join(", ")} />
       </Field>
-      <Field label="背景图 URL" htmlFor="backdropUrl">
-        <Input id="backdropUrl" name="backdropUrl" type="url" defaultValue={title?.backdropUrl ?? ""} />
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="原始主要语言" htmlFor="language">
+          <Input id="language" name="language" placeholder="英语" defaultValue={title?.language ?? ""} />
+        </Field>
+        <Field label="导演" htmlFor="director">
+          <Input id="director" name="director" defaultValue={title?.director ?? ""} />
+        </Field>
+      </div>
+      <Field
+        label="海报"
+        htmlFor="posterUrl"
+        hint="https 链接或站内路径（如 /media/x.jpg）；仅使用已获授权的图片，留空则生成封面。"
+      >
+        <Input id="posterUrl" name="posterUrl" defaultValue={title?.posterUrl ?? ""} />
+      </Field>
+      <Field label="背景图" htmlFor="backdropUrl" hint="用于详情页与首页轮播。">
+        <Input id="backdropUrl" name="backdropUrl" defaultValue={title?.backdropUrl ?? ""} />
+      </Field>
+      <Field label="片名 Logo（透明 PNG）" htmlFor="logoUrl" hint="首页轮播使用；留空则显示文字片名。">
+        <Input id="logoUrl" name="logoUrl" defaultValue={title?.logoUrl ?? ""} />
+      </Field>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="精选排序" htmlFor="sortOrder" hint="数字越小越靠前">
+          <Input id="sortOrder" name="sortOrder" type="number" min={0} defaultValue={title?.sortOrder ?? 0} />
+        </Field>
+        <div className="flex items-center gap-2 pt-6">
+          <input
+            id="featured"
+            name="featured"
+            type="checkbox"
+            defaultChecked={title?.featured}
+            className="size-4 accent-primary"
+          />
+          <Label htmlFor="featured">首页轮播</Label>
+        </div>
+      </div>
+      <Field label="资料来源名称" htmlFor="sourceName">
+        <Input id="sourceName" name="sourceName" placeholder="Wikipedia" defaultValue={title?.sourceName ?? ""} />
+      </Field>
+      <Field label="资料来源链接" htmlFor="sourceUrl">
+        <Input id="sourceUrl" name="sourceUrl" type="url" defaultValue={title?.sourceUrl ?? ""} />
       </Field>
       <div className="md:col-span-2">
         <Field label="版权与来源说明" htmlFor="credit" hint="例如作者、许可证及来源链接，会显示在详情页。">

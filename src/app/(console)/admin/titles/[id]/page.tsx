@@ -9,7 +9,7 @@ import {
   setTitleStatus,
   updateEpisode,
   updateTitle,
-} from "@/app/admin/actions";
+} from "@/app/(console)/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";

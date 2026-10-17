@@ -52,9 +52,9 @@ export default async function HomePage() {
             </span>
             <h3>片库还是空的</h3>
             <p>管理员可以在后台添加媒体来源、同步文件并发布作品。</p>
-            <a className="btn btn-info" href="/admin">
+            <Link className="btn btn-info" href="/admin">
               前往管理后台
-            </a>
+            </Link>
           </div>
         )}
       </section>
@@ -64,7 +64,9 @@ export default async function HomePage() {
 
 async function HistoryShelf() {
   const user = await getUser();
-  const [history, watched] = user ? await Promise.all([getHistory(user.id, 30), getWatchedIds(user.id)]) : [[], new Set()];
+  const [history, watched] = user
+    ? await Promise.all([getHistory(user.id, 30), getWatchedIds(user.id)])
+    : [[], new Set()];
   return (
     <Shelf id="shelf-history" title="观影历史" href="/history" viewAll>
       {history.length === 0 ? (

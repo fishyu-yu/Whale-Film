@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
 export function UserMenu({ name, admin }: { name: string; admin: boolean }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -42,18 +44,18 @@ export function UserMenu({ name, admin }: { name: string; admin: boolean }) {
           <Link role="menuitem" href="/history" onClick={() => setOpen(false)}>
             观影历史
           </Link>
-          {/* The console uses a different root layout, so a full page load is expected. */}
           {admin && (
-            <a role="menuitem" href="/admin">
+            <Link role="menuitem" href="/admin" onClick={() => setOpen(false)}>
               管理后台
-            </a>
+            </Link>
           )}
           <button
             type="button"
             role="menuitem"
             onClick={async () => {
               await authClient.signOut();
-              window.location.assign("/");
+              router.push("/");
+              router.refresh();
             }}
           >
             退出登录

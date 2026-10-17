@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createSource } from "@/app/admin/actions";
+import { createSource } from "@/app/(console)/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { PageHeader } from "@/components/admin/page-header";
 import { ProviderFields } from "@/components/admin/provider-fields";

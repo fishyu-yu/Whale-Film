@@ -1,6 +1,6 @@
 import Form from "next/form";
 import { format } from "date-fns";
-import { setUserBanned, setUserRole } from "@/app/admin/actions";
+import { setUserBanned, setUserRole } from "@/app/(console)/admin/actions";
 import { PageHeader } from "@/components/admin/page-header";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Badge } from "@/components/ui/badge";

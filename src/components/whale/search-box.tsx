@@ -5,7 +5,15 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FILTERS_EVENT } from "./filter-events";
 
 const SearchIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.7"
+    aria-hidden="true"
+  >
     <circle cx="10.5" cy="10.5" r="6.5" />
     <path d="m16 16 5 5" />
   </svg>
@@ -120,7 +128,13 @@ export function SearchBoxFallback() {
   return (
     <form className="search-box" role="search" id="search-form" action="/library">
       <SearchIcon />
-      <input id="search" name="q" aria-label="搜索电影、英文名或导演" placeholder="搜索电影、英文名、导演" maxLength={100} />
+      <input
+        id="search"
+        name="q"
+        aria-label="搜索电影、英文名或导演"
+        placeholder="搜索电影、英文名、导演"
+        maxLength={100}
+      />
     </form>
   );
 }

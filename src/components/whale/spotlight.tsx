@@ -42,9 +42,11 @@ export function Spotlight({ items }: { items: SpotlightItem[] }) {
 
   if (!current) return null;
   const isPaused = paused || reduced;
-  const meta = [current.year, ...current.genres.slice(0, 2), current.runtimeMin ? `${current.runtimeMin} 分钟` : null].filter(
-    Boolean,
-  );
+  const meta = [
+    current.year,
+    ...current.genres.slice(0, 2),
+    current.runtimeMin ? `${current.runtimeMin} 分钟` : null,
+  ].filter(Boolean);
 
   return (
     <section className="spotlight" aria-label="精选电影" id="spotlight">
@@ -56,7 +58,13 @@ export function Spotlight({ items }: { items: SpotlightItem[] }) {
       <div id="content" className="visible">
         {current.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img id="hero-logo" src={current.logoUrl} alt={current.originalName || current.name} width={800} height={310} />
+          <img
+            id="hero-logo"
+            src={current.logoUrl}
+            alt={current.originalName || current.name}
+            width={800}
+            height={310}
+          />
         ) : (
           <p className="hero-english">{(current.originalName || current.name).toUpperCase()}</p>
         )}
@@ -79,7 +87,12 @@ export function Spotlight({ items }: { items: SpotlightItem[] }) {
             查看详情
           </Link>
           {items.length > 1 && (
-            <button className="round-btn" id="hero-next" aria-label="下一部精选电影" onClick={() => setIndex((index + 1) % items.length)}>
+            <button
+              className="round-btn"
+              id="hero-next"
+              aria-label="下一部精选电影"
+              onClick={() => setIndex((index + 1) % items.length)}
+            >
               →
             </button>
           )}

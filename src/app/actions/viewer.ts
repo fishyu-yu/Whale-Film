@@ -21,14 +21,6 @@ export async function toggleFavorite(titleId: string): Promise<{ ok: boolean; fa
   return { ok: true, favorite: !existing };
 }
 
-export async function removeHistoryItem(progressId: string) {
-  const user = await getUser();
-  if (!user) return { ok: false };
-  await db.watchProgress.deleteMany({ where: { id: z.string().parse(progressId), userId: user.id } });
-  refresh();
-  return { ok: true };
-}
-
 export async function clearHistory() {
   const user = await getUser();
   if (!user) return { ok: false };

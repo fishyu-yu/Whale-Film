@@ -2,7 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { zhCN } from "date-fns/locale";
-import { autoMatch, deleteSource, disconnectSource, startSync, testSource, updateSource } from "@/app/admin/actions";
+import {
+  autoMatch,
+  deleteSource,
+  disconnectSource,
+  startSync,
+  testSource,
+  updateSource,
+} from "@/app/(console)/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { AutoRefresh } from "@/components/admin/auto-refresh";
 import { PageHeader } from "@/components/admin/page-header";
