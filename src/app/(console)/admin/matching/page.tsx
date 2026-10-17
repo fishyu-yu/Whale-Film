@@ -43,7 +43,17 @@ export default async function MatchingPage({ searchParams }: PageProps<"/admin/m
   const sp = await searchParams;
   const tab = TABS.find((t) => t.key === sp.tab)?.key ?? "NEEDS_REVIEW";
   const files = await db.mediaFile.findMany({
-    where: { matchStatus: tab, missing: false },
+    where:
+      tab === "NEEDS_REVIEW"
+        ? {
+            missing: false,
+            // Also files whose title was deleted after they were matched.
+            OR: [
+              { matchStatus: "NEEDS_REVIEW" },
+              { titleId: null, matchStatus: { in: ["AUTO_MATCHED", "CONFIRMED", "UNMATCHED"] } },
+            ],
+          }
+        : { matchStatus: tab, missing: false },
     orderBy: { path: "asc" },
     take: 1000,
     include: {

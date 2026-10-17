@@ -172,6 +172,8 @@ export async function setTitleStatus(id: string, status: "DRAFT" | "PUBLISHED" |
 
 export async function deleteTitle(id: string) {
   const admin = await requireAdmin();
+  // Files stay in the index (mapping is set to null); send them back to review.
+  await db.mediaFile.updateMany({ where: { titleId: id }, data: { matchStatus: "NEEDS_REVIEW", matchScore: null } });
   const t = await db.title.delete({ where: { id } });
   await audit(admin.id, "title.delete", "Title", id, { name: t.name });
   redirect("/admin/titles");

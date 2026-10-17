@@ -90,7 +90,8 @@ async function mapToTitle(
  */
 export async function autoMatchSource(db: Db, sourceId: string): Promise<number> {
   const files = await db.mediaFile.findMany({
-    where: { sourceId, missing: false, titleId: null, matchStatus: { in: ["UNMATCHED", "NEEDS_REVIEW"] } },
+    // Includes files orphaned when their title or episode was deleted (status kept, mapping null).
+    where: { sourceId, missing: false, titleId: null, matchStatus: { not: "IGNORED" } },
     orderBy: { path: "asc" },
   });
   if (files.length === 0) return 0;

@@ -92,7 +92,8 @@ export default async function EditTitlePage({ params }: PageProps<"/admin/titles
         </CardHeader>
         <CardContent>
           <ActionForm action={updateTitle.bind(null, title.id)}>
-            <TitleFields title={title} />
+            {/* Remount the uncontrolled fields when the title changes (sync, restored override). */}
+            <TitleFields key={title.updatedAt.toISOString()} title={title} />
           </ActionForm>
         </CardContent>
       </Card>
@@ -121,13 +122,15 @@ export default async function EditTitlePage({ params }: PageProps<"/admin/titles
                   <div key={ep.id} className="flex flex-wrap items-center gap-2">
                     <span className="w-14 text-sm text-muted-foreground">E{ep.number}</span>
                     <ActionForm action={updateEpisode.bind(null, ep.id)} className="flex flex-1 flex-wrap gap-2">
-                      <Input name="name" defaultValue={ep.name ?? ""} placeholder="集标题" className="w-56" />
-                      <Input
-                        name="overview"
-                        defaultValue={ep.overview ?? ""}
-                        placeholder="简介"
-                        className="min-w-40 flex-1"
-                      />
+                      <div key={`${ep.name}|${ep.overview}`} className="contents">
+                        <Input name="name" defaultValue={ep.name ?? ""} placeholder="集标题" className="w-56" />
+                        <Input
+                          name="overview"
+                          defaultValue={ep.overview ?? ""}
+                          placeholder="简介"
+                          className="min-w-40 flex-1"
+                        />
+                      </div>
                       <SubmitButton size="sm" variant="secondary">
                         保存
                       </SubmitButton>
