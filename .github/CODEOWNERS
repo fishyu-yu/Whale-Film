@@ -1,0 +1,17 @@
+# Code owners. Only accounts that exist and have access to this repository may
+# be listed. Add teams (@org/team) here when the project moves to an organisation.
+# Review requirement is enforced by branch protection ("Require review from Code Owners").
+
+*                                  @fishyu-yu
+
+# Deployment, CI and security-sensitive files
+/.github/                          @fishyu-yu
+/Dockerfile                        @fishyu-yu
+/docker-compose.yml                @fishyu-yu
+/deploy/                           @fishyu-yu
+/scripts/backup/                   @fishyu-yu
+/prisma/migrations/                @fishyu-yu
+/src/server/crypto.ts              @fishyu-yu
+/src/server/providers/             @fishyu-yu
+/SECURITY.md                       @fishyu-yu
+/LICENSE                           @fishyu-yu

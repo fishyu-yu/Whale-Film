@@ -1,0 +1,114 @@
+name: Bug report
+description: Report a defect in Whale-Film (internal maintainers only)
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste secrets or private data.** Remove cookies, session tokens, API keys, TMDB tokens, provider credentials, signed or playback URLs, `.env` contents, real user emails, and anything from the production database. Mask IP addresses and hostnames.
+
+        Security vulnerabilities must **not** be reported here. Use [private vulnerability reporting](https://github.com/fishyu-yu/Whale-Film/security/advisories/new) (see SECURITY.md).
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed all credentials, tokens, cookies and personal data from this report.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true
+        - label: I searched existing issues for a duplicate.
+          required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem description
+      description: What is wrong? One or two sentences.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected module
+      multiple: true
+      options:
+        - Public site / catalog
+        - Player / playback
+        - Authentication / accounts
+        - Admin console
+        - Media providers (S3, Demo, Quark)
+        - Metadata / TMDB
+        - Sync / matching
+        - Database / migrations
+        - Docker / deployment
+        - CI / tooling
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Click ...
+        3. See error ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Project version
+      description: Release tag or commit SHA (`git rev-parse --short HEAD`), and the environment (production, staging, development).
+      placeholder: "v0.2.0 / 4119e48, production"
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and version, OS, device; for server problems the Docker / Compose versions.
+      placeholder: "Chrome 130 on Windows 11"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots (redacted)
+      description: Relevant log lines or screenshots. Redact first. Use `docker compose logs --tail=100 app` for server logs.
+      render: text
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Scope of impact
+      options:
+        - A single user
+        - Some users
+        - All users
+        - Admin only
+        - Not user-facing (tooling, docs, CI)
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity (reporter's estimate; maintainers set the final priority)
+      options:
+        - Critical - outage, data loss or exposed secrets
+        - High - major feature unusable, no workaround
+        - Medium - feature impaired, workaround exists
+        - Low - cosmetic or minor
+    validations:
+      required: true

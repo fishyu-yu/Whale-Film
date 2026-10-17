@@ -1,0 +1,41 @@
+name: Documentation issue
+description: Report missing, wrong or unclear documentation
+title: "[Docs] "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include secrets or private data. Documentation must match the code; if a command in the docs fails, say which command and what happened.
+  - type: input
+    id: location
+    attributes:
+      label: Document location
+      description: File path and section, e.g. `docs/internal/deployment/production.md` § 7.2.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Current problem
+      description: What is wrong, missing or confusing? For a failing command, include the (redacted) output.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested change
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Affected audience
+      multiple: true
+      options:
+        - Developers
+        - Operators / deployment
+        - Reviewers / maintainers
+        - Security
+        - Everyone
+    validations:
+      required: true

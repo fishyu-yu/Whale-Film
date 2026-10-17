@@ -1,0 +1,80 @@
+name: Feature request
+description: Propose a new capability or an improvement
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include secrets, credentials or personal data. Features that need access to a third-party service must name the **official, authorised API** they would use; cookie-based, reverse-engineered or otherwise unauthorised access will not be accepted.
+  - type: input
+    id: name
+    attributes:
+      label: Feature name
+    validations:
+      required: true
+  - type: textarea
+    id: background
+    attributes:
+      label: Business background
+      description: Why does this matter to the product or the operators?
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: "Include existing open-source components that could provide this (project policy - integration before custom code)."
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Suggested priority
+      options:
+        - P0 - blocks launch
+        - P1 - needed soon
+        - P2 - useful
+        - P3 - nice to have
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable conditions that mean the work is done.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Related modules
+      multiple: true
+      options:
+        - Public site / catalog
+        - Player / playback
+        - Authentication / accounts
+        - Admin console
+        - Media providers
+        - Metadata / TMDB
+        - Sync / matching
+        - Database / migrations
+        - Docker / deployment
+        - CI / tooling
+        - Documentation
+        - Other
+    validations:
+      required: true
