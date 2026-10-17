@@ -43,6 +43,12 @@ services:
       PLAYBACK_SIGNING_SECRET: ${PLAYBACK_SIGNING_SECRET:-}
       PLAYBACK_TOKEN_TTL_SEC: ${PLAYBACK_TOKEN_TTL_SEC:-14400}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      CRON_SECRET: ${CRON_SECRET:-}
+      TMDB_BEARER_TOKEN: ${TMDB_BEARER_TOKEN:-}
+      TMDB_COMMERCIAL_LICENSE_CONFIRMED: ${TMDB_COMMERCIAL_LICENSE_CONFIRMED:-false}
+      TMDB_LANGUAGE: ${TMDB_LANGUAGE:-zh-CN}
+      TMDB_FALLBACK_LANGUAGES: ${TMDB_FALLBACK_LANGUAGES:-en-US,original}
+      TMDB_ATTRIBUTION_LOGO: ${TMDB_ATTRIBUTION_LOGO:-}
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }

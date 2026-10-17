@@ -49,6 +49,37 @@ docker compose up -d --build
 
 迁移随 `migrate` 任务自动执行。升级前建议备份数据库。
 
+### 升级到包含 `20261017120000_metadata_media_integration` 的版本
+
+该迁移只新增列、表、索引与枚举值（`SourceStatus.AUTHORIZATION_REQUIRED`、`MatchStatus`、`RightsStatus`、`PlaybackStatus`、`MetadataSyncJob`、`PlaybackSession`），不删除也不改写已有数据；唯一的数据更新是把已关联文件的 `matchStatus` 设为 `CONFIRMED`。
+
+1. 备份：`docker compose exec db pg_dump -U cineflow -Fc cineflow > pre-metadata.dump`
+2. 升级：`docker compose up -d --build`（`migrate` 任务执行 `prisma migrate deploy`）
+3. 检查：后台“媒体提供方”“元数据”页面可以打开，已有作品、收藏、观看记录数量不变。
+
+回滚（迁移已执行、需要退回旧版本时）：
+
+- 首选：停止 `app`，用备份恢复 `pg_restore -U cineflow -d cineflow --clean pre-metadata.dump`，再部署旧版本镜像。
+- 不恢复备份也可以直接运行旧版本：新增列与表对旧代码不可见，旧代码可以正常读写。但 PostgreSQL 无法删除已添加的枚举值；以后重新升级时，Prisma 会认为该迁移已经执行过。
+- 不要手动编辑 `_prisma_migrations` 表或已有迁移文件。
+
+## 定时同步
+
+在来源设置中填写“定时同步间隔（分钟）”，并设置 `CRON_SECRET`，然后由外部调度器定期调用（不新增常驻服务）：
+
+```bash
+curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://<域名>/api/cron/sync
+```
+
+例如每 10 分钟一次的系统 crontab：`*/10 * * * * curl -fsS -X POST -H "Authorization: Bearer ..." https://<域名>/api/cron/sync`。到期的来源会创建 `trigger=schedule` 的同步任务；超过 10 分钟没有心跳的任务被标记为中断，可在后台“从断点继续”。
+
+## TMDB
+
+- 在服务器环境变量中设置 `TMDB_BEARER_TOKEN`（不要使用 `NEXT_PUBLIC_` 前缀）。
+- 商业运营必须先与 TMDB 签署书面协议，再设置 `TMDB_COMMERCIAL_LICENSE_CONFIRMED=true`；未设置时生产环境拒绝调用，后台显示 `BLOCKED_BY_EXTERNAL_AUTHORIZATION`。
+- 按 TMDB 条款在 /credits 展示标识：从 TMDB 官网下载标识文件放入 `public/`，并设置 `TMDB_ATTRIBUTION_LOGO`。
+- TMDB 数据缓存不得超过 6 个月：作品元数据卡片会对超过 6 个月未更新的资料给出提示，可在“元数据”页批量更新。许可终止时须删除全部 TMDB 内容。
+
 ## 备份与恢复
 
 ```bash

@@ -47,7 +47,9 @@ MIT、ISC、Apache-2.0、BSD-2-Clause、BSD-3-Clause、0BSD、BlueOak-1.0.0、Un
 - Mux 托管的 HLS 测试流仅用于演示 HLS 播放，内容为 Big Buck Bunny（CC BY 3.0）。
 - 演示作品的简介为 CineFlow 自行撰写，封面为自动生成。
 - **映集片库（54 部）**：海报、背景图与片名 Logo（`public/media/`）及资料整理自 TMDB、Cinemeta、TVmaze、Wikipedia。站点所有者声明已获得这些图片的使用授权（2026-10-17 确认）；本文档仅记录该声明，未独立核实。资料来源链接保存在每部作品的 `sourceUrl` 并在详情页展示；/credits 页面注明“本站使用了 TMDB 的资料，但未获得 TMDB 的认可或认证”。TMDB API 条款规定商业使用需另行签约、缓存不超过 6 个月；Wikipedia 文本为 CC BY-SA。运营前请运营方按各来源条款确认。
-- CineFlow 当前不直接调用 TMDB API。
+- **TMDB API 集成**（`src/server/metadata/`，2026-10-17）：服务端用 `fetch` 调用 TMDB API v3，没有使用第三方 SDK，也没有复制 TMDB 的代码。依据 TMDB API 使用条款（2026-10-17 读取）：商业使用需另行签署书面协议并可能收费；必须展示 TMDB 标识（不得比本站标识更醒目）与“未获 TMDB 认可或认证”声明；缓存不超过 6 个月；不得把 TMDB 当作图片托管。对应实现：`TMDB_COMMERCIAL_LICENSE_CONFIRMED` 未设置时生产环境拒绝调用；/credits 展示声明与运营方提供的官方标识（`TMDB_ATTRIBUTION_LOGO`）；超过 6 个月未更新的资料在后台提示；导入时默认不使用 TMDB 图片，需要管理员确认图片授权后才启用。**截至本次提交，没有使用真实 TMDB 令牌做过任何调用**，全部为契约 Mock 测试。
+- **TMDB 数据许可、夸克网盘接入许可、影视作品播放版权是三项独立的权利**，分别处理：元数据由提供方状态控制，网盘由 Provider 能力与 `AUTHORIZATION_REQUIRED` 状态控制，播放版权由作品的“播放权利”（`rightsStatus`、`rightsExpiresAt`）控制。
+- **open-movies 元数据提供方**：内置的 Blender 开放电影资料，简介由 CineFlow 撰写，事实（导演、国家）来自公开信息，无第三方图片。
 
 ## 7. 本项目自身的许可证
 

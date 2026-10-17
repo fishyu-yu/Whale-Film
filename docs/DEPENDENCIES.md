@@ -59,12 +59,15 @@
 
 ## 容器镜像与外部服务
 
-| 名称                                     | 版本               | 许可证                                 | 用途                                        |
-| ---------------------------------------- | ------------------ | -------------------------------------- | ------------------------------------------- |
-| node（Docker 官方镜像）                  | 24.22.0-alpine3.23 | Node.js: MIT；Alpine 软件包各自许可证  | 构建与运行                                  |
-| postgres（Docker 官方镜像）              | 17.11-alpine3.23   | PostgreSQL License                     | 数据库                                      |
-| caddy（Docker 官方镜像）                 | 2.11.4-alpine      | Apache-2.0                             | HTTPS 反向代理                              |
-| Wikimedia Commons / test-streams.mux.dev | —                  | 内容为 CC BY / CC BY-SA（见 /credits） | DemoProvider 的公开测试媒体，直接从原站播放 |
+| 名称                                     | 版本               | 许可证                                  | 用途                                        |
+| ---------------------------------------- | ------------------ | --------------------------------------- | ------------------------------------------- |
+| node（Docker 官方镜像）                  | 24.22.0-alpine3.23 | Node.js: MIT；Alpine 软件包各自许可证   | 构建与运行                                  |
+| postgres（Docker 官方镜像）              | 17.11-alpine3.23   | PostgreSQL License                      | 数据库                                      |
+| caddy（Docker 官方镜像）                 | 2.11.4-alpine      | Apache-2.0                              | HTTPS 反向代理                              |
+| Wikimedia Commons / test-streams.mux.dev | —                  | 内容为 CC BY / CC BY-SA（见 /credits）  | DemoProvider 的公开测试媒体，直接从原站播放 |
+| TMDB API v3（api.themoviedb.org）        | v3                 | TMDB API 使用条款（商业使用需另签协议） | 影视元数据（服务端 fetch 调用，未使用 SDK） |
+
+TMDB 集成没有新增 npm 依赖。评估过的第三方 SDK（例如 tmdb-ts、moviedb-promise，均为 MIT）只是类型化的请求封装，不处理我们需要的逐字段语言回退、429 / 5xx 重试和可注入 `fetch` 的契约测试，因此直接用平台 `fetch` + Zod 实现，约 100 行。
 
 ## 更新流程
 

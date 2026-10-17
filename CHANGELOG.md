@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Metadata provider layer: TMDB API v3 client (server-side, Bearer token) and a bundled open-movies provider; zh-CN first with per-field fallback; Configuration API image sizes.
+- Admin metadata search, preview, duplicate check, import, link with per-field choices, single and batch refresh, field-level override protection.
+- Match review queue with confidence scores; filename parsing for Chinese season/episode names, EP numbers, fansub releases, resolution and container.
+- Paginated provider contract, resumable sync jobs (cursor, heartbeat, retries, log), scheduled sync via `POST /api/cron/sync`.
+- Playback sessions with explicit error codes, per-title playback rights, browser-format selection and a playback probe (Range, CORS, HLS).
+- `/admin/providers` overview; TMDB attribution on /credits and /about.
+- Migration `20261017120000_metadata_media_integration` (additive).
+
+### Changed
+
+- Sync no longer creates draft titles from filenames; unmatched files go to review.
+- QuarkProvider reports AUTHORIZATION_REQUIRED instead of UNSUPPORTED.
+- `prisma/demo-catalog.ts` moved to `src/server/metadata/open-movies-catalog.ts`.
+
+### Fixed
+
+- Deleting a title sends its files back to review instead of leaving them confirmed without a mapping.
+
 ## [0.2.0] - 2026-10-17
 
 ### Added
