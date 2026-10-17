@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 /**
  * The original #detail-dialog. In "modal" mode (intercepted route) it opens
@@ -9,6 +9,14 @@ import { useRouter } from "next/navigation";
  * /title/[slug]) it is rendered as a standalone card and closing goes home.
  */
 export function DetailDialog({ mode, children }: { mode: "modal" | "page"; children: React.ReactNode }) {
+  const pathname = usePathname();
+  // A parallel-route slot keeps its last page on unrelated soft navigations
+  // (e.g. detail -> /watch); only show the modal on detail URLs.
+  if (mode === "modal" && !pathname?.startsWith("/title/")) return null;
+  return <DialogInner mode={mode}>{children}</DialogInner>;
+}
+
+function DialogInner({ mode, children }: { mode: "modal" | "page"; children: React.ReactNode }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => (mode === "modal" ? router.back() : router.push("/"));

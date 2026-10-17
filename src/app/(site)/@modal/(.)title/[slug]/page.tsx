@@ -6,10 +6,12 @@ import { DetailDialog } from "@/components/whale/detail-dialog";
 export default async function DetailModal({ params }: PageProps<"/title/[slug]">) {
   const { slug } = await params;
   return (
-    <DetailDialog mode="modal">
-      <Suspense fallback={<p className="detail-loading">正在加载…</p>}>
-        <DetailBody slug={slug} />
-      </Suspense>
-    </DetailDialog>
+    <Suspense>
+      <DetailDialog mode="modal">
+        <Suspense fallback={<p className="detail-loading">正在加载…</p>}>
+          <DetailBody slug={slug} />
+        </Suspense>
+      </DetailDialog>
+    </Suspense>
   );
 }
