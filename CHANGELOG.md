@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Internal operations documentation under `docs/internal/` (production, development, upgrade, rollback, backup and recovery, troubleshooting, monitoring, maintenance, secrets management, security checklist, project audit) and GitHub process docs (issues, pull requests, Git workflow, releases); `docs/api.md` and a documentation index.
+- `scripts/backup/db-backup.sh` (verified `pg_dump`, checksum, optional age encryption, retention) and `scripts/backup/restore-verify.sh` (restore drill in a throwaway container). Control flow tested with stubbed `docker`/`age`; not yet run against a real Docker host and PostgreSQL.
+- GitHub issue forms (bug, feature, documentation), pull request template, `CODEOWNERS`, `.editorconfig`, `CLAUDE.md`, `release.yml` (release check; no publish or deploy).
+- `scripts/check-docs.mjs` (relative links and anchors) and CI jobs for docs, shell scripts, YAML, Compose validation and Conventional Commit PR titles.
+- English `README.md` and `README.zh-CN.md`.
 - Metadata provider layer: TMDB API v3 client (server-side, Bearer token) and a bundled open-movies provider; zh-CN first with per-field fallback; Configuration API image sizes.
 - Admin metadata search, preview, duplicate check, import, link with per-field choices, single and batch refresh, field-level override protection.
 - Match review queue with confidence scores; filename parsing for Chinese season/episode names, EP numbers, fansub releases, resolution and container.
@@ -18,6 +23,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- CI: actions pinned to commit SHAs, `persist-credentials: false`, job timeouts, reusable via `workflow_call`.
+- Dependabot: grouped updates, `docker-compose` ecosystem, major upgrades of Next.js, Prisma, Better Auth and PostgreSQL left to manual planning.
+- `docker-compose.yml`: container log rotation (20 MB x 5 per service).
+- `SECURITY.md`: private reporting steps without a published response-time promise; `docs/deployment.md` now points to the internal guides; `AGENTS.md` and `CONTRIBUTING.md` updated for the internal workflow.
 - Sync no longer creates draft titles from filenames; unmatched files go to review.
 - QuarkProvider reports AUTHORIZATION_REQUIRED instead of UNSUPPORTED.
 - `prisma/demo-catalog.ts` moved to `src/server/metadata/open-movies-catalog.ts`.
