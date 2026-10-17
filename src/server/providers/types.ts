@@ -74,9 +74,21 @@ export type ProviderFolder = {
   hasChildren?: boolean;
 };
 
+/** Account plan and quota as reported by the provider's official API. */
+export type ProviderEntitlement = {
+  tier: string;
+  expiresAt?: Date | null;
+  capacityBytes?: number | null;
+  usedBytes?: number | null;
+  /** Highest resolution the provider officially allows for playback, e.g. "2160p". */
+  maxResolution?: string | null;
+};
+
 export interface MediaProvider {
   getCapabilities(): ProviderCapabilities;
   validateConnection(): Promise<ConnectionResult>;
+  /** Optional: membership / quota from an official API. Absent = cannot be verified. */
+  getEntitlement?(): Promise<ProviderEntitlement>;
   /**
    * Optional: immediate sub-folders of `parentPath` ("" = root), sorted by
    * name. Present only when `capabilities.folders` is true.

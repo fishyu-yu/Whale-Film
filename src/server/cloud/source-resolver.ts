@@ -151,3 +151,13 @@ export async function resolveSources(
   });
   return { title: base, sources: ranked };
 }
+
+/** What the API returns: no source id and no provider id, only what the source menu needs. */
+export type PublicSource = Omit<ResolvedSource, "sourceId" | "provider">;
+
+export function toPublicSource(s: ResolvedSource): PublicSource {
+  const { sourceId, provider, ...rest } = s;
+  void sourceId;
+  void provider;
+  return rest;
+}
