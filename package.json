@@ -2,7 +2,7 @@
   "name": "cineflow",
   "version": "0.1.0",
   "private": true,
-  "license": "GPL-3.0-only",
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

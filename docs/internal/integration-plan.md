@@ -4,22 +4,22 @@
 
 ## 1. 审计结论
 
-| 项目          | 现状                                                                                                                                                                                                                    |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 框架          | Next.js 16.4.2（App Router、Cache Components、`proxy`）、React 19.3、TypeScript 5、Prisma 7.10（pg 适配器）、PostgreSQL                                                                                                 |
-| 认证          | Better Auth 1.7（邮箱密码 + admin 插件），`src/server/session.ts` 的 `requireUser` / `requireAdmin`                                                                                                                     |
-| 影视模型      | `Title`（MOVIE/SERIES）→ `Season` → `Episode`；`externalId`（映集片库用 `movie:<id>` 形式，取自原 catalog.json）；`metadataSource` = MANUAL/FILENAME/PROVIDER；`metadataRef`                                            |
-| 媒体          | `MediaSource`（= ProviderConnection，凭证 AES-256-GCM 加密）→ `MediaFile`（`fileKey` = Remote File ID，`missing`，映射 `titleId` / `episodeId`，`priority`）；`SyncJob`                                                 |
-| Provider 架构 | 已有统一契约 `MediaProvider`（getCapabilities / validateConnection / listFiles / getFileInfo / getPlaybackSource / disconnect）、注册表、Demo / S3 / Quark（UNSUPPORTED）、契约测试                                     |
-| 文件名解析    | `@ctrl/video-filename-parser`（MIT）+ `media-parse.ts` 适配；无中文规则；无置信度                                                                                                                                       |
-| 匹配          | `autoMatchSource`：名称完全相同即关联，找不到则自动创建 DRAFT 作品（无人工审核环节、无置信度）                                                                                                                          |
-| 播放          | Video.js 10 + hls.js；`POST /api/playback` 签发 HMAC 令牌 → `/api/stream/<token>` 302 到提供方；断点续播、进度上报、下一集、过期自动重新申请均已实现；错误码只有 `not_available` 等                                     |
-| 后台          | 概览、作品 CRUD / 季集、发布下架、文件索引与映射、媒体来源、同步任务、用户、操作日志（shadcn/ui）                                                                                                                       |
-| TMDB          | **未实现**。仅 `/credits` 有一句免责声明；`docs/tasks.md` 标记为受商业授权限制                                                                                                                                          |
-| 夸克          | `QuarkProvider` 仅扩展点，全部方法返回 UNSUPPORTED                                                                                                                                                                      |
-| 测试          | Vitest 54 个单元 / 契约测试；Playwright 16 个端到端测试                                                                                                                                                                 |
-| Git           | 工作区干净；远程 `origin` = github.com/fishyu-yu/Whale-Film                                                                                                                                                             |
-| 许可证        | 仓库 `LICENSE` 与 `package.json` 为 **GPL-3.0-only**，而任务说明称项目为“商业闭源”。两者冲突，需要运营方决定（见第 8 节）。本次只使用 MIT / Apache-2.0 / BSD 等宽松许可证组件（两种模式下都兼容），**未新增任何依赖**。 |
+| 项目          | 现状                                                                                                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 框架          | Next.js 16.4.2（App Router、Cache Components、`proxy`）、React 19.3、TypeScript 5、Prisma 7.10（pg 适配器）、PostgreSQL                                                             |
+| 认证          | Better Auth 1.7（邮箱密码 + admin 插件），`src/server/session.ts` 的 `requireUser` / `requireAdmin`                                                                                 |
+| 影视模型      | `Title`（MOVIE/SERIES）→ `Season` → `Episode`；`externalId`（映集片库用 `movie:<id>` 形式，取自原 catalog.json）；`metadataSource` = MANUAL/FILENAME/PROVIDER；`metadataRef`        |
+| 媒体          | `MediaSource`（= ProviderConnection，凭证 AES-256-GCM 加密）→ `MediaFile`（`fileKey` = Remote File ID，`missing`，映射 `titleId` / `episodeId`，`priority`）；`SyncJob`             |
+| Provider 架构 | 已有统一契约 `MediaProvider`（getCapabilities / validateConnection / listFiles / getFileInfo / getPlaybackSource / disconnect）、注册表、Demo / S3 / Quark（UNSUPPORTED）、契约测试 |
+| 文件名解析    | `@ctrl/video-filename-parser`（MIT）+ `media-parse.ts` 适配；无中文规则；无置信度                                                                                                   |
+| 匹配          | `autoMatchSource`：名称完全相同即关联，找不到则自动创建 DRAFT 作品（无人工审核环节、无置信度）                                                                                      |
+| 播放          | Video.js 10 + hls.js；`POST /api/playback` 签发 HMAC 令牌 → `/api/stream/<token>` 302 到提供方；断点续播、进度上报、下一集、过期自动重新申请均已实现；错误码只有 `not_available` 等 |
+| 后台          | 概览、作品 CRUD / 季集、发布下架、文件索引与映射、媒体来源、同步任务、用户、操作日志（shadcn/ui）                                                                                   |
+| TMDB          | **未实现**。仅 `/credits` 有一句免责声明；`docs/tasks.md` 标记为受商业授权限制                                                                                                      |
+| 夸克          | `QuarkProvider` 仅扩展点，全部方法返回 UNSUPPORTED                                                                                                                                  |
+| 测试          | Vitest 54 个单元 / 契约测试；Playwright 16 个端到端测试                                                                                                                             |
+| Git           | 工作区干净；远程 `origin` = github.com/fishyu-yu/Whale-Film                                                                                                                         |
+| 许可证        | 写作时仓库为 GPL-3.0-only，而任务说明称项目为“商业闭源”。**已解决**：所有者于 2026-10-18 确认改为专有声明，见 `LICENSE`。                                                           |
 
 ## 2. 外部授权调研
 
@@ -127,7 +127,7 @@ MediaFile ──解析──> ParsedMedia（名称、年份、季、集、清晰
 
 ## 8. 待运营方决定
 
-1. 项目许可证：仓库为 GPL-3.0-only，任务说明为商业闭源。若要闭源分发，需要权利人重新授权并核查已合并的 GPL 代码（映集前端等）。
+1. 项目许可证：（已解决，2026-10-18 所有者确认改为专有声明。）
 2. TMDB 商业协议签署后再设置 `TMDB_COMMERCIAL_LICENSE_CONFIRMED=true`，并按协议条款核对缓存期限、图片使用与署名方式。
 3. 夸克：取得官方开放平台书面授权与正式文档后再实现 `QuarkProvider`。
 4. 影视作品播放版权：逐部确认后设置作品“播放权利”。

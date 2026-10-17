@@ -29,7 +29,7 @@ node scripts/check-docs.mjs                       # 改动了文档时
 - **安全**：是否有新的权限判断缺口（Server Action 是否 `requireAdmin`/`requireUser`）；是否引入密钥/日志泄露；Provider 变更是否使用官方授权接口（拒绝 Cookie、抓包令牌、私有接口方案）；
 - **数据库**：迁移是否向后兼容、是否可在生产数据上安全执行；
 - **部署影响**：环境变量、Dockerfile/Compose/Caddy 变化是否同步更新了文档与 `.env.example`；
-- **依赖与许可证**：新依赖是否必要、是否 GPL/AGPL 兼容问题（见 [docs/LICENSE_COMPLIANCE.md](../../LICENSE_COMPLIANCE.md)）；
+- **依赖与许可证**：新依赖是否必要、是否为宽松许可证（不接受 GPL/LGPL/AGPL、SSPL、非商业许可）（见 [docs/LICENSE_COMPLIANCE.md](../../LICENSE_COMPLIANCE.md)）；
 - **文档**：是否与代码一致。
 
 CODEOWNERS 指定的路径（`.github/`、`Dockerfile`、`docker-compose.yml`、`deploy/`、`scripts/backup/`、迁移、加密与 Provider 代码、`SECURITY.md`、`LICENSE`）必须由代码所有者审核。

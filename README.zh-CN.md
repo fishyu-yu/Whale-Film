@@ -124,10 +124,8 @@ npm run dev
 
 ## 许可证与版权
 
-Whale-Film 是其所有者的专有商业软件，保留所有权利。不作为开源软件发布，不面向公众 Fork、再分发或自行部署。
+Whale-Film 是其所有者的专有商业软件，保留所有权利，见 [LICENSE](LICENSE)。早期版本曾使用 GPL-3.0，现由专有声明取代。不作为开源软件发布，不面向公众 Fork、再分发或自行部署。
 
 第三方开源组件保留各自的许可证与声明：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)、[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)、[docs/OPEN_SOURCE_ATTRIBUTION.md](docs/OPEN_SOURCE_ATTRIBUTION.md)、[docs/LICENSE_COMPLIANCE.md](docs/LICENSE_COMPLIANCE.md)。
-
-> **许可证文件状态（需要所有者处理）**：仓库中的 `LICENSE` 与 `package.json` 的 `license` 字段仍是早先决定采用的 GNU GPL-3.0（见变更记录 0.2.0），与上述专有商业软件的意图不一致。文档不能改变法律条款：需要权利人决定并替换许可证文件。在此之前，仓库对外声明的仍是 `LICENSE`。跟踪见 [docs/internal/project-audit.md](docs/internal/project-audit.md)。
 
 影视作品、海报与资料的版权归其权利人所有。`public/media/` 中的图片由站点所有者提供并声明已获授权。演示影片为开放许可（Blender Foundation 等），署名见站点 `/credits` 页面。启用 TMDB 时本产品使用 TMDB API，但未获 TMDB 认可或认证。

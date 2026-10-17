@@ -1,6 +1,6 @@
 # 开源来源标注（Open Source Attribution）
 
-CineFlow 不是第三方项目的 Fork；前台界面来自站点所有者自己的映集前端仓库（fishyu-yu/Whale-Film，GPL-3.0），已合并并保留历史。下列开源项目以官方软件包、CLI 生成代码、适配器或随前端引入的样式文件方式被使用。所有版权归各自的权利人所有。完整依赖与许可证文本见 `THIRD_PARTY_NOTICES.md` 与 `docs/THIRD_PARTY_LICENSES.md`。
+CineFlow 不是第三方项目的 Fork；前台界面来自站点所有者自己的映集前端仓库（fishyu-yu/Whale-Film，所有者自有，早期以 GPL-3.0 发布），已合并并保留历史。下列开源项目以官方软件包、CLI 生成代码、适配器或随前端引入的样式文件方式被使用。所有版权归各自的权利人所有。完整依赖与许可证文本见 `THIRD_PARTY_NOTICES.md` 与 `docs/THIRD_PARTY_LICENSES.md`。
 
 ## 构成应用核心的项目
 

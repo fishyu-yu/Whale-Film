@@ -124,10 +124,8 @@ Maintainers file work through the structured forms under [`.github/ISSUE_TEMPLAT
 
 ## Licence and copyright
 
-Whale-Film is proprietary commercial software of its owner. All rights reserved. It is not offered as open source and is not intended for public forking, redistribution or self-hosting.
+Whale-Film is proprietary commercial software of its owner. All rights reserved: see [LICENSE](LICENSE). It is not offered as open source and is not intended for public forking, redistribution or self-hosting. Earlier revisions carried the GPL-3.0; the proprietary notice replaces it going forward.
 
 Third-party open-source components keep their own licences and notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md), [docs/OPEN_SOURCE_ATTRIBUTION.md](docs/OPEN_SOURCE_ATTRIBUTION.md), [docs/LICENSE_COMPLIANCE.md](docs/LICENSE_COMPLIANCE.md).
-
-> **Licence file status (needs owner action).** The `LICENSE` file and the `license` field in `package.json` still carry the GNU GPL-3.0 text recorded in an earlier decision (see the 0.2.0 entry in the changelog). That does not match the proprietary intent above. Documentation cannot change legal terms: the rights holder must decide and replace the licence file. Until then `LICENSE` is what the repository states. Tracked in [docs/internal/project-audit.md](docs/internal/project-audit.md).
 
 Film titles, posters and metadata belong to their rights holders. Artwork in `public/media/` is supplied by the site owner, who states they hold the rights. Demo films are openly licensed (Blender Foundation and others) and credited on the site's `/credits` page. This product uses the TMDB API where enabled but is not endorsed or certified by TMDB.
