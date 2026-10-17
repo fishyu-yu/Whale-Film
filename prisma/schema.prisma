@@ -39,6 +39,8 @@ model User {
   cloudSources      MediaSource[]
   cloudAuthSessions CloudAuthSession[]
   sourcePreferences PlaybackSourcePreference[]
+  // Titles created from this user's own files; visible only to them.
+  privateTitles     Title[]
 
   @@unique([email])
   @@map("user")
@@ -106,6 +108,10 @@ enum PublishStatus {
   DRAFT
   PUBLISHED
   ARCHIVED
+  // A work that exists only for one user (Title.ownerUserId): created from that
+  // user's own cloud files and never part of the published catalog. Every query
+  // that asks for PUBLISHED titles therefore leaves it out by construction.
+  PRIVATE
 }
 
 enum MetadataSource {
@@ -182,6 +188,14 @@ model Title {
   rightsStatus      RightsStatus @default(UNSPECIFIED)
   rightsExpiresAt   DateTime?
 
+  // Private titles: status = PRIVATE exactly when ownerUserId is set (CHECK
+  // constraint in the migration). ownerRef is the metadata record the user
+  // picked ("tmdb:movie:157336"); it is kept out of the global unique keys
+  // above so a private title never collides with the published catalog.
+  ownerUserId String?
+  owner       User?   @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  ownerRef    String?
+
   seasons          Season[]
   files            MediaFile[]
   favorites        Favorite[]
@@ -190,6 +204,8 @@ model Title {
 
   @@unique([type, tmdbId])
   @@unique([metadataProvider, metadataRef])
+  @@unique([ownerUserId, ownerRef])
+  @@index([ownerUserId])
   @@index([status, type])
   @@index([status, isAnime])
   @@index([status, sortOrder])
@@ -289,7 +305,17 @@ model MediaSource {
   // Lower is preferred among sources of the same kind.
   priority            Int        @default(0)
 
-  files            MediaFile[]
+  // Latest health probe. Informational: a failing probe never blocks playback
+  // by itself (the probe runs from the server's IP); it labels and ranks.
+  health          SourceHealth @default(UNKNOWN)
+  healthCheckedAt DateTime?
+  // Consecutive failed probes; DOWN needs more than one.
+  healthFailures  Int          @default(0)
+  healthMessage   String?
+  // { connection, sample } outcome of the last probe, without URLs.
+  healthDetail    Json?
+
+  files           MediaFile[]
   syncJobs         SyncJob[]
   playbackSessions PlaybackSession[]
   syncRoots        CloudSyncRoot[]
@@ -298,6 +324,15 @@ model MediaSource {
   preferences      PlaybackSourcePreference[]
 
   @@index([scope, ownerUserId])
+}
+
+// Result of the periodic source health probe (src/server/cloud/health.ts).
+enum SourceHealth {
+  UNKNOWN
+  HEALTHY
+  // Reachable but the sample file failed the playback probe.
+  DEGRADED
+  DOWN
 }
 
 enum MatchStatus {
