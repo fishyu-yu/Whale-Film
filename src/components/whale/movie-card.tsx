@@ -19,7 +19,12 @@ export function MovieCard({
   const href = `/title/${title.slug}`;
   return (
     <article className="movie-card" style={{ "--delay": `${Math.min(index, 11) * 22}ms` } as React.CSSProperties}>
-      <Link className="poster-link cardImageContainer" href={href} prefetch={false} aria-label={`查看${title.name}详情`}>
+      <Link
+        className="poster-link cardImageContainer"
+        href={href}
+        prefetch={false}
+        aria-label={`查看${title.name}详情`}
+      >
         {/* Artwork is admin-provided and arbitrary, so next/image remote patterns can't be fixed upfront. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={posterFor(title)} alt={`${title.name}海报`} loading="lazy" width={400} height={600} />

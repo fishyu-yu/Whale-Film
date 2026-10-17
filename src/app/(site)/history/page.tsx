@@ -68,7 +68,9 @@ export default async function HistoryPage() {
             history
           </span>
           <h3>把喜欢的故事，留在记忆里</h3>
-          <p>{user ? "播放过的作品会自动出现在这里。" : "登录后，播放过的作品会自动出现在这里，并在不同设备间同步。"}</p>
+          <p>
+            {user ? "播放过的作品会自动出现在这里。" : "登录后，播放过的作品会自动出现在这里，并在不同设备间同步。"}
+          </p>
           {user ? (
             <Link className="btn btn-info" href="/">
               去发现好作品 ↗

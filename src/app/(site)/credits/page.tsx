@@ -26,8 +26,9 @@ export default async function CreditsPage() {
       <div className="prose">
         <h3>影视资料与海报</h3>
         <p>
-          片库资料整理自 TMDB、Cinemeta、TVmaze 与 Wikipedia 等来源，海报与剧照由站点所有者提供并声明已获得使用授权。本站使用了
-          TMDB 的资料，但未获得 TMDB 的认可或认证。各作品的资料来源可在详情中查看。
+          片库资料整理自 TMDB、Cinemeta、TVmaze 与 Wikipedia
+          等来源，海报与剧照由站点所有者提供并声明已获得使用授权。本站使用了 TMDB 的资料，但未获得 TMDB
+          的认可或认证。各作品的资料来源可在详情中查看。
         </p>
         <ul className="credit-list">
           {titles.map((t) => (

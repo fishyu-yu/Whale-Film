@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { CustomYear, FilterPanel } from "@/components/whale/filter-panel";
 import { MovieCard } from "@/components/whale/movie-card";
+import { ScrollRow } from "@/components/whale/scroll-row";
 import { SortTabs } from "@/components/whale/sort-tabs";
 import { countPublished, getFacets, getWatchedIds, listTitles } from "@/server/catalog";
 import {
@@ -23,7 +24,17 @@ const SORT_TABS = [
   { key: "title", label: "按片名" },
 ] as const;
 
-function Chip({ f, patch, selected, label }: { f: CatalogFilters; patch: Partial<CatalogFilters>; selected: boolean; label: string }) {
+function Chip({
+  f,
+  patch,
+  selected,
+  label,
+}: {
+  f: CatalogFilters;
+  patch: Partial<CatalogFilters>;
+  selected: boolean;
+  label: string;
+}) {
   return (
     <Link
       className={`filter-chip${selected ? " selected" : ""}`}
@@ -56,7 +67,9 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
             <span className="heading-dot">.</span>
           </h2>
           <p id="section-description">
-            {searching ? `与“${f.q}”有关的电影、电视剧与动漫。` : "电影、动漫、电视剧，从一张海报开始，走进另一个世界。"}
+            {searching
+              ? `与“${f.q}”有关的电影、电视剧与动漫。`
+              : "电影、动漫、电视剧，从一张海报开始，走进另一个世界。"}
           </p>
         </div>
         <span className="collection-note" id="collection-note">
@@ -67,34 +80,34 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
       <FilterPanel>
         <div className="filter-row">
           <span className="filter-label">频道</span>
-          <div id="channel-options" className="filter-options" role="group" aria-label="按频道筛选">
+          <ScrollRow id="channel-options" className="filter-options" role="group" aria-label="按频道筛选">
             <Chip f={f} patch={{ channel: undefined }} selected={!f.channel} label="全部" />
             {(Object.keys(CHANNEL_NAMES) as Channel[]).map((c) => (
               <Chip key={c} f={f} patch={{ channel: c }} selected={f.channel === c} label={CHANNEL_NAMES[c]} />
             ))}
-          </div>
+          </ScrollRow>
         </div>
         <div className="filter-row">
           <span className="filter-label">国家</span>
-          <div id="region-options" className="filter-options" role="group" aria-label="按国家筛选">
+          <ScrollRow id="region-options" className="filter-options" role="group" aria-label="按国家筛选">
             <Chip f={f} patch={{ region: undefined }} selected={!f.region} label="全部" />
             {facets.regions.map((r) => (
               <Chip key={r} f={f} patch={{ region: r }} selected={f.region === r} label={r} />
             ))}
-          </div>
+          </ScrollRow>
         </div>
         <div className="filter-row genre-row">
           <span className="filter-label">类型</span>
-          <div id="genre-options" className="filter-options" role="group" aria-label="按类型筛选">
+          <ScrollRow id="genre-options" className="filter-options" role="group" aria-label="按类型筛选">
             <Chip f={f} patch={{ genre: undefined }} selected={!f.genre} label="全部" />
             {facets.genres.map((g) => (
               <Chip key={g} f={f} patch={{ genre: g }} selected={f.genre === g} label={g} />
             ))}
-          </div>
+          </ScrollRow>
         </div>
         <div className="filter-row">
           <span className="filter-label">年份</span>
-          <div id="year-options" className="filter-options" role="group" aria-label="按年份筛选">
+          <ScrollRow id="year-options" className="filter-options" role="group" aria-label="按年份筛选">
             <span id="year-presets">
               <Chip f={f} patch={{ yearBefore: undefined }} selected={!f.yearBefore} label="全部" />
               {YEAR_PRESETS.map((y) => (
@@ -104,16 +117,16 @@ export default async function LibraryPage({ searchParams }: PageProps<"/library"
             <Suspense>
               <CustomYear value={f.yearBefore} />
             </Suspense>
-          </div>
+          </ScrollRow>
         </div>
         <div className="filter-row">
           <span className="filter-label">语言</span>
-          <div id="language-options" className="filter-options" role="group" aria-label="按原始语言筛选">
+          <ScrollRow id="language-options" className="filter-options" role="group" aria-label="按原始语言筛选">
             <Chip f={f} patch={{ language: undefined }} selected={!f.language} label="全部" />
             {facets.languages.map((l) => (
               <Chip key={l} f={f} patch={{ language: l }} selected={f.language === l} label={l} />
             ))}
-          </div>
+          </ScrollRow>
         </div>
       </FilterPanel>
 

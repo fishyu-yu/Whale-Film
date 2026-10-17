@@ -13,7 +13,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
 
+import { useRouter } from "next/navigation";
+
 export function UserMenuClient({ name, email, admin }: { name: string; email: string; admin: boolean }) {
+  const router = useRouter();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -44,7 +47,7 @@ export function UserMenuClient({ name, email, admin }: { name: string; email: st
         <DropdownMenuItem
           onSelect={async () => {
             await authClient.signOut();
-            window.location.assign("/");
+            router.push("/");
           }}
         >
           退出登录

@@ -1,4 +1,4 @@
-import { createTitle } from "@/app/admin/actions";
+import { createTitle } from "@/app/(console)/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { PageHeader } from "@/components/admin/page-header";
 import { TitleFields } from "@/components/admin/title-form";

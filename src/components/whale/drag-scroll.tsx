@@ -4,7 +4,8 @@ import { useEffect } from "react";
 
 // Port of frontend/prototype/drag-scroll.js: native touch scrolling, mouse
 // drag only after a horizontal gesture, arrow-key scrolling, and no
-// accidental click after a drag. Rows are discovered as routes render.
+// accidental click after a drag. The is-scrollable class and focusability
+// are owned by <ScrollRow>, so this component never mutates React markup.
 const ROW_SELECTOR = ".filter-options, [data-drag-scroll]";
 
 export function DragScroll() {
@@ -18,26 +19,6 @@ export function DragScroll() {
       dragging: boolean;
     } | null = null;
     let suppressClickOn: HTMLElement | null = null;
-
-    const updateOverflow = (row: Element) =>
-      row.classList.toggle("is-scrollable", row.scrollWidth > row.clientWidth + 1);
-    const resizeObserver = new ResizeObserver((entries) => entries.forEach((e) => updateOverflow(e.target)));
-    const known = new WeakSet<Element>();
-    const register = () => {
-      document.querySelectorAll<HTMLElement>(ROW_SELECTOR).forEach((row) => {
-        if (known.has(row)) {
-          updateOverflow(row);
-          return;
-        }
-        known.add(row);
-        row.tabIndex = 0;
-        resizeObserver.observe(row);
-        updateOverflow(row);
-      });
-    };
-    const domObserver = new MutationObserver(register);
-    domObserver.observe(document.body, { childList: true, subtree: true });
-    register();
 
     const finish = () => {
       if (!gesture) return;
@@ -108,8 +89,6 @@ export function DragScroll() {
     document.addEventListener("click", onClick, true);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      domObserver.disconnect();
-      resizeObserver.disconnect();
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const)

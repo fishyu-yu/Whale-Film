@@ -113,7 +113,9 @@ export async function DetailBody({ slug }: { slug: string }) {
               <ol className="episode-list">
                 {season.episodes.map((ep) => {
                   const p = progress.find((x) => x.episodeId === ep.id);
-                  const pct = p?.durationSec ? Math.min(100, (p.completed ? 1 : p.positionSec / p.durationSec) * 100) : 0;
+                  const pct = p?.durationSec
+                    ? Math.min(100, (p.completed ? 1 : p.positionSec / p.durationSec) * 100)
+                    : 0;
                   const label = (
                     <>
                       <span className="episode-number">{ep.number}</span>
@@ -156,7 +158,7 @@ export async function DetailBody({ slug }: { slug: string }) {
           <h3>你可能也会喜欢</h3>
           <div className="related-grid">
             {related.map((r) => (
-              <Link key={r.id} className="related-card" href={`/title/${r.slug}`} prefetch={false}>
+              <Link key={r.id} className="related-card" href={`/title/${r.slug}`} prefetch={false} replace>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={posterFor(r)} alt={`${r.name}海报`} loading="lazy" width={44} height={66} />
                 <span>

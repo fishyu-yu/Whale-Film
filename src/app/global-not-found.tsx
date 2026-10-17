@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "@/styles/abyss/abyss.css";
 import "@/styles/site/app.css";
 import "@/styles/site/bridge.css";
@@ -16,9 +17,9 @@ export default function GlobalNotFound() {
             <div className="empty-state">
               <h3>页面不存在</h3>
               <p>你访问的地址不存在或已经移动。</p>
-              <a className="btn btn-info" href="/">
+              <Link className="btn btn-info" href="/">
                 返回首页
-              </a>
+              </Link>
             </div>
           </section>
         </main>

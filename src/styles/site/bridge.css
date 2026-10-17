@@ -16,9 +16,20 @@ body:has(.page-home) .site-header {
   border: 0;
   z-index: 50;
 }
-body:not(:has(.page-home)) .site-header {
-  position: relative;
-  background: #151515b3;
+/* cinema.css keeps the header fixed on every page; pages added by CineFlow
+   leave room for it. */
+.auth-page,
+.detail-page,
+.watch-page {
+  padding-top: 112px !important;
+}
+/* The original navigation had a single tab; on narrow screens keep it that
+   way (the library opens from the search box, history and favorites from the
+   account menu and the home shelves). */
+@media (max-width: 800px) {
+  .top-nav .emby-tab-button:nth-child(n + 2) {
+    display: none;
+  }
 }
 body:not(:has(.page-home)) .library {
   padding-top: 36px;

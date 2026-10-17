@@ -21,6 +21,9 @@ export function DetailDialog({ mode, children }: { mode: "modal" | "page"; child
     d?.scrollTo({ top: 0 });
     document.body.style.overflow = "hidden";
     return () => {
+      // Cache Components keeps the previous route alive in a hidden
+      // <Activity>; a modal <dialog> would stay in the top layer unless closed.
+      if (d?.open) d.close();
       document.body.style.overflow = "";
       previous?.focus?.({ preventScroll: true });
     };

@@ -5,7 +5,15 @@ import { useRouter } from "next/navigation";
 import { toggleFavorite } from "@/app/actions/viewer";
 import { useToast } from "./toast";
 
-export function FavoriteButton({ titleId, initial, signedIn }: { titleId: string; initial: boolean; signedIn: boolean }) {
+export function FavoriteButton({
+  titleId,
+  initial,
+  signedIn,
+}: {
+  titleId: string;
+  initial: boolean;
+  signedIn: boolean;
+}) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();

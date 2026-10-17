@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollRow } from "./scroll-row";
 
 // A home-page shelf: heading, scroll arrows and a horizontally scrolling
 // .poster-row (drag-scroll enabled), as in the original frontend.
@@ -64,18 +65,36 @@ export function Shelf({
             <h2 id={headingId}>{title}</h2>
           </Link>
           <div className="shelf-arrows">
-            <button className="round-btn" disabled={edges.start} onClick={() => scroll(-1)} aria-label={`向左移动${title}列表`}>
+            <button
+              className="round-btn"
+              disabled={edges.start}
+              onClick={() => scroll(-1)}
+              aria-label={`向左移动${title}列表`}
+            >
               ‹
             </button>
-            <button className="round-btn" disabled={edges.end} onClick={() => scroll(1)} aria-label={`向右移动${title}列表`}>
+            <button
+              className="round-btn"
+              disabled={edges.end}
+              onClick={() => scroll(1)}
+              aria-label={`向右移动${title}列表`}
+            >
               ›
             </button>
           </div>
         </div>
       )}
-      <div className="poster-row" id={id} ref={row} onScroll={update} data-drag-scroll role="group" aria-label={`${title}海报列表`}>
+      <ScrollRow
+        className="poster-row"
+        id={id}
+        ref={row}
+        onScroll={update}
+        data-drag-scroll
+        role="group"
+        aria-label={`${title}海报列表`}
+      >
         {children}
-      </div>
+      </ScrollRow>
     </section>
   );
 }
