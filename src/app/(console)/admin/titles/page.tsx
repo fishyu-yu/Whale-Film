@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { db } from "@/lib/db";
+import { GLOBAL_ONLY } from "@/server/cloud/access";
 
 export const metadata = { title: "影视作品" };
 
@@ -23,7 +24,7 @@ export default async function AdminTitles({ searchParams }: PageProps<"/admin/ti
     where,
     orderBy: { updatedAt: "desc" },
     take: 500,
-    include: { _count: { select: { files: true, seasons: true } } },
+    include: { _count: { select: { files: { where: { source: GLOBAL_ONLY } }, seasons: true } } },
   });
 
   return (

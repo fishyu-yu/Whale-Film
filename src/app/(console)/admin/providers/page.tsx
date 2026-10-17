@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { db } from "@/lib/db";
 import { metadataProviders } from "@/server/metadata/registry";
 import { PROVIDERS } from "@/server/providers/registry";
+import { GLOBAL_ONLY } from "@/server/cloud/access";
 
 export const metadata = { title: "媒体提供方" };
 
@@ -18,13 +19,18 @@ const AUTH_LABEL = { none: "无需授权", credentials: "服务端凭证（加�
 
 export default async function ProvidersPage() {
   const sources = await db.mediaSource.findMany({
+    where: GLOBAL_ONLY,
     orderBy: { createdAt: "asc" },
     include: {
       _count: { select: { files: { where: { missing: false } } } },
       syncJobs: { orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
-  const unavailable = await db.mediaFile.groupBy({ by: ["sourceId"], where: { missing: true }, _count: true });
+  const unavailable = await db.mediaFile.groupBy({
+    by: ["sourceId"],
+    where: { missing: true, source: GLOBAL_ONLY },
+    _count: true,
+  });
 
   return (
     <div className="space-y-8">
@@ -41,7 +47,7 @@ export default async function ProvidersPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">可用的媒体提供方</h2>
         <div className="grid gap-3 md:grid-cols-3">
-          {PROVIDERS.map((p) => {
+          {PROVIDERS.filter((p) => !p.hidden).map((p) => {
             const c = p.capabilities;
             const state = c.supported ? "READY" : c.authorizationRequired ? "AUTHORIZATION_REQUIRED" : "UNSUPPORTED";
             return (

@@ -21,6 +21,7 @@ import { groupKey, parsedOf, type StoredCandidates } from "@/server/matching";
 import { confidenceOf, REVIEW_THRESHOLD, type ParsedMedia } from "@/server/media-parse";
 import { metadataProviders } from "@/server/metadata/registry";
 import { isUsable, refKey } from "@/server/metadata/types";
+import { GLOBAL_ONLY } from "@/server/cloud/access";
 
 export const metadata = { title: "匹配审核" };
 
@@ -46,6 +47,7 @@ export default async function MatchingPage({ searchParams }: PageProps<"/admin/m
     where:
       tab === "NEEDS_REVIEW"
         ? {
+            source: GLOBAL_ONLY,
             missing: false,
             // Also files whose title was deleted after they were matched.
             OR: [
@@ -53,7 +55,7 @@ export default async function MatchingPage({ searchParams }: PageProps<"/admin/m
               { titleId: null, matchStatus: { in: ["AUTO_MATCHED", "CONFIRMED", "UNMATCHED"] } },
             ],
           }
-        : { matchStatus: tab, missing: false },
+        : { matchStatus: tab, missing: false, source: GLOBAL_ONLY },
     orderBy: { path: "asc" },
     take: 1000,
     include: {
@@ -64,7 +66,7 @@ export default async function MatchingPage({ searchParams }: PageProps<"/admin/m
   });
   const counts = await db.mediaFile.groupBy({
     by: ["matchStatus"],
-    where: { missing: false },
+    where: { missing: false, source: GLOBAL_ONLY },
     _count: true,
   });
   const providers = metadataProviders().filter((p) => isUsable(p.status()));

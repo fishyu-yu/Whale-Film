@@ -21,7 +21,7 @@ export default async function NewSourcePage({ searchParams }: PageProps<"/admin/
     <div className="space-y-6">
       <PageHeader title="新增媒体来源" />
       <div className="grid gap-3 md:grid-cols-3">
-        {PROVIDERS.map((p) => (
+        {PROVIDERS.filter((p) => !p.hidden).map((p) => (
           <Link key={p.id} href={`/admin/sources/new?provider=${p.id}`}>
             <Card
               className={cn("h-full transition-colors hover:bg-white/5", def?.id === p.id && "ring-2 ring-primary")}

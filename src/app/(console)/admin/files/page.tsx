@@ -13,6 +13,7 @@ import { db } from "@/lib/db";
 import { formatBytes } from "@/lib/format";
 import { confidenceOf, type ParsedMedia } from "@/server/media-parse";
 import type { ProbeResult } from "@/server/playback-probe";
+import { GLOBAL_ONLY } from "@/server/cloud/access";
 
 export const metadata = { title: "文件索引" };
 
@@ -58,6 +59,8 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
     ...(filter === "review" ? { matchStatus: "NEEDS_REVIEW" as const, missing: false } : {}),
     ...(q ? { path: { contains: q, mode: "insensitive" } } : {}),
     ...(sourceId ? { sourceId } : {}),
+    // Administrators never see files of users' private drives.
+    source: GLOBAL_ONLY,
   };
 
   const [files, sources, titles] = await Promise.all([
@@ -71,7 +74,7 @@ export default async function AdminFiles({ searchParams }: PageProps<"/admin/fil
         episode: { select: { number: true, season: { select: { number: true } } } },
       },
     }),
-    db.mediaSource.findMany({ select: { id: true, name: true } }),
+    db.mediaSource.findMany({ where: GLOBAL_ONLY, select: { id: true, name: true } }),
     db.title.findMany({
       orderBy: { name: "asc" },
       select: {

@@ -6,11 +6,13 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { SubmitButton } from "@/components/admin/submit-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { db } from "@/lib/db";
+import { GLOBAL_ONLY } from "@/server/cloud/access";
 
 export const metadata = { title: "同步任务" };
 
 export default async function SyncJobsPage() {
   const jobs = await db.syncJob.findMany({
+    where: { source: GLOBAL_ONLY },
     orderBy: { createdAt: "desc" },
     take: 100,
     include: { source: { select: { id: true, name: true } }, triggeredBy: { select: { name: true } } },

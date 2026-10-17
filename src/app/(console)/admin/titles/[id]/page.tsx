@@ -19,6 +19,7 @@ import { TitleFields } from "@/components/admin/title-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { db } from "@/lib/db";
+import { GLOBAL_ONLY } from "@/server/cloud/access";
 
 export const metadata = { title: "编辑作品" };
 
@@ -29,9 +30,18 @@ export default async function EditTitlePage({ params }: PageProps<"/admin/titles
     include: {
       seasons: {
         orderBy: { number: "asc" },
-        include: { episodes: { orderBy: { number: "asc" }, include: { files: { select: { id: true } } } } },
+        include: {
+          episodes: {
+            orderBy: { number: "asc" },
+            include: { files: { where: { source: GLOBAL_ONLY }, select: { id: true } } },
+          },
+        },
       },
-      files: { include: { source: { select: { name: true } } }, orderBy: [{ episodeId: "asc" }, { priority: "asc" }] },
+      files: {
+        where: { source: GLOBAL_ONLY },
+        include: { source: { select: { name: true } } },
+        orderBy: [{ episodeId: "asc" }, { priority: "asc" }],
+      },
     },
   });
   if (!title) notFound();

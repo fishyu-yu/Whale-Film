@@ -9,6 +9,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { audit } from "@/server/audit";
+import { assertGlobalFiles, assertGlobalSource } from "@/server/cloud/guards";
 import { encryptJson } from "@/server/crypto";
 import {
   confirmMatch,
@@ -252,6 +253,7 @@ export async function deleteSeason(id: string) {
 
 export async function mapFile(fileId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertGlobalFiles(db, [fileId]);
   const target = str(fd, "target"); // "", "title:<id>" or "episode:<id>"
   let titleId: string | null = null;
   let episodeId: string | null = null;
@@ -287,6 +289,7 @@ export async function mapFile(fileId: string, _: ActionState, fd: FormData): Pro
 
 export async function autoMatch(sourceId: string) {
   const admin = await requireAdmin();
+  await assertGlobalSource(db, sourceId);
   const n = await autoMatchSource(db, sourceId);
   await audit(admin.id, "source.automatch", "MediaSource", sourceId, { matched: n });
   refresh();
@@ -328,6 +331,7 @@ export async function createSource(_: ActionState, fd: FormData): Promise<Action
   } catch {
     return fail("未知的媒体提供方");
   }
+  if (def.hidden) return fail("该提供方通过账户授权流程连接，不能在此手动添加");
   const { config, secrets } = readSourceForm(providerId, fd);
   const c = def.configSchema.safeParse(config);
   if (!c.success) return fail(`配置无效：${c.error.issues[0].path.join(".")} ${c.error.issues[0].message}`);
@@ -352,6 +356,7 @@ export async function createSource(_: ActionState, fd: FormData): Promise<Action
 
 export async function updateSource(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertGlobalSource(db, id);
   const source = await db.mediaSource.findUniqueOrThrow({ where: { id } });
   const { def, config, secrets } = readSourceForm(source.provider, fd);
   const c = def.configSchema.safeParse(config);
@@ -378,6 +383,7 @@ export async function updateSource(id: string, _: ActionState, fd: FormData): Pr
 
 export async function testSource(id: string) {
   const admin = await requireAdmin();
+  await assertGlobalSource(db, id);
   const s = await validateSource(id);
   await audit(admin.id, "source.validate", "MediaSource", id, { status: s.status });
   refresh();
@@ -385,6 +391,7 @@ export async function testSource(id: string) {
 
 export async function disconnectSource(id: string) {
   const admin = await requireAdmin();
+  await assertGlobalSource(db, id);
   const source = await db.mediaSource.findUniqueOrThrow({ where: { id } });
   try {
     await providerFor(source).disconnect();
@@ -401,6 +408,7 @@ export async function disconnectSource(id: string) {
 
 export async function deleteSource(id: string) {
   const admin = await requireAdmin();
+  await assertGlobalSource(db, id);
   const s = await db.mediaSource.delete({ where: { id } });
   await audit(admin.id, "source.delete", "MediaSource", id, { name: s.name });
   redirect("/admin/sources");
@@ -408,6 +416,7 @@ export async function deleteSource(id: string) {
 
 export async function startSync(sourceId: string, autoMatchFiles = true) {
   const admin = await requireAdmin();
+  await assertGlobalSource(db, sourceId);
   const source = await db.mediaSource.findUniqueOrThrow({ where: { id: sourceId } });
   await failStaleJobs(db, sourceId);
   const running = await db.syncJob.findFirst({ where: { sourceId, status: { in: ["QUEUED", "RUNNING"] } } });
@@ -422,6 +431,7 @@ export async function startSync(sourceId: string, autoMatchFiles = true) {
 export async function resumeSync(jobId: string) {
   const admin = await requireAdmin();
   const job = await db.syncJob.findUniqueOrThrow({ where: { id: jobId }, include: { source: true } });
+  await assertGlobalSource(db, job.sourceId);
   await failStaleJobs(db, job.sourceId);
   const fresh = await db.syncJob.findUniqueOrThrow({ where: { id: jobId } });
   if (fresh.status !== "FAILED") return;
@@ -643,6 +653,7 @@ export async function reviewConfirm(_: ActionState, fd: FormData): Promise<Actio
   const titleId = str(fd, "titleId");
   if (!fileIds.length || !titleId) return fail("请选择作品");
   try {
+    await assertGlobalFiles(db, fileIds);
     const n = await confirmMatch(db, fileIds, titleId);
     await audit(admin.id, "match.confirm", "Title", titleId, { files: fileIds });
     refresh();
@@ -660,6 +671,7 @@ export async function reviewImport(_: ActionState, fd: FormData): Promise<Action
   const { provider, error } = metadataProviderFor(str(fd, "provider"));
   if (!provider) return fail(error!);
   try {
+    await assertGlobalFiles(db, fileIds);
     const r = await importAndMatch(db, provider, ref, fileIds, {
       images: provider.providesImages && fd.get("images") === "on",
     });
@@ -682,6 +694,7 @@ export async function reviewSearch(_: ActionState, fd: FormData): Promise<Action
   if (!provider) return fail(error!);
   const year = Number(str(fd, "year"));
   try {
+    await assertGlobalFiles(db, fileIds);
     const found = await findMetadataCandidates(db, provider, fileIds, {
       query: str(fd, "query") || undefined,
       year: Number.isInteger(year) && year > 1800 ? year : undefined,
@@ -696,6 +709,7 @@ export async function reviewSearch(_: ActionState, fd: FormData): Promise<Action
 export async function reviewDraft(_: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
   try {
+    await assertGlobalFiles(db, ids(fd));
     const titleId = await createDraftAndMatch(db, ids(fd));
     await audit(admin.id, "match.draft", "Title", titleId, { files: ids(fd) });
     refresh();
@@ -707,6 +721,7 @@ export async function reviewDraft(_: ActionState, fd: FormData): Promise<ActionS
 
 export async function reviewIgnore(_: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertGlobalFiles(db, ids(fd));
   const n = await ignoreFiles(db, ids(fd));
   await audit(admin.id, "match.ignore", "MediaFile", null, { files: ids(fd) });
   refresh();
@@ -715,6 +730,7 @@ export async function reviewIgnore(_: ActionState, fd: FormData): Promise<Action
 
 export async function reviewReopen(_: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertGlobalFiles(db, ids(fd));
   await reopenFiles(db, ids(fd));
   await audit(admin.id, "match.reopen", "MediaFile", null, { files: ids(fd) });
   refresh();
@@ -725,6 +741,7 @@ export async function reviewReopen(_: ActionState, fd: FormData): Promise<Action
 
 export async function probeFile(fileId: string): Promise<ActionState> {
   const admin = await requireAdmin();
+  await assertGlobalFiles(db, [fileId]);
   const file = await db.mediaFile.findUniqueOrThrow({ where: { id: fileId }, include: { source: true } });
   let result: { ok: boolean; issues: string[] } & Record<string, unknown>;
   try {

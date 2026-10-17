@@ -5,20 +5,27 @@ import { PageHeader } from "@/components/admin/page-header";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { db } from "@/lib/db";
+import { GLOBAL_ONLY } from "@/server/cloud/access";
 
 export default async function AdminDashboard() {
   const [published, drafts, files, unmapped, missing, sources, users, jobs] = await Promise.all([
     db.title.count({ where: { status: "PUBLISHED" } }),
     db.title.count({ where: { status: "DRAFT" } }),
-    db.mediaFile.count({ where: { missing: false } }),
-    db.mediaFile.count({ where: { missing: false, titleId: null } }),
-    db.mediaFile.count({ where: { missing: true } }),
+    db.mediaFile.count({ where: { missing: false, source: GLOBAL_ONLY } }),
+    db.mediaFile.count({ where: { missing: false, titleId: null, source: GLOBAL_ONLY } }),
+    db.mediaFile.count({ where: { missing: true, source: GLOBAL_ONLY } }),
     db.mediaSource.findMany({
+      where: GLOBAL_ONLY,
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, provider: true, status: true, enabled: true },
     }),
     db.user.count(),
-    db.syncJob.findMany({ orderBy: { createdAt: "desc" }, take: 5, include: { source: { select: { name: true } } } }),
+    db.syncJob.findMany({
+      where: { source: GLOBAL_ONLY },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      include: { source: { select: { name: true } } },
+    }),
   ]);
 
   const stats = [

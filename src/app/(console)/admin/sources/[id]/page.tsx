@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { db } from "@/lib/db";
 import { getProviderDefinition } from "@/server/providers/registry";
+import { GLOBAL_ONLY } from "@/server/cloud/access";
 
 export const metadata = { title: "媒体来源" };
 
@@ -29,8 +30,8 @@ const ago = (d: Date | null) => (d ? formatDistanceToNow(d, { addSuffix: true, l
 
 export default async function SourceDetail({ params }: PageProps<"/admin/sources/[id]">) {
   const { id } = await params;
-  const source = await db.mediaSource.findUnique({
-    where: { id },
+  const source = await db.mediaSource.findFirst({
+    where: { id, ...GLOBAL_ONLY },
     include: {
       syncJobs: { orderBy: { createdAt: "desc" }, take: 10 },
       _count: { select: { files: { where: { missing: false } } } },

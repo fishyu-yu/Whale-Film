@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { db } from "@/lib/db";
 import { getProviderDefinition } from "@/server/providers/registry";
+import { GLOBAL_ONLY } from "@/server/cloud/access";
 
 export const metadata = { title: "媒体来源" };
 
 export default async function SourcesPage() {
   const sources = await db.mediaSource.findMany({
+    where: GLOBAL_ONLY,
     orderBy: { createdAt: "asc" },
     include: { _count: { select: { files: { where: { missing: false } } } } },
   });
