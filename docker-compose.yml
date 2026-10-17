@@ -12,8 +12,16 @@ x-db-connection: &db-connection
   DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
   DATABASE_NAME: cineflow
 
+# Rotate container logs (Docker's json-file driver keeps them forever by default).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   db:
+    logging: *logging
     image: postgres:17.11-alpine3.23
     restart: unless-stopped
     environment:
@@ -30,6 +38,7 @@ services:
     # No ports: the database is only reachable on the internal network.
 
   migrate:
+    logging: *logging
     build: { context: ., target: migrate }
     environment:
       <<: *db-connection
@@ -45,6 +54,7 @@ services:
     restart: "no"
 
   app:
+    logging: *logging
     build: { context: ., target: runner }
     restart: unless-stopped
     environment:
@@ -69,6 +79,7 @@ services:
       - "3000"
 
   caddy:
+    logging: *logging
     image: caddy:2.11.4-alpine
     restart: unless-stopped
     environment:

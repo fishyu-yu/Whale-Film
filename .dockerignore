@@ -10,3 +10,7 @@ playwright-report
 src/generated
 *.log
 .claude
+docs
+.github
+deploy
+scripts/backup
