@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-17
+
+### Added
+
+- Merged the 映集 frontend (fishyu-yu/Whale-Film) with its history and ported it to Next.js pages: spotlight home, shelves, library filters and live search, detail dialog via intercepting routes, history, favourites, sign-in and player pages in the same design.
+- Separate root layouts for the public site (original styles, unmodified) and the admin console (Tailwind / shadcn/ui).
+- Title fields for the frontend (countries, language, director, logo, curated order, spotlight, metadata source, external id) and the admin form for them.
+- Seed import of the 54-title 映集 catalog; `/api/v1/catalog` in the original catalog.json format; generated SVG posters.
+- Unit tests for catalog filtering, facets, sorting and mapping; E2E tests for the new pages.
+
+### Changed
+
+- The project is now licensed under GPL-3.0-only.
+- Old routes `/movies`, `/series`, `/anime`, `/search` redirect to `/library`.
+
+### Fixed
+
+- P1017 connection errors with the local `prisma dev` database (configurable pool idle timeout).
+- E2E cleanup verifies that test titles are actually deleted.
+
 ## [0.1.0] - 2026-10-17
 
 ### Added

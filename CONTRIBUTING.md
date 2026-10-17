@@ -27,12 +27,16 @@ See the README “快速开始”. You need Node.js ≥ 22 and a PostgreSQL data
 ## Dependencies
 
 - Prefer a maintained, permissively licensed package over custom code.
-- Read the package's LICENSE file (not just the GitHub badge). AGPL, GPL, SSPL and non-commercial licences are not accepted for runtime code.
+- Read the package's LICENSE file (not just the GitHub badge). CineFlow is GPL-3.0-only: dependencies must be GPL-3.0-compatible; AGPL, SSPL and non-commercial licences are not accepted.
 - Record new direct dependencies in `docs/DEPENDENCIES.md`, run `npm run license:check` and `node scripts/generate-notices.mjs`.
 
 ## Media providers
 
 New providers implement the contract in `docs/provider-contract.md`, use the provider's official API/SDK under its terms, and add contract tests. Cookie-based, reverse-engineered or otherwise unauthorised access will not be merged.
+
+## Frontend
+
+The public site uses the 映集 design. Read `docs/frontend.md` first: keep the original stylesheets unchanged, put adjustments in `bridge.css`, and reuse the original class names.
 
 ## Content
 
