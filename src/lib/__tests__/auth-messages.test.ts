@@ -5,6 +5,22 @@ describe("safeNext", () => {
   it("keeps same-site paths", () => {
     expect(safeNext("/history")).toBe("/history");
     expect(safeNext("/watch/sintel-2010?e=1")).toBe("/watch/sintel-2010?e=1");
+    expect(safeNext("/library?genre=%E5%8A%A8%E7%94%BB#top")).toBe("/library?genre=%E5%8A%A8%E7%94%BB#top");
+  });
+  it("rejects control characters and backslashes", () => {
+    for (const bad of [
+      "/\n/evil.example",
+      "/\r\n/evil.example",
+      "/\t/evil.example",
+      "/\u0000/evil.example",
+      "/\u007f/evil.example",
+      "/\u0085/evil.example",
+      "/history\n",
+      String.raw`/history\..\..\x`,
+      String.raw`/\/evil.example`,
+    ]) {
+      expect(safeNext(bad)).toBe("/");
+    }
   });
   it("rejects external and protocol-relative targets", () => {
     for (const bad of [

@@ -54,3 +54,18 @@ test("registration validates input", async ({ page }) => {
   expect(await page.getByLabel("密码").evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(false);
   await expect(page).toHaveURL(/\/register/);
 });
+
+test("login ignores unsafe next targets", async ({ page }) => {
+  // The form keeps an accepted `next` on its register link; no sign-in request is sent.
+  const registerLink = page.locator(".auth-card a[href^='/register']");
+  await page.goto("/login?next=%2Fhistory");
+  await expect(registerLink).toHaveAttribute("href", "/register?next=%2Fhistory");
+  for (const next of [
+    "/\n/redirect-proof.invalid",
+    "/\t/redirect-proof.invalid",
+    String.raw`/\redirect-proof.invalid`,
+  ]) {
+    await page.goto(`/login?next=${encodeURIComponent(next)}`);
+    await expect(registerLink).toHaveAttribute("href", "/register");
+  }
+});

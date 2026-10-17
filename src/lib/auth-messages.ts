@@ -1,8 +1,23 @@
 // Pure helpers for the sign-in / registration form (unit-tested).
 
-// Only allow same-site relative redirects after sign-in.
+// Placeholder origin for resolving `next`; never visited.
+const SAME_SITE = "https://same-site.invalid";
+// C0/C1 controls, DEL and backslashes. URL parsing strips tab/CR/LF, so
+// "/\n/evil.example" would otherwise turn into "//evil.example".
+const UNSAFE = /[\u0000-\u001f\u007f-\u009f\\]/;
+
+// Only allow same-site relative paths after sign-in: must start with a single
+// "/", contain no control characters or backslashes, and still resolve to the
+// same origin. Returns the normalised path, query and hash.
 export function safeNext(next: string | null) {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+  if (!next || !next.startsWith("/") || next.startsWith("//") || UNSAFE.test(next)) return "/";
+  try {
+    const url = new URL(next, SAME_SITE);
+    if (url.origin !== SAME_SITE) return "/";
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return "/";
+  }
 }
 
 // Better Auth returns English messages; show Chinese text per error code.
