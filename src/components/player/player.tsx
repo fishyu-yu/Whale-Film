@@ -11,7 +11,25 @@ import { Video, VideoPlayer, VideoSkin } from "@videojs/react/video";
 // adapter. This component only adds CineFlow behaviour: playback grants,
 // resume, progress reporting and recovery from expired/failed sources.
 
-type Grant = { url: string; mimeType: string; expiresAt: string; fileId: string };
+type Grant = {
+  url: string;
+  mimeType: string;
+  expiresAt: string;
+  fileId: string;
+  sessionId: string;
+  /** "maybe": container only some browsers decode (mkv, mov). */
+  support: "native" | "hls" | "maybe";
+};
+
+/** Error with the server's playback error code (MEDIA_NOT_FOUND, ...). */
+class PlaybackError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+  }
+}
 
 type Props = {
   titleId: string;
@@ -30,10 +48,10 @@ async function requestGrant(titleId: string, episodeId?: string | null): Promise
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ titleId, episodeId }),
   });
-  if (res.status === 401) throw new Error("登录已过期，请重新登录后播放。");
-  if (res.status === 404) throw new Error("该作品暂时没有可播放的文件。");
-  if (!res.ok) throw new Error("获取播放地址失败，请稍后重试。");
-  return res.json();
+  if (res.ok) return res.json();
+  const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+  // The API returns a playback error code and a Chinese message.
+  throw new PlaybackError(body?.message ?? "获取播放地址失败，请稍后重试。", body?.error ?? "UNKNOWN");
 }
 
 export function Player({ titleId, episodeId, label, startAt, next }: Props) {
@@ -41,6 +59,7 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
   // attempt is part of the media key so a re-issued grant always remounts the element.
   const [grant, setGrant] = useState<(Grant & { attempt: number }) | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const resumeAt = useRef(startAt);
   const lastSaved = useRef(-1);
@@ -48,11 +67,13 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
 
   const load = useCallback(async () => {
     setError(null);
+    setErrorCode(null);
     try {
       const g = await requestGrant(titleId, episodeId);
       setGrant((prev) => ({ ...g, attempt: (prev?.attempt ?? 0) + 1 }));
     } catch (e) {
       setError((e as Error).message);
+      setErrorCode(e instanceof PlaybackError ? e.code : null);
     }
   }, [titleId, episodeId]);
 
@@ -108,8 +129,12 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
       await load();
       return;
     }
-    setError("视频加载失败。来源可能暂时不可用。");
-  }, [load]);
+    setError(
+      grant?.support === "maybe"
+        ? "视频加载失败：该文件为 MKV / MOV 格式，当前浏览器可能无法解码。"
+        : "视频加载失败。来源可能暂时不可用。",
+    );
+  }, [load, grant?.support]);
 
   const common = {
     ref: videoRef,
@@ -147,7 +172,7 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
       </VideoPlayer>
 
       {error && (
-        <div role="alert" className="player-error">
+        <div role="alert" className="player-error" data-error-code={errorCode ?? undefined}>
           <span className="material-icons-round" aria-hidden="true">
             error_outline
           </span>

@@ -41,6 +41,8 @@ export type PlaybackClaims = {
   u: string;
   /** expiry, unix seconds */
   exp: number;
+  /** PlaybackSession id (absent in tokens issued before sessions existed) */
+  s?: string;
 };
 
 export function signPlaybackToken(claims: PlaybackClaims): string {

@@ -2,39 +2,67 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { verifyPlaybackToken } from "@/server/crypto";
+import { PLAYBACK_ERRORS, playbackCodeForProviderError, type PlaybackErrorCode } from "@/server/playback-core";
+import { getProviderDefinition } from "@/server/providers/registry";
 import { ProviderError } from "@/server/providers/types";
 import { providerFor } from "@/server/sources";
 
+const noStore = { "Cache-Control": "no-store" };
+
+function failure(code: PlaybackErrorCode, status: number = PLAYBACK_ERRORS[code].status) {
+  return NextResponse.json({ error: code, message: PLAYBACK_ERRORS[code].message }, { status, headers: noStore });
+}
+
 // Exchanges a signed playback token for the provider's media URL (302).
-// The browser then fetches the video directly from the provider.
+// The browser then fetches the video directly from the provider; video bytes
+// never pass through this server.
 export async function GET(_request: Request, ctx: RouteContext<"/api/stream/[token]">) {
   const { token } = await ctx.params;
   const verified = verifyPlaybackToken(token);
   if (!verified.ok) {
-    const status = verified.reason === "expired" ? 401 : 403;
-    return NextResponse.json(
-      { error: `token_${verified.reason}` },
-      { status, headers: { "Cache-Control": "no-store" } },
-    );
+    return verified.reason === "expired" ? failure("PLAYBACK_URL_EXPIRED") : failure("AUTHORIZATION_REQUIRED", 403);
+  }
+  const { claims } = verified;
+
+  if (claims.s) {
+    const session = await db.playbackSession.findUnique({
+      where: { id: claims.s },
+      select: { status: true, userId: true, mediaFileId: true },
+    });
+    if (!session || session.userId !== claims.u || session.mediaFileId !== claims.f) {
+      return failure("AUTHORIZATION_REQUIRED", 403);
+    }
+    if (session.status !== "ACTIVE") return failure("PLAYBACK_URL_EXPIRED");
   }
 
-  const file = await db.mediaFile.findUnique({ where: { id: verified.claims.f }, include: { source: true } });
-  if (!file || file.missing || !file.source.enabled) {
-    return NextResponse.json({ error: "not_found" }, { status: 404 });
+  const file = await db.mediaFile.findUnique({ where: { id: claims.f }, include: { source: true } });
+  if (!file || file.missing) return failure("MEDIA_NOT_FOUND");
+  if (!file.source.enabled) return failure("PROVIDER_UNAVAILABLE");
+  const caps = getProviderDefinition(file.source.provider).capabilities;
+  if (!caps.supported || !caps.playback) {
+    return failure(caps.authorizationRequired ? "AUTHORIZATION_REQUIRED" : "PLAYBACK_UNSUPPORTED");
   }
 
   try {
     const provider = providerFor(file.source);
-    const remaining = Math.max(60, verified.claims.exp - Math.floor(Date.now() / 1000));
+    const remaining = Math.max(60, claims.exp - Math.floor(Date.now() / 1000));
     const source = await provider.getPlaybackSource(file.fileKey, { ttlSec: remaining });
     await provider.disconnect();
+    if (claims.s) {
+      await db.playbackSession.update({ where: { id: claims.s }, data: { lastUsedAt: new Date() } }).catch(() => {});
+    }
     return NextResponse.redirect(source.url, {
       status: 302,
       headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
     });
   } catch (err) {
-    const code = err instanceof ProviderError ? err.code : "UPSTREAM";
+    const code = playbackCodeForProviderError(err instanceof ProviderError ? err.code : "UPSTREAM");
     logger.warn({ err, fileId: file.id, code }, "playback source failed");
-    return NextResponse.json({ error: code.toLowerCase() }, { status: code === "NOT_FOUND" ? 404 : 502 });
+    if (claims.s) {
+      await db.playbackSession
+        .update({ where: { id: claims.s }, data: { status: "FAILED", errorCode: code } })
+        .catch(() => {});
+    }
+    return failure(code);
   }
 }

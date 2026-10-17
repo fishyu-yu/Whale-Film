@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { signPlaybackToken } from "./crypto";
+import { selectPlayback, type BrowserSupport, type PlaybackErrorCode } from "./playback-core";
 
 export const PLAYBACK_TTL_SEC = Number(process.env.PLAYBACK_TOKEN_TTL_SEC ?? 4 * 60 * 60);
 
@@ -9,43 +10,68 @@ export type PlaybackGrant = {
   mimeType: string;
   expiresAt: string;
   fileId: string;
+  sessionId: string;
+  support: BrowserSupport;
 };
 
+export type PlaybackResult =
+  { ok: true; grant: PlaybackGrant } | { ok: false; code: PlaybackErrorCode; detail?: string };
+
 /**
- * Authorises playback of a published movie or episode for a signed-in user
- * and returns a short-lived, same-origin stream URL. The stream route then
- * redirects to the provider, so video bytes never pass through CineFlow.
+ * Authorises playback of a published movie or episode for a signed-in user:
+ * selects a playable file, records a PlaybackSession and returns a
+ * short-lived, same-origin stream URL. The stream route then redirects to the
+ * provider, so video bytes never pass through the application server.
  */
 export async function grantPlayback(
   userId: string,
   titleId: string,
   episodeId?: string | null,
-): Promise<PlaybackGrant | null> {
-  const title = await db.title.findFirst({
-    where: { id: titleId, status: "PUBLISHED" },
-    select: { id: true, type: true },
-  });
-  if (!title) return null;
-  if (title.type === "SERIES" && !episodeId) return null;
-
-  const file = await db.mediaFile.findFirst({
-    where: {
-      titleId,
-      episodeId: title.type === "SERIES" ? episodeId : null,
-      missing: false,
-      source: { enabled: true },
-    },
-    orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
-    select: { id: true, mimeType: true },
-  });
-  if (!file) return null;
-
+): Promise<PlaybackResult> {
+  const selection = await selectPlayback(db, { titleId, episodeId });
   const exp = Math.floor(Date.now() / 1000) + PLAYBACK_TTL_SEC;
-  const token = signPlaybackToken({ f: file.id, u: userId, exp });
+  const expiresAt = new Date(exp * 1000);
+
+  if (!selection.ok) {
+    // Keep failed attempts for diagnostics in the admin UI.
+    if (selection.titleExists) {
+      await db.playbackSession
+        .create({
+          data: {
+            userId,
+            titleId,
+            episodeId: episodeId ?? null,
+            status: "FAILED",
+            errorCode: selection.code,
+            expiresAt: new Date(),
+          },
+        })
+        .catch(() => {});
+    }
+    return { ok: false, code: selection.code, detail: selection.detail };
+  }
+
+  const session = await db.playbackSession.create({
+    data: {
+      userId,
+      titleId,
+      episodeId: selection.title.type === "SERIES" ? (episodeId ?? null) : null,
+      mediaFileId: selection.file.id,
+      sourceId: selection.file.sourceId,
+      expiresAt,
+    },
+    select: { id: true },
+  });
+  const token = signPlaybackToken({ f: selection.file.id, u: userId, exp, s: session.id });
   return {
-    url: `/api/stream/${token}`,
-    mimeType: file.mimeType ?? "video/mp4",
-    expiresAt: new Date(exp * 1000).toISOString(),
-    fileId: file.id,
+    ok: true,
+    grant: {
+      url: `/api/stream/${token}`,
+      mimeType: selection.file.mimeType ?? "video/mp4",
+      expiresAt: expiresAt.toISOString(),
+      fileId: selection.file.id,
+      sessionId: session.id,
+      support: selection.support,
+    },
   };
 }
