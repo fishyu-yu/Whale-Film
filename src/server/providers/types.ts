@@ -45,6 +45,8 @@ export type PlaybackSource = {
   url: string;
   mimeType: string;
   expiresAt?: Date;
+  /** Headers the relay sends upstream (Referer / User-Agent / Origin only; see tvbox/playback.ts). */
+  headers?: Record<string, string>;
 };
 
 export type ConnectionResult =

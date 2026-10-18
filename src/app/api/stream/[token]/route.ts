@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { verifyPlaybackToken, verifyRelayUrl } from "@/server/crypto";
-import { isPlaylist, rewritePlaylist } from "@/server/hls-relay";
+import { decodeRelayHeaders, isPlaylist, relaySignatureInput, rewritePlaylist } from "@/server/hls-relay";
 import { PLAYBACK_ERRORS, playbackCodeForProviderError, type PlaybackErrorCode } from "@/server/playback-core";
+import { guardedRequest, readLimited } from "@/server/tvbox/net-guard";
+import { sanitizeHeaders } from "@/server/tvbox/playback";
 import { getProviderDefinition } from "@/server/providers/registry";
 import { ProviderError } from "@/server/providers/types";
 import { providerFor } from "@/server/sources";
@@ -17,41 +19,53 @@ function failure(code: PlaybackErrorCode, status: number = PLAYBACK_ERRORS[code]
 const RELAYED_HEADERS = ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified"];
 
 /**
- * Streams the upstream media to the browser with Range support, without forwarding Referer or cookies.
- * HLS playlists are rewritten so their segments come back through here too.
+ * Streams the upstream media to the browser with Range support, without forwarding the browser's Referer or cookies.
+ * Only Referer / User-Agent / Origin given by the provider travel upstream. Requests go through the SSRF guard
+ * (public addresses only, bounded redirects). HLS playlists are rewritten so their segments come back through here too.
  */
-async function relay(request: Request, url: string, token: string) {
+async function relay(request: Request, url: string, token: string, headers?: Record<string, string>) {
   const range = request.headers.get("range");
-  const upstream = await fetch(url, {
-    headers: range ? { Range: range } : {},
-    signal: request.signal,
-    redirect: "follow",
-  });
+  let upstream;
+  try {
+    upstream = await guardedRequest(url, {
+      headers: { ...(headers ?? {}), ...(range ? { range } : {}) },
+      signal: request.signal,
+      timeoutMs: 20_000,
+    });
+  } catch (err) {
+    logger.warn({ err }, "relay request failed");
+    return failure("PROVIDER_UNAVAILABLE", 502);
+  }
   const type = upstream.headers.get("content-type") ?? "";
   const playlist = isPlaylist(url, type);
-  if (!upstream.ok && upstream.status !== 206) {
-    await upstream.body?.cancel();
+  if (upstream.status >= 400) {
+    upstream.destroy();
     return failure("PROVIDER_UNAVAILABLE", 502);
   }
   if (type.startsWith("text/") && !playlist) {
-    await upstream.body?.cancel();
+    upstream.destroy();
     return failure("PROVIDER_UNAVAILABLE", 502);
   }
   const base = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
   if (playlist) {
-    const body = rewritePlaylist(await upstream.text(), url, token);
-    return new Response(body, {
-      status: 200,
-      headers: { ...base, "Content-Type": "application/vnd.apple.mpegurl" },
-    });
+    try {
+      const text = (await readLimited(upstream, 2 * 1024 * 1024)).toString("utf8");
+      return new Response(rewritePlaylist(text, upstream.url, token, headers), {
+        status: 200,
+        headers: { ...base, "Content-Type": "application/vnd.apple.mpegurl" },
+      });
+    } catch {
+      return failure("PROVIDER_UNAVAILABLE", 502);
+    }
   }
-  const headers = new Headers(base);
+  const out = new Headers(base);
   for (const h of RELAYED_HEADERS) {
     const v = upstream.headers.get(h);
-    if (v) headers.set(h, v);
+    if (v) out.set(h, v);
   }
-  if (!headers.has("accept-ranges")) headers.set("accept-ranges", "bytes");
-  return new Response(upstream.body, { status: upstream.status, headers });
+  if (!out.has("accept-ranges")) out.set("accept-ranges", "bytes");
+  request.signal.addEventListener("abort", () => upstream.destroy(), { once: true });
+  return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
 // Exchanges a signed playback token for the provider's media URL (302).
@@ -94,10 +108,14 @@ export async function GET(request: Request, ctx: RouteContext<"/api/stream/[toke
       try {
         upstreamUrl = Buffer.from(target, "base64url").toString("utf8");
       } catch {}
-      if (!upstreamUrl.startsWith("https://") || !verifyRelayUrl(upstreamUrl, params.get("s") ?? "")) {
+      const h = params.get("h");
+      if (
+        !/^https?:\/\//.test(upstreamUrl) ||
+        !verifyRelayUrl(relaySignatureInput(upstreamUrl, h), params.get("s") ?? "")
+      ) {
         return failure("AUTHORIZATION_REQUIRED", 403);
       }
-      return relay(request, upstreamUrl, token);
+      return relay(request, upstreamUrl, token, sanitizeHeaders(decodeRelayHeaders(h)));
     }
     const provider = providerFor(file.source);
     const remaining = Math.max(60, claims.exp - Math.floor(Date.now() / 1000));
@@ -106,7 +124,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/stream/[toke
     if (claims.s) {
       await db.playbackSession.update({ where: { id: claims.s }, data: { lastUsedAt: new Date() } }).catch(() => {});
     }
-    if (caps.proxyPlayback) return relay(request, source.url, token);
+    if (caps.proxyPlayback) return relay(request, source.url, token, source.headers);
     return NextResponse.redirect(source.url, {
       status: 302,
       headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
