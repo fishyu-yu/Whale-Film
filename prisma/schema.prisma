@@ -35,6 +35,7 @@ model User {
 
   metadataSyncJobs MetadataSyncJob[]
   playbackSessions PlaybackSession[]
+  tvboxConfigs     TvboxConfig[]
 
   @@unique([email])
   @@map("user")
@@ -180,6 +181,7 @@ model Title {
 
   seasons          Season[]
   files            MediaFile[]
+  tvboxResources   TvboxResource[]
   favorites        Favorite[]
   watchProgress    WatchProgress[]
   playbackSessions PlaybackSession[]
@@ -224,6 +226,7 @@ model Episode {
   stillUrl          String?
   metadataOverrides String[]          @default([])
   playbackSessions  PlaybackSession[]
+  tvboxEpisodes     TvboxEpisode[]
 
   @@unique([seasonId, number])
 }
@@ -265,6 +268,7 @@ model MediaSource {
   files            MediaFile[]
   syncJobs         SyncJob[]
   playbackSessions PlaybackSession[]
+  tvboxSites       TvboxSite[]
 }
 
 enum MatchStatus {
@@ -464,4 +468,168 @@ model AppSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// TVBox / 影视仓 sources (see docs/internal/tvbox-architecture.md)
+// ---------------------------------------------------------------------------
+
+enum TvboxScope {
+  // Added by an administrator; visible to everyone allowed to use TVBox sources.
+  GLOBAL
+  // Added by one user; only that user can see, search or play it.
+  PRIVATE
+}
+
+model TvboxConfig {
+  id                 String     @id @default(cuid())
+  name               String
+  scope              TvboxScope @default(GLOBAL)
+  // Required for PRIVATE configs.
+  ownerId            String?
+  owner              User?      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  // Remote URL the config was imported from (null for pasted / uploaded configs).
+  sourceUrl          String?
+  enabled            Boolean    @default(true)
+  // Number of the latest successfully imported TvboxConfigVersion.
+  currentVersion     Int        @default(0)
+  // Global spider reference (JAR URL), parses, flags and every field Whale-Film does not interpret.
+  spider             String?
+  meta               Json       @default("{}")
+  lastSyncedAt       DateTime?
+  lastError          String?
+  // Minutes between automatic refreshes (POST /api/cron/sync); null = manual only.
+  refreshIntervalMin Int?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  versions TvboxConfigVersion[]
+  sites    TvboxSite[]
+
+  @@index([scope, ownerId])
+}
+
+// Every import attempt; successful ones double as rollback snapshots.
+model TvboxConfigVersion {
+  id        String      @id @default(cuid())
+  configId  String
+  config    TvboxConfig @relation(fields: [configId], references: [id], onDelete: Cascade)
+  version   Int
+  // Original config text (private; never sent to the browser for PRIVATE configs of other users).
+  raw       String
+  checksum  String
+  siteCount Int         @default(0)
+  ok        Boolean     @default(true)
+  error     String?
+  createdAt DateTime    @default(now())
+
+  @@unique([configId, version])
+}
+
+model TvboxSite {
+  id            String       @id @default(cuid())
+  configId      String
+  config        TvboxConfig  @relation(fields: [configId], references: [id], onDelete: Cascade)
+  key           String
+  name          String
+  type          Int
+  api           String
+  ext           String       @default("")
+  jar           String       @default("")
+  logo          String       @default("")
+  searchable    Boolean      @default(true)
+  quickSearch   Boolean      @default(true)
+  // "hide" in the original config.
+  hidden        Boolean      @default(false)
+  // Administrator switch; disabled sites are never searched or played.
+  enabled       Boolean      @default(true)
+  // The original site object, kept verbatim.
+  raw           Json         @default("{}")
+  // Cached result of siteSupport(): supported | spider | unsupported.
+  support       String       @default("supported")
+  lastLatencyMs Int?
+  lastCheckedAt DateTime?
+  lastError     String?
+  // Playback goes through the shared MediaSource/SourceResolver pipeline.
+  mediaSourceId String?
+  mediaSource   MediaSource? @relation(fields: [mediaSourceId], references: [id], onDelete: SetNull)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  health    TvboxHealthLog[]
+  resources TvboxResource[]
+
+  @@unique([configId, key])
+  @@index([enabled])
+}
+
+model TvboxHealthLog {
+  id        String    @id @default(cuid())
+  siteId    String
+  site      TvboxSite @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  // categories | search | detail | play
+  check     String
+  ok        Boolean
+  latencyMs Int
+  // Sanitised message (no URLs with credentials).
+  message   String?
+  createdAt DateTime  @default(now())
+
+  @@index([siteId, createdAt])
+}
+
+// A title on a TVBox site, optionally mapped to a Whale-Film Title (and through it to TMDB metadata).
+// This is also the TVBox -> Title mapping: titleId here, episodeId on TvboxEpisode.
+model TvboxResource {
+  id           String      @id @default(cuid())
+  siteId       String
+  site         TvboxSite   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  vodId        String
+  name         String
+  year         String?
+  pic          String?
+  remarks      String?
+  typeName     String?
+  titleId      String?
+  title        Title?      @relation(fields: [titleId], references: [id], onDelete: SetNull)
+  matchStatus  MatchStatus @default(UNMATCHED)
+  // Administrator took the resource offline (lines stay for history).
+  offline      Boolean     @default(false)
+  lastSyncedAt DateTime    @default(now())
+  createdAt    DateTime    @default(now())
+
+  lines TvboxLine[]
+
+  @@unique([siteId, vodId])
+  @@index([titleId])
+}
+
+model TvboxLine {
+  id         String        @id @default(cuid())
+  resourceId String
+  resource   TvboxResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  name       String
+  position   Int
+  enabled    Boolean       @default(true)
+
+  episodes TvboxEpisode[]
+
+  @@unique([resourceId, position])
+}
+
+model TvboxEpisode {
+  id          String    @id @default(cuid())
+  lineId      String
+  line        TvboxLine @relation(fields: [lineId], references: [id], onDelete: Cascade)
+  index       Int
+  name        String
+  // Opaque play id from the site (media URL or page URL); resolved at playback time.
+  playId      String
+  episodeId   String?
+  episode     Episode?  @relation(fields: [episodeId], references: [id], onDelete: SetNull)
+  // The MediaFile created for this episode when it was added to the library.
+  mediaFileId String?
+
+  @@unique([lineId, index])
+  @@index([episodeId])
 }

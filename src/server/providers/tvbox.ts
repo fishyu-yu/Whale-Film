@@ -33,8 +33,9 @@ const configSchema = z.object({
 type TvboxProviderConfig = z.infer<typeof configSchema>;
 const secretsSchema = z.object({});
 
-export const encodeTvboxKey = (flag: string, playId: string) =>
-  Buffer.from(JSON.stringify([flag, playId])).toString("base64url");
+/** `tag` (line.episode position) only keeps keys unique when two episodes share one play URL; playback ignores it. */
+export const encodeTvboxKey = (flag: string, playId: string, tag?: string) =>
+  Buffer.from(JSON.stringify(tag ? [flag, playId, tag] : [flag, playId])).toString("base64url");
 export function decodeTvboxKey(key: string): { flag: string; playId: string } {
   try {
     const v = JSON.parse(Buffer.from(key, "base64url").toString("utf8"));
