@@ -98,6 +98,29 @@ describe("parseMediaPath: formats from the integration brief", () => {
   });
 });
 
+describe("parseMediaPath: show name only in the folders", () => {
+  it.each([
+    ["全职高手/第一季/S01E01.mp4", { kind: "episode", title: "全职高手", season: 1, episode: 1 }],
+    ["全职高手/第三季/S03E17.mkv", { kind: "episode", title: "全职高手", season: 3, episode: 17 }],
+    ["全职高手/特别篇/SPE02.mp4", { kind: "episode", title: "全职高手", season: 0, episode: 2 }],
+    ["番剧/某动画 (2019)/Season 2/05.mkv", { kind: "episode", title: "某动画", year: 2019, season: 2, episode: 5 }],
+    ["Shows/Some Show/Season 01/E07.mp4", { kind: "episode", title: "Some Show", season: 1, episode: 7 }],
+    ["你的名字/S01E01.mkv", { kind: "episode", title: "你的名字", season: 1, episode: 1 }],
+    ["再见18班/SE02.mkv", { kind: "episode", title: "再见18班", season: 1, episode: 2 }],
+  ])("%s", (path, expected) => {
+    const p = parseMediaPath(path);
+    expect(p).toMatchObject(expected);
+    expect(confidenceOf(p)).toBeGreaterThanOrEqual(REVIEW_THRESHOLD);
+  });
+
+  it("stays unknown without a usable folder or episode number", () => {
+    expect(parseMediaPath("S01E01.mp4").kind).toBe("unknown");
+    expect(parseMediaPath("进击的巨人/最终季/S01E01.mp4").kind).toBe("unknown"); // season number unknown
+    expect(parseMediaPath("Shows/S01E01.mp4").kind).toBe("unknown"); // only a generic folder
+    expect(parseMediaPath("Some Show/extras.mp4").kind).toBe("unknown");
+  });
+});
+
 describe("parseMediaPath: Chinese names", () => {
   it.each([
     ["流浪地球.2019.1080p.mp4", { kind: "movie", title: "流浪地球", year: 2019, resolution: "1080p" }],

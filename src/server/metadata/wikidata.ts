@@ -15,6 +15,7 @@ import {
 const API = "https://www.wikidata.org/w/api.php";
 const LANGS = ["zh-cn", "zh", "zh-hans", "zh-hant", "en"];
 const LANG = "zh-CN";
+const MIN_GAP_MS = 700;
 
 const MOVIE_CLASSES = new Set(["Q11424", "Q24862", "Q506240", "Q202866", "Q93204", "Q226730", "Q20650540"]);
 const SERIES_CLASSES = new Set(["Q5398426", "Q1259759", "Q581714", "Q117467246", "Q63952888"]);
@@ -56,16 +57,33 @@ function kindOf(e: Entity): MetadataKind | null {
 const commons = (file: string | null, width: number) =>
   file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${width}` : null;
 
+// Publication date, else the start time of a series.
 const dateOf = (e: Entity) => {
-  const t = str(asRecord(claimValues(e, "P577")[0]).time);
+  const t = str(asRecord(claimValues(e, "P577")[0] ?? claimValues(e, "P580")[0]).time);
   return t ? t.replace(/^\+/, "").slice(0, 10) : null;
 };
 
 export function createWikidataProvider(config: WikidataConfig): MetadataProvider {
-  const api = (params: Record<string, string>) =>
-    getJson(config.fetch, `${API}?${new URLSearchParams({ format: "json", origin: "*", ...params })}`, {
-      sleep: config.sleep,
+  // Wikidata answers 429 to bursts: serialise requests with a minimum gap.
+  const sleep = config.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  let gate: Promise<unknown> = Promise.resolve();
+  let lastAt = 0;
+  const throttled = <T>(fn: () => Promise<T>): Promise<T> => {
+    const run = gate.then(async () => {
+      const wait = lastAt + MIN_GAP_MS - Date.now();
+      if (wait > 0) await sleep(wait);
+      lastAt = Date.now();
+      return fn();
     });
+    gate = run.catch(() => {});
+    return run;
+  };
+  const api = (params: Record<string, string>) =>
+    throttled(() =>
+      getJson(config.fetch, `${API}?${new URLSearchParams({ format: "json", origin: "*", ...params })}`, {
+        sleep: config.sleep,
+      }),
+    );
 
   async function entities(ids: string[], props: string): Promise<Entity[]> {
     if (ids.length === 0) return [];

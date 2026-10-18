@@ -37,8 +37,9 @@ export type StoredCandidates = { catalog: CatalogCandidate[]; metadata?: Metadat
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
-export function parsedOf(file: { parsed: unknown; path: string }): ParsedMedia {
-  return (file.parsed as ParsedMedia | null) ?? parseMediaPath(file.path);
+/** Always parsed from the path with the current parser, so parser improvements also apply to files indexed earlier. */
+export function parsedOf(file: { path: string }): ParsedMedia {
+  return parseMediaPath(file.path);
 }
 
 /** Groups files that describe the same work, e.g. all episodes of one series. */
@@ -107,13 +108,14 @@ export async function autoMatchSource(db: Db, sourceId: string): Promise<number>
       await mapToTitle(db, file.id, best, parsed, "AUTO_MATCHED", best.score);
       await db.mediaFile.update({
         where: { id: file.id },
-        data: { matchCandidates: json({ ...previous, catalog }) },
+        data: { parsed: json(parsed), matchCandidates: json({ ...previous, catalog }) },
       });
       matched++;
     } else {
       await db.mediaFile.update({
         where: { id: file.id },
         data: {
+          parsed: json(parsed),
           matchStatus: "NEEDS_REVIEW",
           matchScore: catalog[0]?.score ?? 0,
           matchCandidates: json({ ...previous, catalog }),

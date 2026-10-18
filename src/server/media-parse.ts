@@ -54,6 +54,77 @@ const RESOLUTION =
   /(?:^|[^a-z0-9])(2160|1440|1080|720|576|480|360)[pi](?:[^a-z0-9]|$)|(?:^|[^a-z0-9])(4k|uhd)(?:[^a-z0-9]|$)/i;
 const YEAR = /(?:^|[^0-9])((?:19|20)\d{2})(?:[^0-9]|$)/;
 
+// Folder names that carry no title: containers such as "Shows" or "电视剧".
+const GENERIC_FOLDER =
+  /^(?:movies?|films?|tv|shows?|series|anime|videos?|media|downloads?|电影|电视剧|剧集|动漫|动画|番剧|综艺|纪录片|我的资源)$/i;
+// "特别篇", "Specials", "OVA": season 0 (extras), not part of a numbered season.
+// Season folders without a number ("最终季"): which season is unknown, so leave the file for review.
+const UNNUMBERED_SEASON = /^(?:最终季|最后一季|最终章|完结篇|final[ ._-]?season)$/i;
+const SPECIAL_FOLDER = /^(?:特别篇|特典|番外篇?|specials?|extras?|sp|ova|oad)$/i;
+const SPECIAL_FILE = /^(?:sp|spe|sps|ova|oad)[ ._-]?(\d{1,3})$/i;
+const FILE_EPISODE: RegExp[] = [
+  /^(?:e|ep|se|episode)[ ._-]?(\d{1,4})$/i,
+  /^第\s*(\d{1,4}|[零〇一二两三四五六七八九十百]{1,5})\s*[集话話回]$/,
+  /^(\d{1,3})$/,
+];
+
+/**
+ * "全职高手/第一季/S01E01.mp4": the file name has an episode number but no show
+ * name, so the show comes from the nearest folder that is not a season,
+ * specials or generic container folder, and the season from a season folder.
+ */
+function parseFromFolders(base: string, folders: string[]): ParsedMedia | null {
+  const name = base.trim();
+  let season: number | null = null;
+  let episode: number | null = null;
+  const se = /^s(\d{1,3})[ ._-]?e(\d{1,4})$/i.exec(name) ?? /^(\d{1,2})x(\d{2,3})$/i.exec(name);
+  const special = SPECIAL_FILE.exec(name);
+  if (se) {
+    season = Number(se[1]);
+    episode = Number(se[2]);
+  } else if (special) {
+    season = 0;
+    episode = Number(special[1]);
+  } else {
+    for (const re of FILE_EPISODE) {
+      const m = re.exec(name);
+      if (m) {
+        episode = parseNumber(m[1]);
+        break;
+      }
+    }
+  }
+  if (episode == null) return null;
+
+  let showFolder: string | undefined;
+  let folderSeason: number | null = null;
+  for (const f of [...folders].reverse()) {
+    const sn = SEASON_FOLDER.exec(f)?.[1] ?? CN_SEASON.exec(f)?.[1];
+    if (sn) {
+      folderSeason ??= parseNumber(sn);
+    } else if (UNNUMBERED_SEASON.test(f)) {
+      return null;
+    } else if (SPECIAL_FOLDER.test(f)) {
+      folderSeason ??= 0;
+    } else if (!GENERIC_FOLDER.test(f)) {
+      showFolder = f;
+      break;
+    }
+  }
+  if (!showFolder) return null;
+  const title = cleanTitle(showFolder.replace(/[(（]\d{4}[)）]/, " "));
+  if (!title) return null;
+  const year = /[(（]((?:19|20)\d{2})[)）]/.exec(showFolder)?.[1];
+  return {
+    kind: "episode",
+    title,
+    year: year ? Number(year) : undefined,
+    season: season ?? folderSeason ?? 1,
+    episode,
+    confidence: 0.85,
+  };
+}
+
 /** Chinese or Arabic numeral → number ("十二" → 12, "3" → 3). */
 export function parseNumber(s: string): number | null {
   if (/^\d+$/.test(s)) return Number(s);
@@ -156,6 +227,9 @@ export function parseMediaPath(path: string): ParsedMedia {
 
   const cjk = parseCjk(base, parts);
   if (cjk) return { ...cjk, ...extra };
+
+  const fromFolders = parseFromFolders(base, parts);
+  if (fromFolders) return { ...fromFolders, ...extra };
 
   const movie = filenameParse(base, false);
   if (movie.title && movie.year) {
