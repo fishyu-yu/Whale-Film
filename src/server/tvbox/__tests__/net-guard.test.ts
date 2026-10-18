@@ -59,6 +59,20 @@ describe("assertSafeUrl", () => {
   it("accepts public https", () => expect(assertSafeUrl("https://example.com/a").hostname).toBe("example.com"));
 });
 
+describe("TVBOX_ALLOW_FAKE_IP", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("blocks 198.18.0.0/15 by default and opens only that range when enabled", () => {
+    expect(isBlockedAddress("198.18.0.76")).toBe(true);
+    expect(isBlockedAddress("::ffff:198.19.1.1")).toBe(true);
+    vi.stubEnv("TVBOX_ALLOW_FAKE_IP", "1");
+    expect(isBlockedAddress("198.18.0.76")).toBe(false);
+    expect(isBlockedAddress("198.19.255.255")).toBe(false);
+    for (const ip of ["127.0.0.1", "10.0.0.1", "192.168.1.1", "169.254.169.254", "172.16.0.1", "198.51.100.1"]) {
+      expect(isBlockedAddress(ip)).toBe(true);
+    }
+  });
+});
+
 describe("TVBOX_ALLOW_PRIVATE", () => {
   const set = (env: Record<string, string>) => {
     for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);

@@ -60,7 +60,10 @@ function isBlockedV4(ip: string): boolean {
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
   if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
-  if (a === 198 && (b === 18 || b === 19)) return true;
+  // 198.18.0.0/15 is reserved for benchmarking, but TUN proxies in "fake-IP" mode (Clash, sing-box) answer every
+  // DNS query from it. TVBOX_ALLOW_FAKE_IP=1 lets operators behind such a proxy through; the DNS check cannot see
+  // the real destination then, so keep it off anywhere else.
+  if (a === 198 && (b === 18 || b === 19)) return process.env.TVBOX_ALLOW_FAKE_IP !== "1";
   if (a === 198 && b === 51 && c === 100) return true;
   if (a === 203 && b === 0 && c === 113) return true;
   if (a >= 224) return true; // multicast + reserved + broadcast

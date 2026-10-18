@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { db } from "@/lib/db";
 import { siteSupport } from "@/server/tvbox/config";
+import { getTvboxSettings } from "@/server/tvbox/service";
 import {
   deleteConfigAction,
   refreshConfigAction,
@@ -52,6 +53,10 @@ export default async function TvboxConfigPage({ params }: PageProps<"/admin/tvbo
     take: 15,
     include: { site: { select: { name: true } } },
   });
+  const settings = await getTvboxSettings();
+  const usable = config.sites.filter(
+    (s) => siteSupport(s).status === "supported" || (s.type === 3 && !!settings.spiderHostUrl),
+  );
   const meta = config.meta as {
     parses?: unknown[];
     flags?: string[];
@@ -97,6 +102,16 @@ export default async function TvboxConfigPage({ params }: PageProps<"/admin/tvbo
         <Alert variant="destructive">
           <AlertTitle>最近一次同步失败，仍在使用版本 {config.currentVersion}</AlertTitle>
           <AlertDescription>{config.lastError}</AlertDescription>
+        </Alert>
+      )}
+      {usable.length === 0 && (
+        <Alert variant="destructive">
+          <AlertTitle>这份配置里没有当前可用的站点</AlertTitle>
+          <AlertDescription>
+            {config.sites.length} 个站点全部是 Spider/JAR（type 3）。Whale-Film 不会在主进程里运行第三方
+            JAR，需要先部署隔离的 Spider 宿主并在“影视源管理 → 系统设置”填写地址，见 docs/internal/tvbox-architecture.md
+            §7。其余站点类型（XML / JSON）不受影响。
+          </AlertDescription>
         </Alert>
       )}
       {meta.warnings && meta.warnings.length > 0 && (
