@@ -537,3 +537,91 @@ a.btn {
   background: #ffffff24;
   color: #fff;
 }
+
+/* TVBox source search (/sources). */
+.tvbox-search-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.tvbox-search-form input,
+.tvbox-add-form input,
+.tvbox-add-form textarea {
+  flex: 1;
+  min-width: 220px;
+  padding: 10px 14px;
+  border: 1px solid #ffffff2e;
+  border-radius: 12px;
+  background: #ffffff0d;
+  color: #f0f0f3;
+  font: inherit;
+}
+.tvbox-status {
+  margin: 6px 0;
+  color: #b4b4bc;
+  font-size: 14px;
+}
+.tvbox-failed {
+  color: #ff9d9d;
+}
+.tvbox-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.tvbox-results a {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid #ffffff1f;
+  border-radius: 14px;
+  background: #ffffff0a;
+  color: inherit;
+  text-decoration: none;
+}
+.tvbox-results a:hover {
+  background: #ffffff14;
+}
+.tvbox-results span,
+.tvbox-results em {
+  color: #9a9aa3;
+  font-size: 13px;
+  font-style: normal;
+}
+.tvbox-private {
+  margin-top: 36px;
+}
+.tvbox-config-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.tvbox-config-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.tvbox-add-form {
+  display: grid;
+  gap: 10px;
+  max-width: 640px;
+}
+.tvbox-lines {
+  margin-top: 16px;
+}
+.tvbox-lines .player-sources {
+  border: 1px solid #ffffff1f;
+  border-radius: 12px;
+  margin-top: 10px;
+}
+.tvbox-desc {
+  margin-top: 12px;
+  color: #b4b4bc;
+  line-height: 1.7;
+}

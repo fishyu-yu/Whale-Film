@@ -1,5 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assertSafeUrl, guardedRequest, guardedText, isBlockedAddress, NetGuardError } from "../net-guard";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  assertSafeUrl,
+  guardedRequest,
+  guardedText,
+  isBlockedAddress,
+  NetGuardError,
+  privateAllowedByEnv,
+} from "../net-guard";
 import { startMockSite } from "./mock-site";
 
 let site: Awaited<ReturnType<typeof startMockSite>>;
@@ -50,6 +57,22 @@ describe("assertSafeUrl", () => {
     "not a url",
   ])("rejects %s", (u) => expect(() => assertSafeUrl(u)).toThrow(NetGuardError));
   it("accepts public https", () => expect(assertSafeUrl("https://example.com/a").hostname).toBe("example.com"));
+});
+
+describe("TVBOX_ALLOW_PRIVATE", () => {
+  const set = (env: Record<string, string>) => {
+    for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
+  };
+  afterEach(() => vi.unstubAllEnvs());
+  it("is off by default, on only in development, and never in production", () => {
+    expect(privateAllowedByEnv()).toBe(false);
+    set({ TVBOX_ALLOW_PRIVATE: "1", NODE_ENV: "development" });
+    expect(privateAllowedByEnv()).toBe(true);
+    expect(() => assertSafeUrl("http://127.0.0.1:9/")).not.toThrow();
+    set({ NODE_ENV: "production" });
+    expect(privateAllowedByEnv()).toBe(false);
+    expect(() => assertSafeUrl("http://127.0.0.1:9/")).toThrow(NetGuardError);
+  });
 });
 
 describe("guardedRequest", () => {

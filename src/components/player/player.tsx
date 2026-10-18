@@ -39,10 +39,32 @@ type Props = {
   label: string;
   startAt: number;
   next?: { href: string; label: string } | null;
+  /** Plays an episode of a TVBox site that is not in the library (no progress is stored for it). */
+  tvbox?: { siteId: string; vodId: string; line: number; episode: number };
 };
 
 const SAVE_EVERY_SEC = 10;
 const MAX_AUTO_RECOVER = 2;
+
+async function requestTvboxGrant(tvbox: NonNullable<Props["tvbox"]>): Promise<Grant> {
+  const res = await fetch("/api/tvbox/play", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(tvbox),
+  });
+  if (res.ok) {
+    const g = (await res.json()) as Pick<Grant, "url" | "mimeType" | "expiresAt">;
+    return {
+      ...g,
+      fileId: "tvbox",
+      sessionId: "",
+      support: g.mimeType.includes("mpegurl") ? "hls" : "native",
+      sources: [],
+    };
+  }
+  const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+  throw new PlaybackError(body?.message ?? "获取播放地址失败，请稍后重试。", body?.error ?? "UNKNOWN");
+}
 
 async function requestGrant(titleId: string, episodeId?: string | null, fileId?: string | null): Promise<Grant> {
   const res = await fetch("/api/playback", {
@@ -56,7 +78,7 @@ async function requestGrant(titleId: string, episodeId?: string | null, fileId?:
   throw new PlaybackError(body?.message ?? "获取播放地址失败，请稍后重试。", body?.error ?? "UNKNOWN");
 }
 
-export function Player({ titleId, episodeId, label, startAt, next }: Props) {
+export function Player({ titleId, episodeId, label, startAt, next, tvbox }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   // attempt is part of the media key so a re-issued grant always remounts the element.
   const [grant, setGrant] = useState<(Grant & { attempt: number }) | null>(null);
@@ -78,13 +100,13 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
     setError(null);
     setErrorCode(null);
     try {
-      const g = await requestGrant(titleId, episodeId, picked.current);
+      const g = tvbox ? await requestTvboxGrant(tvbox) : await requestGrant(titleId, episodeId, picked.current);
       setGrant((prev) => ({ ...g, attempt: (prev?.attempt ?? 0) + 1 }));
     } catch (e) {
       setError((e as Error).message);
       setErrorCode(e instanceof PlaybackError ? e.code : null);
     }
-  }, [titleId, episodeId]);
+  }, [titleId, episodeId, tvbox]);
 
   useEffect(() => {
     // Fetch the grant once per title/episode; state updates happen after the request resolves.
@@ -95,7 +117,7 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
   const save = useCallback(
     (beacon = false) => {
       const v = videoRef.current;
-      if (!v || !Number.isFinite(v.currentTime) || v.currentTime < 1) return;
+      if (tvbox || !v || !Number.isFinite(v.currentTime) || v.currentTime < 1) return;
       const payload = JSON.stringify({
         titleId,
         episodeId: episodeId ?? null,
@@ -114,7 +136,7 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
         });
       }
     },
-    [titleId, episodeId],
+    [titleId, episodeId, tvbox],
   );
 
   useEffect(() => {

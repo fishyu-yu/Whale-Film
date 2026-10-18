@@ -5,7 +5,16 @@ import { verifyPlaybackToken, verifyRelayUrl } from "@/server/crypto";
 import { decodeRelayHeaders, isPlaylist, relaySignatureInput, rewritePlaylist } from "@/server/hls-relay";
 import { PLAYBACK_ERRORS, playbackCodeForProviderError, type PlaybackErrorCode } from "@/server/playback-core";
 import { guardedRequest, readLimited } from "@/server/tvbox/net-guard";
+import { getTvboxSettings } from "@/server/tvbox/service";
+import {
+  AccessError,
+  mediaSourceConfig,
+  parsesFromMeta,
+  requireUsableSite,
+  spiderInfo,
+} from "@/server/tvbox/service-core";
 import { sanitizeHeaders } from "@/server/tvbox/playback";
+import { createTvboxMediaProvider } from "@/server/providers/tvbox";
 import { getProviderDefinition } from "@/server/providers/registry";
 import { ProviderError } from "@/server/providers/types";
 import { providerFor } from "@/server/sources";
@@ -68,6 +77,47 @@ async function relay(request: Request, url: string, token: string, headers?: Rec
   return new Response(upstream.body, { status: upstream.status, headers: out });
 }
 
+/** Plays a TVBox episode that is not in the library. Same relay rules as library playback. */
+async function streamTvbox(request: Request, token: string, userId: string, tv: { site: string; k: string }) {
+  let site;
+  try {
+    site = await requireUsableSite(db, { id: userId, admin: false }, tv.site);
+  } catch (err) {
+    return err instanceof AccessError ? failure("AUTHORIZATION_REQUIRED", 403) : failure("PROVIDER_UNAVAILABLE");
+  }
+  try {
+    const params = new URL(request.url).searchParams;
+    const target = params.get("u");
+    if (target) {
+      let upstreamUrl = "";
+      try {
+        upstreamUrl = Buffer.from(target, "base64url").toString("utf8");
+      } catch {}
+      const h = params.get("h");
+      if (
+        !/^https?:\/\//.test(upstreamUrl) ||
+        !verifyRelayUrl(relaySignatureInput(upstreamUrl, h), params.get("s") ?? "")
+      ) {
+        return failure("AUTHORIZATION_REQUIRED", 403);
+      }
+      return relay(request, upstreamUrl, token, sanitizeHeaders(decodeRelayHeaders(h)));
+    }
+    const settings = await getTvboxSettings();
+    const provider = createTvboxMediaProvider({
+      config: {
+        ...mediaSourceConfig(site, parsesFromMeta(site.config.meta), site.type === 3 ? spiderInfo(site) : undefined),
+        spiderHostUrl: settings.spiderHostUrl,
+      } as never,
+    });
+    const source = await provider.getPlaybackSource(tv.k, { ttlSec: 3600 });
+    return relay(request, source.url, token, source.headers);
+  } catch (err) {
+    const code = playbackCodeForProviderError(err instanceof ProviderError ? err.code : "UPSTREAM");
+    logger.warn({ err, siteId: tv.site, code }, "tvbox direct playback failed");
+    return failure(code);
+  }
+}
+
 // Exchanges a signed playback token for the provider's media URL (302).
 // The browser then fetches the video directly from the provider; video bytes
 // never pass through this server. Providers with `proxyPlayback` (Quark, whose
@@ -79,6 +129,9 @@ export async function GET(request: Request, ctx: RouteContext<"/api/stream/[toke
     return verified.reason === "expired" ? failure("PLAYBACK_URL_EXPIRED") : failure("AUTHORIZATION_REQUIRED", 403);
   }
   const { claims } = verified;
+
+  // Direct TVBox playback (no MediaFile): the token names the site and the provider key.
+  if (claims.tv) return streamTvbox(request, token, claims.u, claims.tv);
 
   if (claims.s) {
     const session = await db.playbackSession.findUnique({
@@ -117,7 +170,15 @@ export async function GET(request: Request, ctx: RouteContext<"/api/stream/[toke
       }
       return relay(request, upstreamUrl, token, sanitizeHeaders(decodeRelayHeaders(h)));
     }
-    const provider = providerFor(file.source);
+    // The Spider host URL is an admin setting, injected here so it is never stored on the MediaSource.
+    const source0 =
+      file.source.provider === "tvbox"
+        ? {
+            ...file.source,
+            config: { ...(file.source.config as object), spiderHostUrl: (await getTvboxSettings()).spiderHostUrl },
+          }
+        : file.source;
+    const provider = providerFor(source0);
     const remaining = Math.max(60, claims.exp - Math.floor(Date.now() / 1000));
     const source = await provider.getPlaybackSource(file.fileKey, { ttlSec: remaining });
     await provider.disconnect();

@@ -1,6 +1,8 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { selectPlayback } from "@/server/playback-core";
-import { decodeTvboxKey } from "@/server/providers/tvbox";
+import { createTvboxMediaProvider, decodeTvboxKey } from "@/server/providers/tvbox";
 import { startMockSite } from "@/server/tvbox/__tests__/mock-site";
 import {
   AccessError,
@@ -14,6 +16,7 @@ import {
   requireManagedConfig,
   requireUsableSite,
   rollbackConfig,
+  searchableSites,
   searchAcrossSites,
   setResourceOffline,
   testSite,
@@ -32,7 +35,7 @@ describe.skipIf(!DB_URL)("TVBox sources (PostgreSQL)", () => {
 
   const cfgText = (extra: object[] = []) =>
     JSON.stringify({
-      spider: "./s.jar",
+      spider: "https://cdn.example.com/s.jar",
       sites: [
         { key: "j", name: "JSON站", type: 1, api: `${site.base}/json/api` },
         { key: "x", name: "XML站", type: 0, api: `${site.base}/xml/api` },
@@ -243,6 +246,96 @@ describe.skipIf(!DB_URL)("TVBox sources (PostgreSQL)", () => {
     const bad = await db.tvboxSite.findUniqueOrThrow({ where: { id: by("bad") } });
     expect(bad.lastError).toBe("站点维护中");
     expect(bad.lastCheckedAt).toBeTruthy();
+  });
+
+  describe("spider (type 3) via an isolated host", () => {
+    let host: http.Server;
+    let hostUrl = "";
+    beforeAll(async () => {
+      host = http.createServer((req, res) => {
+        let raw = "";
+        req.on("data", (c) => (raw += c));
+        req.on("end", () => {
+          const b = raw ? JSON.parse(raw) : {};
+          const out = (o: unknown) => {
+            res.writeHead(200, { "content-type": "application/json" });
+            res.end(JSON.stringify(o));
+          };
+          if (req.url === "/load") return out({ ok: true });
+          if (b.method === "searchContent")
+            return out({ list: [{ vod_id: "sp1", vod_name: `蜘蛛${b.key}`, vod_year: "2022" }] });
+          if (b.method === "detailContent") {
+            return out({
+              list: [
+                { vod_id: "sp1", vod_name: "蜘蛛片", vod_play_from: "网盘线", vod_play_url: "全片$fileId__abc123" },
+              ],
+            });
+          }
+          if (b.method === "playerContent")
+            return out({
+              parse: 0,
+              url: `${site.base}/media/b.m3u8`,
+              header: { Cookie: "x=1", Referer: "https://r/" },
+            });
+          out({});
+        });
+      });
+      await new Promise<void>((r) => host.listen(0, "127.0.0.1", r));
+      hostUrl = `http://127.0.0.1:${(host.address() as AddressInfo).port}`;
+    });
+    afterAll(
+      () =>
+        new Promise<void>((r) => {
+          host.closeAllConnections();
+          host.close(() => r());
+        }),
+    );
+
+    it("stays unavailable without a host, and works end to end with one", async () => {
+      const r = await newConfig();
+      const sp = await db.tvboxSite.findFirstOrThrow({
+        where: { configId: r.configId, key: "sp" },
+        include: { config: true },
+      });
+      expect(sp.support).toBe("spider");
+      expect(() => clientFor(sp as never, settings, guard)).toThrow(/Spider 宿主/);
+      expect((await searchableSites(db, users.admin, [sp.id], settings)).length).toBe(0);
+
+      const withHost = { ...settings, spiderHostUrl: hostUrl };
+      await db.tvboxSite.update({ where: { id: sp.id }, data: { enabled: true } });
+      const found = await searchAcrossSites(db, users.admin, "片", withHost, { siteIds: [sp.id], guard });
+      expect(found.items.map((i) => i.name)).toEqual(["蜘蛛片"]);
+
+      const detail = await clientFor(sp as never, withHost, guard).detail("sp1");
+      expect(detail.lines[0].episodes[0].url).toBe("fileId__abc123");
+      const t = await db.title.create({
+        data: {
+          slug: `${RUN}-spider`,
+          name: `${RUN} 蜘蛛`,
+          type: "MOVIE",
+          status: "PUBLISHED",
+          rightsStatus: "CLEARED",
+        },
+      });
+      titleIds.push(t.id);
+      // Without a host the library entry is refused; with one it is created and plays through the spider's playerContent.
+      await expect(addToLibrary(db, { siteId: sp.id, titleId: t.id, detail })).rejects.toThrow(/暂不支持/);
+      expect(await addToLibrary(db, { siteId: sp.id, titleId: t.id, detail }, withHost)).toMatchObject({ files: 1 });
+      const sel = await selectPlayback(db, { titleId: t.id });
+      expect(sel.ok).toBe(true);
+      if (sel.ok) {
+        const source = await db.mediaSource.findUniqueOrThrow({ where: { id: sel.file.sourceId } });
+        const provider = createTvboxMediaProvider(
+          { config: { ...(source.config as object), spiderHostUrl: hostUrl } as never },
+          guard,
+        );
+        const play = await provider.getPlaybackSource(sel.file.fileKey, { ttlSec: 60 });
+        expect(play).toMatchObject({ mimeType: "application/vnd.apple.mpegurl", headers: { referer: "https://r/" } });
+        expect(play.headers).not.toHaveProperty("cookie");
+        // The host URL is never persisted on the MediaSource.
+        expect(JSON.stringify(source.config)).not.toContain(hostUrl);
+      }
+    });
   });
 
   describe("library", () => {

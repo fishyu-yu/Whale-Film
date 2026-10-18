@@ -24,7 +24,11 @@ export default async function BrowsePage({ searchParams }: PageProps<"/admin/tvb
   const viewer = viewerOf(admin);
 
   const sites = await db.tvboxSite.findMany({
-    where: { enabled: true, support: "supported", config: { scope: "GLOBAL", enabled: true } },
+    where: {
+      enabled: true,
+      support: settings.spiderHostUrl ? { in: ["supported", "spider"] } : "supported",
+      config: { scope: "GLOBAL", enabled: true },
+    },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });

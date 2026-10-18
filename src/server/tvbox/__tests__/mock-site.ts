@@ -15,7 +15,7 @@ export const MOVIE = {
   vod_content: "<p>剧情&nbsp;简介 &amp; 更多</p>",
 };
 
-export async function startMockSite() {
+export async function startMockSite(options: { port?: number; mp4?: string; hls?: string } = {}) {
   const hits: string[] = [];
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
@@ -26,7 +26,9 @@ export async function startMockSite() {
       res.end(body);
     };
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    const play = `HD$${base}/media/a.mp4#BD$${base}/media/b.m3u8$$$备用$${base}/page/1`;
+    const mp4 = options.mp4 ?? `${base}/media/a.mp4`;
+    const hls = options.hls ?? `${base}/media/b.m3u8`;
+    const play = `HD$${mp4}#BD$${hls}$$$备用$${base}/page/1`;
 
     switch (url.pathname) {
       case "/json/api": {
@@ -121,7 +123,7 @@ export async function startMockSite() {
         return send("<html>page</html>", "text/html");
     }
   });
-  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  await new Promise<void>((r) => server.listen(options.port ?? 0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     base,

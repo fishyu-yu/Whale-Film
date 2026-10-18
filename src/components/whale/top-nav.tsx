@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/library", label: "片库" },
   { href: "/history", label: "观影历史" },
   { href: "/favorites", label: "收藏" },
+  { href: "/sources", label: "影视源" },
 ];
 
 function Nav({ pathname }: { pathname: string | null }) {

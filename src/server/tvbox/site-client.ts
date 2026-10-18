@@ -62,7 +62,7 @@ function parseXml(text: string): Rec {
   }
 }
 
-type Normalised = {
+export type Normalised = {
   records: Rec[];
   categories: VodCategory[];
   page: PageInfo;
@@ -223,25 +223,49 @@ export function createSiteClient(site: TvboxSiteDef, options: SiteClientOptions 
     if (n.error) throw new TvboxError(n.error, "UPSTREAM");
     return n;
   }
+  return createSiteClientFromNormalised(site, {
+    home: () => call({ filter: "true" }),
+    category: (tid, page) => call({ ac: acList, t: tid, pg: String(page) }),
+    search: (keyword, page) => call({ wd: keyword, quick: "false", pg: page > 1 ? String(page) : undefined }),
+    detail: (vodId) => call({ ac: acList, ids: vodId }),
+  });
+}
+
+/** What a transport (HTTP API or spider host) provides: normalised records per operation. */
+export type NormalisedSource = {
+  home(): Promise<Normalised>;
+  category(tid: string, page: number): Promise<Normalised>;
+  search(keyword: string, page: number): Promise<Normalised>;
+  detail(vodId: string): Promise<Normalised>;
+};
+
+/** Turns a transport into the SiteClient the rest of the system uses (shared by HTTP and spider sites). */
+export function createSiteClientFromNormalised(site: TvboxSiteDef, src: NormalisedSource): SiteClient {
+  const checked = async (p: Promise<Normalised>) => {
+    const n = await p.catch((e) => {
+      throw mapNetError(e);
+    });
+    if (n.error) throw new TvboxError(n.error, "UPSTREAM");
+    return n;
+  };
   const toList = (n: Normalised): ListResult => ({
     items: n.records.map((r) => toItem(r, site)).filter((i) => i.vodId && i.name),
     page: n.page,
   });
-
   return {
     async home() {
-      const n = await call({ filter: "true" });
+      const n = await checked(src.home());
       return { categories: n.categories, list: toList(n) };
     },
     async category(tid, page = 1) {
-      return toList(await call({ ac: acList, t: tid, pg: String(page) }));
+      return toList(await checked(src.category(tid, page)));
     },
     async search(keyword, page = 1) {
       if (!site.searchable) return { items: [], page: { page: 1, pageCount: 1, limit: 0, total: 0 } };
-      return toList(await call({ wd: keyword, quick: "false", pg: page > 1 ? String(page) : undefined }));
+      return toList(await checked(src.search(keyword, page)));
     },
     async detail(vodId) {
-      const n = await call({ ac: acList, ids: vodId });
+      const n = await checked(src.detail(vodId));
       const rec = n.records[0];
       if (!rec) throw new TvboxError("详情获取失败：站点没有返回该影片", "NOT_FOUND");
       return toDetail(rec, site);

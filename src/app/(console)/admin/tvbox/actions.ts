@@ -21,6 +21,7 @@ import {
   requireManagedConfig,
   rollbackConfig,
   setResourceOffline,
+  supportOk,
   testSite,
   type SiteCheck,
 } from "@/server/tvbox/service-core";
@@ -172,7 +173,8 @@ export async function toggleSiteAction(siteId: string, _s?: ActionState, _f?: Fo
     const admin = await requireAdmin();
     const site = await db.tvboxSite.findUniqueOrThrow({ where: { id: siteId }, include: { config: true } });
     await requireManagedConfig(db, viewerOf(admin), site.configId, await getTvboxSettings());
-    if (!site.enabled && site.support !== "supported") return fail("该站点类型暂不支持，无法启用");
+    if (!site.enabled && !supportOk(site.support, await getTvboxSettings()))
+      return fail("该站点类型暂不支持，无法启用");
     await db.tvboxSite.update({ where: { id: siteId }, data: { enabled: !site.enabled } });
     if (site.mediaSourceId)
       await db.mediaSource.update({ where: { id: site.mediaSourceId }, data: { enabled: !site.enabled } });
@@ -256,7 +258,7 @@ export async function linkResourceAction(
     if (!titleId) return fail("请选择要关联的作品");
 
     const detail = await clientFor(site as never, settings).detail(vodId);
-    const out = await addToLibrary(db, { siteId, titleId, detail });
+    const out = await addToLibrary(db, { siteId, titleId, detail }, settings);
     await audit(admin.id, "tvbox.resource.link", "TvboxResource", out.resourceId, {
       titleId,
       files: out.files,

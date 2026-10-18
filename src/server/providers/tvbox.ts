@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { GuardOptions } from "../tvbox/net-guard";
-import { probeMedia, resolvePlayback } from "../tvbox/playback";
+import { analyzePlayUrl, mimeFor, probeMedia, resolvePlayback, sanitizeHeaders } from "../tvbox/playback";
+import { spiderHostFor, spiderPlayer } from "../tvbox/spider-client";
 import { siteSupport } from "../tvbox/config";
-import { TvboxError } from "../tvbox/types";
-import { ProviderError, type MediaProvider, type ProviderContext, type ProviderDefinition } from "./types";
+import { TvboxError, type ResolvedPlayback, type TvboxSiteDef } from "../tvbox/types";
+import { ProviderError, type MediaProvider, type ProviderDefinition } from "./types";
 
 // TVBoxProvider: plays episodes of one TVBox/影视仓 HTTP site (type 0/1/4).
 //
@@ -29,6 +30,10 @@ const configSchema = z.object({
       }),
     )
     .default([]),
+  // Spider (type 3) sites only. spiderHostUrl is injected at playback time from the admin settings, never stored.
+  jar: z.string().default(""),
+  flags: z.array(z.string()).default([]),
+  spiderHostUrl: z.string().default(""),
 });
 type TvboxProviderConfig = z.infer<typeof configSchema>;
 const secretsSchema = z.object({});
@@ -66,17 +71,41 @@ export const tvboxProvider: ProviderDefinition<TvboxProviderConfig, Record<strin
   create: (ctx) => createTvboxMediaProvider(ctx),
 };
 
+/** Spider sites: the spider turns a play id into a URL (FlyTV playerContent); only media / HLS results are accepted. */
+async function resolveViaSpider(config: TvboxProviderConfig, flag: string, playId: string): Promise<ResolvedPlayback> {
+  if (!config.spiderHostUrl) throw new TvboxError("Spider 宿主尚未配置", "UNSUPPORTED");
+  const site = {
+    key: config.siteKey,
+    name: config.siteName,
+    type: 3,
+    api: config.api,
+    ext: config.ext,
+    jar: config.jar,
+  } as TvboxSiteDef;
+  const r = await spiderPlayer(spiderHostFor(config.spiderHostUrl), site, config.jar, flag, playId, config.flags);
+  const a = analyzePlayUrl(r.url);
+  if (a.kind !== "direct" && a.kind !== "hls") {
+    throw new TvboxError(
+      r.parse ? "该线路需要浏览器嗅探解析，Whale-Film 暂不支持" : (a.reason ?? "Spider 返回的不是视频地址"),
+      "UNSUPPORTED",
+    );
+  }
+  return { url: r.url, kind: a.kind, mimeType: mimeFor(r.url, a.kind), headers: sanitizeHeaders(r.headers) };
+}
+
 export function createTvboxMediaProvider(
-  ctx: Pick<ProviderContext<TvboxProviderConfig, unknown>, "config">,
+  ctx: { config: z.input<typeof configSchema> },
   guard?: GuardOptions,
 ): MediaProvider {
-  const { config } = ctx;
+  const config = configSchema.parse(ctx.config);
   return {
     getCapabilities: () => tvboxProvider.capabilities,
     async validateConnection() {
       const support = siteSupport({ type: config.type, api: config.api });
       if (support.status === "spider") {
-        return { ok: false, unsupported: true, message: "Spider/JAR 站点需要隔离的 Spider 宿主，当前未启用。" };
+        return config.spiderHostUrl
+          ? { ok: true, message: "Spider/JAR 站点（经隔离的 Spider 宿主）" }
+          : { ok: false, unsupported: true, message: "Spider/JAR 站点需要隔离的 Spider 宿主，当前未启用。" };
       }
       return support.status === "supported"
         ? { ok: true, message: support.label }
@@ -96,7 +125,10 @@ export function createTvboxMediaProvider(
     async getPlaybackSource(key) {
       const { flag, playId } = decodeTvboxKey(key);
       try {
-        const media = await resolvePlayback({ flag, playId, parses: config.parses, guard });
+        const media =
+          config.type === 3
+            ? await resolveViaSpider(config, flag, playId)
+            : await resolvePlayback({ flag, playId, parses: config.parses, guard });
         await probeMedia(media, guard);
         return { url: media.url, mimeType: media.mimeType, headers: media.headers };
       } catch (e) {

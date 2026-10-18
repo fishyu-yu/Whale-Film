@@ -80,10 +80,18 @@ export type GuardOptions = {
   signal?: AbortSignal;
 };
 
+/**
+ * Local development only: TVBOX_ALLOW_PRIVATE=1 lets the guard reach loopback/LAN addresses so a mock site can be
+ * used. It is ignored in production (NODE_ENV=production) no matter what the environment says.
+ */
+export const privateAllowedByEnv = () =>
+  process.env.TVBOX_ALLOW_PRIVATE === "1" && process.env.NODE_ENV !== "production";
+
 export const DEFAULTS = { timeoutMs: 15_000, maxBytes: 5 * 1024 * 1024, maxRedirects: 3 };
 
 /** Rejects non-http(s) URLs, credentials in the URL and obviously internal hostnames. */
 export function assertSafeUrl(raw: string, opts: Pick<GuardOptions, "allowPrivate"> = {}): URL {
+  const allowPrivate = opts.allowPrivate ?? privateAllowedByEnv();
   let url: URL;
   try {
     url = new URL(raw);
@@ -93,7 +101,7 @@ export function assertSafeUrl(raw: string, opts: Pick<GuardOptions, "allowPrivat
   if (url.protocol !== "http:" && url.protocol !== "https:")
     throw new NetGuardError("仅支持 http/https 地址", "BLOCKED_URL");
   if (url.username || url.password) throw new NetGuardError("地址中不允许包含账号密码", "BLOCKED_URL");
-  if (!opts.allowPrivate) {
+  if (!allowPrivate) {
     const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
     if (net.isIP(host) && isBlockedAddress(host)) throw new NetGuardError("不允许访问内部网络地址", "BLOCKED_ADDRESS");
     if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
@@ -145,7 +153,7 @@ function requestOnce(url: URL, opts: GuardOptions): Promise<GuardedResponse> {
       {
         method: opts.method ?? "GET",
         headers: { "user-agent": "Whale-Film/1.0 (+tvbox)", accept: "*/*", ...opts.headers },
-        lookup: guardedLookup(!!opts.allowPrivate) as never,
+        lookup: guardedLookup(opts.allowPrivate ?? privateAllowedByEnv()) as never,
         timeout: timeoutMs,
         agent: false,
       },

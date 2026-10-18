@@ -54,6 +54,8 @@ export type PlaybackClaims = {
   exp: number;
   /** PlaybackSession id (absent in tokens issued before sessions existed) */
   s?: string;
+  /** Direct TVBox playback (not in the library): the site row id and the provider file key. `f` is then "tvbox". */
+  tv?: { site: string; k: string };
 };
 
 export function signPlaybackToken(claims: PlaybackClaims): string {

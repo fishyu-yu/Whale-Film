@@ -8,7 +8,15 @@ import { guardedText, type GuardOptions } from "./net-guard";
 import { analyzePlayUrl, mimeFor } from "./playback";
 import { aggregateSearch, TtlCache, type AggregateOptions, type AggregateResult, type SearchTarget } from "./search";
 import { createSiteClient, mapNetError, type SiteClient } from "./site-client";
-import { TvboxError, type ParsedConfig, type TvboxParseDef, type TvboxSiteDef, type VodDetail } from "./types";
+import { createSpiderSiteClient, spiderHostFor } from "./spider-client";
+import {
+  TvboxError,
+  type PlaybackAnalysis,
+  type ParsedConfig,
+  type TvboxParseDef,
+  type TvboxSiteDef,
+  type VodDetail,
+} from "./types";
 
 type Db = PrismaClient;
 const json = (v: unknown) => v as Prisma.InputJsonValue;
@@ -158,9 +166,25 @@ export const parsesFromMeta = (meta: unknown): TvboxParseDef[] => {
   return Array.isArray(p) ? (p as TvboxParseDef[]) : [];
 };
 
-export function mediaSourceConfig(site: Parameters<typeof siteDefFromRow>[0], parses: TvboxParseDef[]) {
-  return { siteKey: site.key, siteName: site.name, type: site.type, api: site.api, ext: site.ext, parses };
+/** What the TVBox media provider needs to play one site's episodes (stored on its MediaSource; no secrets). */
+export function mediaSourceConfig(
+  site: Parameters<typeof siteDefFromRow>[0],
+  parses: TvboxParseDef[],
+  spider?: { jar: string; flags: string[] },
+) {
+  const base = { siteKey: site.key, siteName: site.name, type: site.type, api: site.api, ext: site.ext, parses };
+  return site.type === 3 ? { ...base, jar: spider?.jar ?? site.jar, flags: spider?.flags ?? [] } : base;
 }
+
+/** Jar and vip flags of a spider site: the site's own jar, else the config's global `spider`. */
+export const spiderInfo = (site: { jar: string; config: { spider: string | null; meta: unknown } }) => ({
+  jar: site.jar || site.config.spider || "",
+  flags: ((site.config.meta as { flags?: unknown } | null)?.flags as string[] | undefined) ?? [],
+});
+
+/** A site can be used when it is an HTTP type, or a spider type and a Spider host is configured. */
+export const supportOk = (support: string, settings: Pick<TvboxSettings, "spiderHostUrl">) =>
+  support === "supported" || (support === "spider" && !!settings.spiderHostUrl);
 
 const REMOVED_NOTE = "站点已从最新配置中移除";
 
@@ -284,7 +308,15 @@ export async function importConfig(db: Db, input: ImportInput): Promise<ImportRe
       if (row.mediaSourceId) {
         await tx.mediaSource.update({
           where: { id: row.mediaSourceId },
-          data: { config: json(mediaSourceConfig(row, parsed.parses)) },
+          data: {
+            config: json(
+              mediaSourceConfig(
+                row,
+                parsed.parses,
+                row.type === 3 ? { jar: row.jar || parsed.spider || "", flags: parsed.flags } : undefined,
+              ),
+            ),
+          },
         });
       }
     }
@@ -367,7 +399,15 @@ export async function dueConfigs(db: Db, settings: TvboxSettings, now = new Date
 export type SiteRow = Awaited<ReturnType<typeof requireUsableSite>>;
 
 export function clientFor(site: SiteRow, settings: TvboxSettings, guard: GuardOptions = {}): SiteClient {
-  if (site.type === 3) throw new TvboxError("Spider/JAR 站点需要隔离的 Spider 宿主（当前未启用）", "SPIDER");
+  if (site.type === 3) {
+    if (!settings.spiderHostUrl)
+      throw new TvboxError("Spider/JAR 站点需要隔离的 Spider 宿主（管理员尚未配置）", "SPIDER");
+    return createSpiderSiteClient(
+      siteDefFromRow(site),
+      spiderInfo(site).jar,
+      spiderHostFor(settings.spiderHostUrl, { guard }),
+    );
+  }
   return createSiteClient(siteDefFromRow(site), { guard: { timeoutMs: settings.requestTimeoutMs, ...guard } });
 }
 
@@ -458,13 +498,18 @@ export type SearchOptions = {
 };
 
 /** Sites the viewer can search right now: enabled, supported, not hidden, searchable. */
-export async function searchableSites(db: Db, v: Viewer, siteIds?: string[]) {
+export async function searchableSites(
+  db: Db,
+  v: Viewer,
+  siteIds?: string[],
+  settings: Pick<TvboxSettings, "spiderHostUrl"> = DEFAULT_SETTINGS,
+) {
   return db.tvboxSite.findMany({
     where: {
       enabled: true,
       hidden: false,
       searchable: true,
-      support: "supported",
+      support: settings.spiderHostUrl ? { in: ["supported", "spider"] } : "supported",
       config: usableConfigWhere(v),
       ...(siteIds?.length ? { id: { in: siteIds } } : {}),
     },
@@ -483,7 +528,7 @@ export async function searchAcrossSites(
   const q = keyword.trim().slice(0, 100);
   if (!q) return { items: [], sites: [], cancelled: false };
   const page = opts.page ?? 1;
-  const sites = await searchableSites(db, v, opts.siteIds);
+  const sites = await searchableSites(db, v, opts.siteIds, settings);
   const ttl = settings.cacheTtlSec * 1000;
   const targets: SearchTarget[] = sites.map((s) => ({
     key: s.id,
@@ -549,10 +594,16 @@ async function ensureMediaSource(
     quickSearch: boolean;
     hidden: boolean;
     raw: unknown;
-    config: { meta: unknown; name: string };
+    config: { meta: unknown; name: string; spider: string | null };
   },
 ) {
-  const config = json(mediaSourceConfig(site, parsesFromMeta(site.config.meta)));
+  const config = json(
+    mediaSourceConfig(
+      site as never,
+      parsesFromMeta(site.config.meta),
+      site.type === 3 ? spiderInfo(site as never) : undefined,
+    ),
+  );
   if (site.mediaSourceId) {
     await db.mediaSource.update({ where: { id: site.mediaSourceId }, data: { config, enabled: true } });
     return site.mediaSourceId;
@@ -581,10 +632,11 @@ export type AddToLibraryResult = { resourceId: string; files: number; skipped: n
 export async function addToLibrary(
   db: Db,
   input: { siteId: string; titleId: string; detail: VodDetail },
+  settings: Pick<TvboxSettings, "spiderHostUrl"> = DEFAULT_SETTINGS,
 ): Promise<AddToLibraryResult> {
   const site = await db.tvboxSite.findUniqueOrThrow({ where: { id: input.siteId }, include: { config: true } });
   if (site.config.scope !== "GLOBAL") throw new TvboxError("私人配置不能加入共享影视库", "CONFIG");
-  if (site.support !== "supported") throw new TvboxError("该站点类型暂不支持播放", "UNSUPPORTED");
+  if (!supportOk(site.support, settings)) throw new TvboxError("该站点类型暂不支持播放", "UNSUPPORTED");
   const title = await db.title.findUniqueOrThrow({ where: { id: input.titleId }, select: { id: true, type: true } });
   const sourceId = await ensureMediaSource(db, site);
   const { detail } = input;
@@ -635,7 +687,8 @@ export async function addToLibrary(
   for (const [li, line] of detail.lines.entries()) {
     const lineRow = await db.tvboxLine.create({ data: { resourceId: resource.id, name: line.name, position: li } });
     for (const ep of line.episodes) {
-      const analysis = analyzePlayUrl(ep.url);
+      // Spider play ids are opaque (resolved by the spider at playback time), not URLs.
+      const analysis: PlaybackAnalysis = site.type === 3 ? { kind: "needs-parser" } : analyzePlayUrl(ep.url);
       const playable = analysis.kind === "direct" || analysis.kind === "hls" || analysis.kind === "needs-parser";
       let episodeId: string | null = null;
       let mediaFileId: string | null = null;
