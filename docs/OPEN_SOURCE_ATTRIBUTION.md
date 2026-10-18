@@ -41,3 +41,13 @@ CineFlow 不是第三方项目的 Fork；前台界面来自站点所有者自己
 ## 哪些是 CineFlow 自行开发的
 
 见 README.md 的“代码来源”一节。
+
+## 设计参考（未复制源码）
+
+| 项目                                                                                                | 版权声明（摘自 LICENSE） | 许可证 | 使用方式                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------- | ------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [FlyTV](https://github.com/LanLanff/FlyTV)（分析的提交 `807a915880fb3f6131153743ae5081a65d1fd0a5`） | Copyright (c) 2026 FlyTV | MIT    | **没有复制源文件。** `src/server/tvbox/` 按 FlyTV 的 `VodConfig.java`、`SiteService.java`、`XmlResult.java`、`Spiders.java`、`SearchStream.java` 及 `host/Host.java` 的行为契约（配置字段、HTTP 站点请求形态、苹果 CMS XML 字段、`$$$`/`#`/`$` 分隔规则、Spider 宿主 `/load` `/call`）用 TypeScript 重新实现。相关文件头部注明出处。详见 [docs/internal/tvbox-architecture.md](internal/tvbox-architecture.md)。 |
+
+FlyTV 的 MIT 许可证要求在复制或实质性使用其代码时保留版权与许可声明；本仓库未复制其代码，此处仍登记出处，若日后移植其源文件，必须在该文件中保留以下声明：
+
+> MIT License — Copyright (c) 2026 FlyTV — Permission is hereby granted, free of charge, to any person obtaining a copy of this software … (full text: https://github.com/LanLanff/FlyTV/blob/807a915880fb3f6131153743ae5081a65d1fd0a5/LICENSE)

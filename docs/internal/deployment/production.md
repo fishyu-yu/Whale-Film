@@ -223,6 +223,7 @@ $ openssl rand -base64 32     # CRON_SECRET
 | `PLAYBACK_SIGNING_SECRET`                   | 建议           | 是   | 播放令牌 HMAC 密钥。为空则回退使用 `BETTER_AUTH_SECRET`（代码行为，见 `src/server/crypto.ts`）；建议单独设置以便独立轮换                                            | 回退到 `BETTER_AUTH_SECRET`                |
 | `PLAYBACK_TOKEN_TTL_SEC`                    | 否             | 否   | 播放授权有效期，默认 14400（4 小时）                                                                                                                                | 14400                                      |
 | `CRON_SECRET`                               | 使用定时同步时 | 是   | `POST /api/cron/sync` 的 Bearer 令牌。**为空时该接口返回 503（关闭）**                                                                                              | 定时同步关闭                               |
+| `TVBOX_ALLOW_PRIVATE`                       | 否（仅开发）   | 否   | **只用于本机开发**：让 TVBox 的 SSRF 守卫允许访问回环/内网地址。`NODE_ENV=production` 时被忽略。**不要在服务器上设置**。TVBox 的其余设置在后台“影视源（TVBox）”页   | 关闭                                       |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`  | 首次部署必填   | 是   | 创建（或提升）首个管理员。生产环境密码少于 12 位时种子脚本报错。**模板里的 `admin@example.com` 必须改掉**。首次登录成功后建议清空这两项，见 §6.5                    | 为空则跳过创建管理员                       |
 | `SEED_DEMO`                                 | 否             | 否   | 是否创建演示来源与 7 部演示开放电影。Compose 默认 `false`；仅在要展示演示内容时设为 `true`                                                                          | `false`                                    |
 | `SEED_WHALE_CATALOG`                        | 否             | 否   | 是否导入 `prisma/whale-catalog.json` 中的 54 部作品。**每次运行都会覆盖后台对这些作品的修改**。Compose 默认 `false`；**首次部署**设为 `true` 导入一次，之后删除该项 | `false`                                    |
@@ -457,3 +458,10 @@ $ crontab -e
 | 18  | 定时同步（若启用） | §9.3 的手动 curl                                                                   | 返回 `started`/401/503 符合预期                                                               |
 
 任何一项失败都不要对外开放，按 [troubleshooting.md](../operations/troubleshooting.md) 排查。
+
+## TVBox / 影视仓来源
+
+- 没有新的环境变量、端口或容器；`POST /api/cron/sync` 同时负责刷新到期的 TVBox 配置（间隔在后台设置）。
+- 升级需要执行迁移 `20261018120000_tvbox_sources`（`npm run db:deploy`，只新增表）。
+- 出站：应用服务器需要能访问管理员导入的配置地址和站点地址；SSRF 守卫拒绝内网地址，所以**不能**把 TVBox 站点放在内网。
+- Spider/JAR 站点需要单独运行并隔离的 Spider 宿主，并在后台填写其地址；隔离要求见 [tvbox-architecture.md §7](../tvbox-architecture.md)。仓库不提供宿主，**也没有在真实服务器上验证过**。

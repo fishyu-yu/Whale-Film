@@ -6,7 +6,7 @@ Runtime dependencies by licence (from `package-lock.json`, excluding dev and pee
 
 | Licence | Packages | Examples |
 | --- | --- | --- |
-| MIT | 178 | @better-auth/core, @better-auth/drizzle-adapter, @better-auth/kysely-adapter, @better-auth/memory-adapter, @better-auth/mongo-adapter, @better-auth/prisma-adapter, … |
+| MIT | 186 | @better-auth/core, @better-auth/drizzle-adapter, @better-auth/kysely-adapter, @better-auth/memory-adapter, @better-auth/mongo-adapter, @better-auth/prisma-adapter, … |
 | Apache-2.0 | 57 | @aws-sdk/checksums, @aws-sdk/client-s3, @aws-sdk/core, @aws-sdk/credential-provider-env, @aws-sdk/credential-provider-http, @aws-sdk/credential-provider-ini, … |
 | LGPL-3.0-or-later | 10 | @img/sharp-libvips-darwin-arm64, @img/sharp-libvips-darwin-x64, @img/sharp-libvips-linux-arm, @img/sharp-libvips-linux-arm64, @img/sharp-libvips-linux-ppc64, @img/sharp-libvips-linux-riscv64, … |
 | ISC | 5 | lucide-react, pg-int8, picocolors, semver, split2 |

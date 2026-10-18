@@ -8,7 +8,7 @@ Each package's full licence text is included in its published package under
 Licence texts for the licences used here are reproduced in
 docs/THIRD_PARTY_LICENSES.md.
 
-Total runtime packages: 257
+Total runtime packages: 265
 
 | Package | Version | Licence | Copyright | Source |
 | --- | --- | --- | --- | --- |
@@ -110,6 +110,7 @@ Total runtime packages: 257
 | @next/swc-win32-x64-msvc | 16.4.2 | MIT | see licence file | https://github.com/vercel/next.js |
 | @noble/ciphers | 2.4.0 | MIT | Copyright (c) 2022 Paul Miller (https://paulmillr.com)<br>Copyright (c) 2016 Thomas Pornin <pornin@bolet.org> | https://github.com/paulmillr/noble-ciphers |
 | @noble/hashes | 2.4.0 | MIT | Copyright (c) 2022 Paul Miller (https://paulmillr.com) | https://github.com/paulmillr/noble-hashes |
+| @nodable/entities | 3.1.0 | MIT | see licence file | https://github.com/nodable/val-parsers |
 | @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 | (c) You must retain, in the Source form of any Derivative Works | open-telemetry/opentelemetry-js |
 | @pinojs/redact | 0.4.0 | MIT | Copyright (c) 2025 pinojs contributors | https://github.com/pinojs/redact |
 | @prisma/adapter-pg | 7.10.1 | Apache-2.0 | (c) You must retain, in the Source form of any Derivative Works | https://github.com/prisma/orm |
@@ -195,6 +196,7 @@ Total runtime packages: 257
 | @videojs/spf | 10.1.0 | Apache-2.0 | Copyright 2025-present Video.js contributors | https://github.com/videojs/video.js |
 | @videojs/store | 10.1.0 | Apache-2.0 | Copyright 2025-present Video.js contributors | https://github.com/videojs/video.js |
 | @videojs/utils | 10.1.0 | Apache-2.0 | Copyright 2025-present Video.js contributors | https://github.com/videojs/video.js |
+| anynum | 1.0.1 | MIT | Copyright (c) 2026 Natural Intelligence | https://github.com/NaturalIntelligence/anynum |
 | aria-hidden | 1.2.6 | MIT | Copyright (c) 2017 Anton Korzunov | https://github.com/theKashey/aria-hidden |
 | atomic-sleep | 1.0.0 | MIT | Copyright (c) 2020 David Mark Clements | https://github.com/davidmarkclements/atomic-sleep |
 | baseline-browser-mapping | 2.11.29 | Apache-2.0 | (c) You must retain, in the Source form of any Derivative Works | https://github.com/web-platform-dx/baseline-browser-mapping |
@@ -209,9 +211,12 @@ Total runtime packages: 257
 | date-fns | 4.4.0 | MIT | Copyright (c) 2021 Sasha Koss and Lesha Koss https://kossnocorp.mit-license.org | https://github.com/date-fns/date-fns |
 | defu | 6.1.7 | MIT | Copyright (c) Pooya Parsa <pooya@pi0.io> | unjs/defu |
 | detect-node-es | 1.1.0 | MIT | Copyright (c) 2017 Ilya Kantor | https://github.com/thekashey/detect-node |
+| fast-xml-builder | 1.3.1 | MIT | Copyright (c) 2026 Natural Intelligence | https://github.com/NaturalIntelligence/fast-xml-builder |
+| fast-xml-parser | 5.11.2 | MIT | Copyright (c) 2017 Amit Kumar Gupta | https://github.com/NaturalIntelligence/fast-xml-parser |
 | fsevents | 2.3.3 | MIT | optional platform package, not installed when generated |  |
 | get-nonce | 1.0.1 | MIT | Copyright (c) 2020 Anton Korzunov | git@github.com:theKashey/get-nonce |
 | hls.js | 1.6.19 | Apache-2.0 | Copyright (c) 2017 Dailymotion (http://www.dailymotion.com)<br>Copyright (c) 2013-2015 Brightcove | https://github.com/video-dev/hls.js |
+| is-unsafe | 2.0.2 | MIT | Copyright (c) 2026 Natural Intelligence | https://github.com/NaturalIntelligence/is-unsafe |
 | jose | 6.2.12 | MIT | Copyright (c) 2018 Filip Skokan | panva/jose |
 | kysely | 0.29.6 | MIT | Copyright (c) 2022 Sami Koskimäki | https://github.com/kysely-org/kysely |
 | lucide-react | 1.58.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors<br>Copyright (c) 2013-present Cole Bemis | https://github.com/lucide-icons/lucide |
@@ -220,6 +225,7 @@ Total runtime packages: 257
 | next | 16.4.2 | MIT | Copyright (c) 2025 Vercel, Inc. | vercel/next.js |
 | next-themes | 0.4.6 | MIT | Copyright (c) 2022 Paco Coursey | https://github.com/pacocoursey/next-themes |
 | on-exit-leak-free | 2.1.2 | MIT | Copyright (c) 2021 Matteo Collina | https://github.com/mcollina/on-exit-or-gc |
+| path-expression-matcher | 1.6.2 | MIT | Copyright (c) 2024 | https://github.com/NaturalIntelligence/path-expression-matcher |
 | pg | 8.23.1 | MIT | Copyright (c) 2010 - 2021 Brian Carlson | git://github.com/brianc/node-postgres |
 | pg-cloudflare | 1.4.1 | MIT | Copyright (c) 2010 - 2021 Brian Carlson | git://github.com/brianc/node-postgres |
 | pg-connection-string | 2.14.1 | MIT | Copyright (c) 2014 Iced Development | git://github.com/brianc/node-postgres |
@@ -260,6 +266,7 @@ Total runtime packages: 257
 | sonner | 2.0.8 | MIT | Copyright (c) 2023 Emil Kowalski | https://github.com/emilkowalski/sonner |
 | source-map-js | 1.2.2 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors | 7rulnik/source-map-js |
 | split2 | 4.2.0 | ISC | Copyright (c) 2014-2018, Matteo Collina <hello@matteocollina.com> | https://github.com/mcollina/split2 |
+| strnum | 2.5.1 | MIT | Copyright (c) 2021 Natural Intelligence | https://github.com/NaturalIntelligence/strnum |
 | styled-jsx | 5.1.6 | MIT | Copyright (c) 2016-present Vercel, Inc. | vercel/styled-jsx |
 | thread-stream | 4.2.0 | MIT | Copyright (c) 2021 Matteo Collina | https://github.com/mcollina/thread-stream |
 | tslib | 2.8.1 | 0BSD | Copyright (c) Microsoft Corporation. | https://github.com/Microsoft/tslib |
@@ -267,6 +274,7 @@ Total runtime packages: 257
 | undici-types | 7.24.6 | MIT | Copyright (c) Matteo Collina and Undici contributors | https://github.com/nodejs/undici |
 | use-callback-ref | 1.3.3 | MIT | Copyright (c) 2017 Anton Korzunov | https://github.com/theKashey/use-callback-ref/ |
 | use-sidecar | 1.1.3 | MIT | Copyright (c) 2017 Anton Korzunov | https://github.com/theKashey/use-sidecar |
+| xml-naming | 0.3.0 | MIT | Copyright (c) 2026 Natural Intelligence | https://github.com/NaturalIntelligence/xml-naming |
 | xtend | 4.0.2 | MIT | Copyright (c) 2012-2014 Raynos. | git://github.com/Raynos/xtend |
 | zod | 4.6.7 | MIT | Copyright (c) 2025 Colin McDonnell | https://github.com/colinhacks/zod |
 

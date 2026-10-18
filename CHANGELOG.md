@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- TVBox / 影视仓 source compatibility (`docs/internal/tvbox-architecture.md`): import TVBox JSON/XML configs (URL, file, paste; preview, versions, rollback, scheduled refresh), HTTP site types 0/1/4 (home, category, search, detail, multi-line episodes), a `tvbox` media provider that resolves play URLs at playback time (direct MP4, HLS, JSON parse interfaces) behind an SSRF-guarded relay, aggregated multi-site search with partial failure / cancel / incremental results, TMDB and catalogue matching, admin management at `/admin/tvbox`, user search and playback at `/sources`, GLOBAL and PRIVATE configs, and a player source switcher. Migration `tvbox_sources`. Spider/JAR sites need an operator-run isolated host (gateway only; no host is shipped). Tested against local mock sites only; not against real third-party sites.
+- `POST /api/playback` accepts an optional `fileId` and returns `sources[]`; new `GET /api/tvbox/search` (NDJSON) and `POST /api/tvbox/play`; `POST /api/cron/sync` also refreshes due TVBox configs.
+
 - Backup metadata providers TVmaze (series), Wikidata/Wikipedia (movies and series, Chinese labels) and OMDb (API key), configurable in the admin console, with a shared HTTP helper that retries 429/5xx.
 - Automatic matching against online metadata: after a sync, files the catalog pass could not match are searched across TMDB → TVmaze → Wikidata → OMDb → open movies and, only for a single clear high-scoring result, imported as DRAFT titles (never published, no images). Can be turned off in `/admin/metadata`.
 - TMDB settings (read access token, languages, commercial-licence confirmation, attribution logo) are edited in the admin console (`/admin/metadata`) and stored encrypted in a new `AppSetting` table; `TMDB_*` environment variables remain as a fallback. Migration `app_settings`.
