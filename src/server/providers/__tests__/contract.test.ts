@@ -227,7 +227,11 @@ describe("QuarkProvider (mocked HTTP)", () => {
   };
 
   it("is a QR-code provider with no form fields", () => {
-    expect(quarkProvider.capabilities).toMatchObject({ supported: true, authorization: "qrcode" });
+    expect(quarkProvider.capabilities).toMatchObject({
+      supported: true,
+      authorization: "qrcode",
+      proxyPlayback: true, // the CDN rejects browser requests that carry a Referer
+    });
     expect(quarkProvider.fields).toEqual([]);
   });
 

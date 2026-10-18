@@ -17,6 +17,11 @@ export type ProviderCapabilities = {
    * password or browser cookie pasted into a form.
    */
   authorization: "none" | "credentials" | "oauth" | "qrcode";
+  /**
+   * The media URL cannot be played by a browser directly (e.g. hotlink protection
+   * rejects requests that carry a Referer), so the server streams it with Range support.
+   */
+  proxyPlayback?: boolean;
   /** Set when the provider cannot work until an external authorisation exists. */
   authorizationRequired?: boolean;
   /** Human-readable note shown in the admin UI. */

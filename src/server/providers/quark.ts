@@ -49,6 +49,8 @@ export const quarkProvider: ProviderDefinition<QuarkConfig, QuarkSecrets> = {
     listFiles: true,
     playback: true,
     expiringUrls: true,
+    // Quark's CDN answers 403 to requests carrying a Referer, so the server relays the bytes.
+    proxyPlayback: true,
     requiresCredentials: true,
     authorization: "qrcode",
     note: NOTE,

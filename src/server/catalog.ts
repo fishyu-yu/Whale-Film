@@ -88,9 +88,18 @@ export async function getSpotlight(take = 7): Promise<TitleCard[]> {
   });
 }
 
+/** Route params arrive percent-encoded for non-ASCII slugs (e.g. Chinese titles). */
+function decodeSlug(slug: string) {
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
+}
+
 export async function getTitleBySlug(slug: string) {
   return db.title.findFirst({
-    where: { slug, status: "PUBLISHED" },
+    where: { slug: decodeSlug(slug), status: "PUBLISHED" },
     include: {
       seasons: {
         orderBy: { number: "asc" },

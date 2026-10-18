@@ -9,14 +9,43 @@ import { providerFor } from "@/server/sources";
 
 const noStore = { "Cache-Control": "no-store" };
 
+const RELAYED_HEADERS = ["content-type", "content-length", "content-range", "accept-ranges", "etag", "last-modified"];
+
+/** Streams the upstream media to the browser with Range support, without forwarding Referer or cookies. */
+async function relay(request: Request, url: string) {
+  const range = request.headers.get("range");
+  const upstream = await fetch(url, {
+    headers: range ? { Range: range } : {},
+    signal: request.signal,
+    redirect: "follow",
+  });
+  const type = upstream.headers.get("content-type") ?? "";
+  if (!upstream.ok && upstream.status !== 206) {
+    await upstream.body?.cancel();
+    return failure("PROVIDER_UNAVAILABLE", 502);
+  }
+  if (type.startsWith("text/")) {
+    await upstream.body?.cancel();
+    return failure("PROVIDER_UNAVAILABLE", 502);
+  }
+  const headers = new Headers({ "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
+  for (const h of RELAYED_HEADERS) {
+    const v = upstream.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  if (!headers.has("accept-ranges")) headers.set("accept-ranges", "bytes");
+  return new Response(upstream.body, { status: upstream.status, headers });
+}
+
 function failure(code: PlaybackErrorCode, status: number = PLAYBACK_ERRORS[code].status) {
   return NextResponse.json({ error: code, message: PLAYBACK_ERRORS[code].message }, { status, headers: noStore });
 }
 
 // Exchanges a signed playback token for the provider's media URL (302).
 // The browser then fetches the video directly from the provider; video bytes
-// never pass through this server.
-export async function GET(_request: Request, ctx: RouteContext<"/api/stream/[token]">) {
+// never pass through this server. Providers with `proxyPlayback` (Quark, whose
+// CDN rejects requests that carry a Referer) are streamed through this server.
+export async function GET(request: Request, ctx: RouteContext<"/api/stream/[token]">) {
   const { token } = await ctx.params;
   const verified = verifyPlaybackToken(token);
   if (!verified.ok) {
@@ -51,6 +80,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/stream/[tok
     if (claims.s) {
       await db.playbackSession.update({ where: { id: claims.s }, data: { lastUsedAt: new Date() } }).catch(() => {});
     }
+    if (caps.proxyPlayback) return relay(request, source.url);
     return NextResponse.redirect(source.url, {
       status: 302,
       headers: { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
