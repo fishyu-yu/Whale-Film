@@ -5,6 +5,12 @@ import { DEMO_FILES } from "@/server/providers/demo-files";
 
 export const metadata: Metadata = { title: "海报与资料来源" };
 
+const BACKUP_CREDITS = [
+  { id: "tvmaze", name: "TVmaze", url: "https://www.tvmaze.com/", license: "CC BY-SA" },
+  { id: "wikidata", name: "Wikidata / 维基百科", url: "https://www.wikidata.org/", license: "CC0 / CC BY-SA" },
+  { id: "omdb", name: "OMDb API", url: "https://www.omdbapi.com/", license: "" },
+];
+
 export default async function CreditsPage() {
   const titles = await db.title.findMany({
     where: { status: "PUBLISHED" },
@@ -13,6 +19,13 @@ export default async function CreditsPage() {
   });
   const demo = DEMO_FILES.filter((f) => f.license !== "n/a");
   const tmdbTitles = await db.title.count({ where: { status: "PUBLISHED", metadataProvider: "tmdb" } });
+  // Attribution for the free backup metadata sources, shown only when their data is published.
+  const backupUse = await db.title.groupBy({
+    by: ["metadataProvider"],
+    where: { status: "PUBLISHED", metadataProvider: { in: ["tvmaze", "wikidata", "omdb"] } },
+    _count: true,
+  });
+  const backupNotices = BACKUP_CREDITS.filter((c) => backupUse.some((u) => u.metadataProvider === c.id));
   // TMDB requires its logo next to the notice; the operator downloads the official
   // file from themoviedb.org/about/logos-attribution and points this at it.
   const logo = (await getTmdbSettings()).attributionLogo || process.env.TMDB_ATTRIBUTION_LOGO || null;
@@ -52,6 +65,22 @@ export default async function CreditsPage() {
             This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
           </small>
         </p>
+        {backupNotices.length > 0 && (
+          <>
+            <h3>其他资料来源</h3>
+            <ul>
+              {backupNotices.map((c) => (
+                <li key={c.id}>
+                  部分资料来自{" "}
+                  <a href={c.url} target="_blank" rel="noopener noreferrer">
+                    {c.name}
+                  </a>
+                  {c.license ? `（${c.license}）` : ""}。
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <h3>影视资料与海报</h3>
         <p>
           片库资料整理自 TMDB、Cinemeta、TVmaze 与 Wikipedia

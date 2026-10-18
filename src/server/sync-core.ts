@@ -23,6 +23,8 @@ export type SyncOptions = {
   /** Attempts per page before the job fails (and can be resumed). */
   maxPageAttempts?: number;
   sleep?: (ms: number) => Promise<void>;
+  /** Extra automatic matching (online metadata) for files the catalog pass left unmatched. Returns files mapped. */
+  autoImport?: (sourceId: string) => Promise<number>;
 };
 
 export type SyncLogEntry = { at: string; level: "info" | "warn" | "error"; message: string };
@@ -144,7 +146,17 @@ export async function runSyncJob(
 
     if (job.autoMatch) {
       stats.filesMatched = await autoMatchSource(db, job.sourceId);
-      note("info", `自动匹配 ${stats.filesMatched} 个文件，其余进入人工审核`);
+      note("info", `目录匹配 ${stats.filesMatched} 个文件`);
+      if (opts.autoImport) {
+        try {
+          const n = await opts.autoImport(job.sourceId);
+          stats.filesMatched += n;
+          note("info", `在线元数据自动匹配并导入 ${n} 个文件（作品为草稿，需手动发布）`);
+        } catch (err) {
+          note("warn", `在线元数据自动匹配失败：${(err as Error).message}`);
+        }
+      }
+      note("info", "其余文件进入人工审核");
     }
 
     await db.syncJob.update({

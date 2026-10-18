@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 const ITEMS = [
   { href: "/admin", label: "概览" },
   { href: "/admin/titles", label: "影视作品" },
-  { href: "/admin/metadata", label: "元数据（TMDB）" },
+  { href: "/admin/metadata", label: "元数据" },
   { href: "/admin/matching", label: "匹配审核" },
   { href: "/admin/files", label: "文件索引" },
   { href: "/admin/providers", label: "媒体提供方" },

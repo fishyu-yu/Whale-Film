@@ -101,6 +101,15 @@ interface MetadataProvider {
 | id            | 说明                                                                                                                                                                                               |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tmdb`        | TMDB API v3，服务端 `fetch` + Zod，Bearer 令牌。zh-CN 优先，按字段回退（`TMDB_FALLBACK_LANGUAGES`），不伪造翻译；401 / 404 / 429（遵守 Retry-After）/ 5xx 映射与重试；Configuration API 图片尺寸。 |
+| `tvmaze`      | TVmaze API：仅剧集，免费无密钥，英文，CC BY-SA（需署名）。含季集。                                                                                                                                 |
+| `wikidata`    | Wikidata + 维基百科：电影与剧集，免费无密钥，数据 CC0 / 摘要 CC BY-SA，有中文标签；**没有季集**。限流（429）时自动退避重试。                                                                       |
+| `omdb`        | OMDb API：IMDb 派生数据，英文，需要 API 密钥（后台设置）；免费密钥约每天 1000 次，商用需付费套餐。                                                                                                 |
 | `open-movies` | 内置的 Blender 开放电影资料，无需外部授权，用于跑通与测试完整链路。                                                                                                                                |
+
+上述三个备用来源与 TMDB 一样在后台“元数据”页配置，可单独停用。
+
+### 自动匹配
+
+同步（及“自动匹配”按钮、定时同步）之后，目录里匹配不上的文件会按“已有作品 → TMDB → TVmaze → Wikidata → OMDb → 开放电影资料”的顺序搜索在线元数据（`src/server/auto-import.ts`）：同一部作品的文件作为一组，只有**唯一且高分**（≥ 0.9，且领先第二名 0.1 以上）的结果才会导入为**草稿**并关联（状态 AUTO_MATCHED）；不会自动发布，也不会自动导入图片；拿不准的留在“匹配审核”。每次最多处理 60 组，可在后台关闭。真实网络下已验证 TVmaze 与 Wikidata；TMDB 与 OMDb 因没有令牌 / 密钥，仅有 Mock 测试。
 
 导入、关联、同步在 `src/server/metadata/import.ts`：作品按“类型 + TMDB ID”与“提供方 + 引用”去重；字段级覆盖策略见 `src/server/metadata/merge.ts`（来源值存 `metadataSnapshot`，管理员修改过的字段记入 `metadataOverrides`，同步永不覆盖；空的来源值永不覆盖已有内容；季集只增不删）。

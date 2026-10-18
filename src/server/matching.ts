@@ -52,7 +52,7 @@ async function catalogPool(db: Db) {
 }
 
 /** Maps a file to a movie, or to the parsed season/episode of a series (created if missing). */
-async function mapToTitle(
+export async function mapToTitle(
   db: Db,
   fileId: string,
   title: { id: string; type: "MOVIE" | "SERIES" },

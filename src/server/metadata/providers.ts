@@ -1,20 +1,37 @@
 import "server-only";
-import { getTmdbSettings } from "../settings";
+import { getBackupSettings, getTmdbSettings } from "../settings";
+import { createOmdbProvider } from "./omdb";
 import { openMoviesProvider } from "./open-movies";
 import { mergeTmdbConfig, tmdbConfigFromEnv } from "./registry";
 import { createTmdbProvider } from "./tmdb";
+import { createTvmazeProvider } from "./tvmaze";
 import { MetadataError, type MetadataProvider } from "./types";
+import { createWikidataProvider } from "./wikidata";
 
-// Metadata providers. TMDB is configured in the admin console (stored encrypted
-// in the database); environment variables are only a fallback for unset fields.
+// Metadata providers, in automatic-matching priority order: TMDB first, then the
+// free backups, then the offline open-movies set. TMDB and the backup sources
+// are configured in the admin console (stored encrypted in the database);
+// TMDB environment variables are only a fallback for unset fields.
 
-let cached: { key: string; provider: MetadataProvider } | null = null;
+let cached: { key: string; list: MetadataProvider[] } | null = null;
 
 export async function metadataProviders(): Promise<MetadataProvider[]> {
-  const config = mergeTmdbConfig(tmdbConfigFromEnv(), await getTmdbSettings());
-  const key = JSON.stringify(config);
-  if (cached?.key !== key) cached = { key, provider: createTmdbProvider(config) };
-  return [cached.provider, openMoviesProvider];
+  const [stored, backup] = await Promise.all([getTmdbSettings(), getBackupSettings()]);
+  const tmdb = mergeTmdbConfig(tmdbConfigFromEnv(), stored);
+  const key = JSON.stringify([tmdb, backup]);
+  if (cached?.key !== key) {
+    cached = {
+      key,
+      list: [
+        createTmdbProvider(tmdb),
+        createTvmazeProvider({ enabled: backup.tvmazeEnabled ?? true }),
+        createWikidataProvider({ enabled: backup.wikidataEnabled ?? true }),
+        createOmdbProvider({ enabled: backup.omdbEnabled ?? true, apiKey: backup.omdbApiKey?.trim() || undefined }),
+        openMoviesProvider,
+      ],
+    };
+  }
+  return cached.list;
 }
 
 export async function getMetadataProvider(id: string): Promise<MetadataProvider> {

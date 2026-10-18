@@ -29,6 +29,7 @@ import {
   unlinkTitle,
 } from "@/server/metadata/import";
 import { addOverrides, editedFields, TITLE_FIELDS, type TitleField } from "@/server/metadata/merge";
+import { autoImportSource } from "@/server/metadata/auto";
 import { getMetadataProvider } from "@/server/metadata/providers";
 import { describeMetadataError, isUsable, parseRef } from "@/server/metadata/types";
 import { probePlayback } from "@/server/playback-probe";
@@ -36,7 +37,7 @@ import { newDeviceId, QuarkClient } from "@/server/providers/quark-client";
 import { getProviderDefinition } from "@/server/providers/registry";
 import { providerFor, validateSource } from "@/server/sources";
 import { requireAdmin } from "@/server/session";
-import { getTmdbSettings, saveTmdbSettings } from "@/server/settings";
+import { getBackupSettings, getTmdbSettings, saveBackupSettings, saveTmdbSettings } from "@/server/settings";
 import { autoMatchSource, failStaleJobs, runSyncJob, uniqueSlug } from "@/server/sync-core";
 
 // Every action re-checks the admin role on the server and writes an audit
@@ -289,7 +290,7 @@ export async function mapFile(fileId: string, _: ActionState, fd: FormData): Pro
 
 export async function autoMatch(sourceId: string) {
   const admin = await requireAdmin();
-  const n = await autoMatchSource(db, sourceId);
+  const n = (await autoMatchSource(db, sourceId)) + (await autoImportSource(sourceId).catch(() => 0));
   await audit(admin.id, "source.automatch", "MediaSource", sourceId, { matched: n });
   refresh();
 }
@@ -485,7 +486,7 @@ function runJobAfterResponse(jobId: string, source: Parameters<typeof providerFo
   // Lightweight in-process job: runs after the response is sent.
   after(async () => {
     try {
-      await runSyncJob(db, job.id, providerFor(source));
+      await runSyncJob(db, job.id, providerFor(source), { autoImport: autoImportSource });
     } catch (err) {
       logger.error({ err, jobId: job.id }, "sync job failed");
       await db.syncJob
@@ -557,6 +558,29 @@ export async function saveTmdbSettingsAction(_: ActionState, fd: FormData): Prom
   });
   refresh();
   return { ok: true, message: "TMDB 设置已保存" };
+}
+
+/** Backup metadata sources (TVmaze, Wikidata, OMDb) and automatic matching. An empty OMDb key keeps the saved one. */
+export async function saveBackupSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const current = await getBackupSettings();
+  const newKey = str(fd, "omdbApiKey");
+  const clearKey = fd.get("clearOmdbKey") === "on";
+  const next = {
+    tvmazeEnabled: fd.get("tvmazeEnabled") === "on",
+    wikidataEnabled: fd.get("wikidataEnabled") === "on",
+    omdbEnabled: fd.get("omdbEnabled") === "on",
+    autoImport: fd.get("autoImport") === "on",
+    omdbApiKey: clearKey ? undefined : newKey || current.omdbApiKey,
+  };
+  await saveBackupSettings(next);
+  await audit(admin.id, "settings.metadata-backup", "AppSetting", "metadata-backup", {
+    ...next,
+    omdbApiKey: undefined,
+    omdbKeyChanged: clearKey || !!newKey,
+  });
+  refresh();
+  return { ok: true, message: "备用来源设置已保存" };
 }
 
 async function metadataProviderFor(id: string) {

@@ -1,7 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { format } from "date-fns";
-import { saveTmdbSettingsAction, startMetadataBatch } from "@/app/(console)/admin/actions";
+import { saveBackupSettingsAction, saveTmdbSettingsAction, startMetadataBatch } from "@/app/(console)/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { AutoRefresh } from "@/components/admin/auto-refresh";
 import { PageHeader } from "@/components/admin/page-header";
@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { db } from "@/lib/db";
 import { refKey, describeMetadataError, isUsable, type SearchPage } from "@/server/metadata/types";
 import { metadataProviders } from "@/server/metadata/providers";
-import { getTmdbSettings } from "@/server/settings";
+import { getBackupSettings, getTmdbSettings } from "@/server/settings";
 
 export const metadata = { title: "元数据" };
 
@@ -27,6 +27,7 @@ export default async function MetadataPage({ searchParams }: PageProps<"/admin/m
   const sp = await searchParams;
   const providers = await metadataProviders();
   const tmdbSettings = await getTmdbSettings();
+  const backup = await getBackupSettings();
   const providerId = one(sp.provider) || "tmdb";
   const provider = providers.find((p) => p.id === providerId) ?? providers[0];
   const status = provider.status();
@@ -79,7 +80,7 @@ export default async function MetadataPage({ searchParams }: PageProps<"/admin/m
         description="从 TMDB 等元数据提供方搜索作品，预览后导入、关联或更新资料。元数据与视频文件相互独立。"
       />
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {providers.map((p) => {
           const s = p.status();
           const count = linkedCounts.find((c) => c.metadataProvider === p.id)?._count ?? 0;
@@ -161,6 +162,76 @@ export default async function MetadataPage({ searchParams }: PageProps<"/admin/m
               </Label>
             </div>
             <SubmitButton>保存 TMDB 设置</SubmitButton>
+          </ActionForm>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>备用来源与自动匹配</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ActionForm action={saveBackupSettingsAction} className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              自动匹配顺序：已有作品 → TMDB → TVmaze → Wikidata → OMDb →
+              开放电影资料。同步时，目录里匹配不上的文件会依次到这些来源搜索，只有“唯一且高分”的结果才会自动导入为
+              <strong>草稿</strong>并关联（不会自动发布，也不会自动导入图片）；拿不准的进入“匹配审核”。
+            </p>
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="autoImport"
+                  defaultChecked={backup.autoImport ?? true}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                同步后自动用在线元数据匹配并导入
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="tvmazeEnabled"
+                  defaultChecked={backup.tvmazeEnabled ?? true}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                TVmaze（剧集，免费，英文，CC BY-SA）
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="wikidataEnabled"
+                  defaultChecked={backup.wikidataEnabled ?? true}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                Wikidata / 维基百科（电影与剧集，免费，有中文，无季集）
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="omdbEnabled"
+                  defaultChecked={backup.omdbEnabled ?? true}
+                  className="mt-0.5 size-4 accent-primary"
+                />
+                OMDb（需要 API 密钥，英文，商用需付费）
+              </label>
+            </div>
+            <div className="space-y-1.5 md:w-1/2">
+              <Label htmlFor="omdbApiKey">OMDb API 密钥</Label>
+              <Input
+                id="omdbApiKey"
+                name="omdbApiKey"
+                type="password"
+                autoComplete="off"
+                placeholder={backup.omdbApiKey ? "已保存（留空保持不变）" : "在 omdbapi.com/apikey.aspx 免费申请"}
+              />
+              {backup.omdbApiKey && (
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input type="checkbox" name="clearOmdbKey" className="size-4 accent-primary" />
+                  清除已保存的密钥
+                </label>
+              )}
+            </div>
+            <SubmitButton>保存备用来源设置</SubmitButton>
           </ActionForm>
         </CardContent>
       </Card>

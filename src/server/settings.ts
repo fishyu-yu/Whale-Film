@@ -34,3 +34,34 @@ export async function saveTmdbSettings(settings: TmdbSettings) {
     update: { value },
   });
 }
+
+// Backup metadata providers and automatic matching (stored under "metadata-backup").
+export type BackupSettings = {
+  tvmazeEnabled?: boolean;
+  wikidataEnabled?: boolean;
+  omdbEnabled?: boolean;
+  omdbApiKey?: string;
+  /** Import unmatched files from online metadata automatically (as DRAFT titles). Default on. */
+  autoImport?: boolean;
+};
+
+const BACKUP_KEY = "metadata-backup";
+
+export async function getBackupSettings(): Promise<BackupSettings> {
+  const row = await db.appSetting.findUnique({ where: { key: BACKUP_KEY } });
+  if (!row) return {};
+  try {
+    return decryptJson<BackupSettings>(row.value);
+  } catch {
+    return {};
+  }
+}
+
+export async function saveBackupSettings(settings: BackupSettings) {
+  const value = encryptJson(settings);
+  await db.appSetting.upsert({
+    where: { key: BACKUP_KEY },
+    create: { key: BACKUP_KEY, value },
+    update: { value },
+  });
+}

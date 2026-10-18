@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse, after } from "next/server";
 import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
+import { autoImportSource } from "@/server/metadata/auto";
 import { providerFor } from "@/server/sources";
 import { dueSources, failStaleJobs, runSyncJob } from "@/server/sync-core";
 
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     for (const job of jobs) {
       const source = sources.find((s) => s.id === job.sourceId)!;
       try {
-        await runSyncJob(db, job.id, providerFor(source));
+        await runSyncJob(db, job.id, providerFor(source), { autoImport: autoImportSource });
       } catch (err) {
         logger.warn({ err, jobId: job.id }, "scheduled sync failed");
       }

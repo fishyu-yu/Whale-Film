@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Backup metadata providers TVmaze (series), Wikidata/Wikipedia (movies and series, Chinese labels) and OMDb (API key), configurable in the admin console, with a shared HTTP helper that retries 429/5xx.
+- Automatic matching against online metadata: after a sync, files the catalog pass could not match are searched across TMDB → TVmaze → Wikidata → OMDb → open movies and, only for a single clear high-scoring result, imported as DRAFT titles (never published, no images). Can be turned off in `/admin/metadata`.
 - TMDB settings (read access token, languages, commercial-licence confirmation, attribution logo) are edited in the admin console (`/admin/metadata`) and stored encrypted in a new `AppSetting` table; `TMDB_*` environment variables remain as a fallback. Migration `app_settings`.
 - Quark Drive source with QR-code login (unofficial TV-client protocol, owner decision; not verified with a real account).
 - Internal operations documentation under `docs/internal/` (production, development, upgrade, rollback, backup and recovery, troubleshooting, monitoring, maintenance, secrets management, security checklist, project audit) and GitHub process docs (issues, pull requests, Git workflow, releases); `docs/api.md` and a documentation index.
