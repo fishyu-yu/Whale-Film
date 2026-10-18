@@ -500,6 +500,12 @@ model TvboxConfig {
   lastError          String?
   // Minutes between automatic refreshes (POST /api/cron/sync); null = manual only.
   refreshIntervalMin Int?
+  // GLOBAL only: crawl the config's sites and publish what plays as titles automatically (opt-in).
+  autoPublish        Boolean    @default(false)
+  // Max new titles per run.
+  autoPublishLimit   Int        @default(60)
+  // Last run: { status, startedAt, finishedAt, created, linked, skipped, failed, message }.
+  autoPublishStats   Json?
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 

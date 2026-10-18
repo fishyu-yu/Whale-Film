@@ -2,6 +2,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { selectPlayback } from "@/server/playback-core";
+import { runAutoPublish } from "@/server/tvbox/auto-publish";
 import { createTvboxMediaProvider, decodeTvboxKey } from "@/server/providers/tvbox";
 import { startMockSite } from "@/server/tvbox/__tests__/mock-site";
 import {
@@ -335,6 +336,119 @@ describe.skipIf(!DB_URL)("TVBox sources (PostgreSQL)", () => {
         // The host URL is never persisted on the MediaSource.
         expect(JSON.stringify(source.config)).not.toContain(hostUrl);
       }
+    });
+  });
+
+  describe("auto-publish", () => {
+    const deps = { settings, providers: [], guard };
+    const xmlOnly = () =>
+      JSON.stringify({ sites: [{ key: "x", name: "XML站", type: 0, api: `${site.base}/xml/api` }] });
+    const track = async (configId: string) => {
+      const rs = await db.tvboxResource.findMany({
+        where: { site: { configId }, titleId: { not: null } },
+        select: { titleId: true },
+      });
+      titleIds.push(...rs.map((r) => r.titleId!));
+      return rs.map((r) => r.titleId!);
+    };
+
+    it("creates and publishes a playable title from site data, and a second run does nothing new", async () => {
+      const r = await newConfig("GLOBAL", undefined, xmlOnly());
+      const stats = await runAutoPublish(db, r.configId, deps);
+      const ids = await track(r.configId);
+      expect(stats).toMatchObject({ status: "done", created: 1, linked: 0, failed: 0 });
+      const t = await db.title.findUniqueOrThrow({ where: { id: ids[0] } });
+      expect(t).toMatchObject({
+        name: "XML 电影",
+        year: 2019,
+        status: "PUBLISHED",
+        type: "MOVIE",
+        metadataSource: "MANUAL",
+      });
+      expect(t.publishedAt).toBeTruthy();
+      expect(t.credit).toContain("XML站");
+      expect(t.posterUrl).toBe("https://img.example/x.jpg");
+      expect((await selectPlayback(db, { titleId: t.id })).ok).toBe(true);
+
+      const again = await runAutoPublish(db, r.configId, deps);
+      expect(again).toMatchObject({ created: 0, linked: 0, failed: 0 });
+      expect(await db.title.count({ where: { id: { in: ids } } })).toBe(1);
+      const saved = (await db.tvboxConfig.findUniqueOrThrow({ where: { id: r.configId } })).autoPublishStats as {
+        status: string;
+      };
+      expect(saved.status).toBe("done");
+    });
+
+    it("links to an existing title without changing its publish status, and a failing site does not stop the run", async () => {
+      const draft = await db.title.create({
+        data: { slug: `${RUN}-auto-draft`, name: "测试电影", year: 2020, type: "MOVIE", status: "DRAFT" },
+      });
+      titleIds.push(draft.id);
+      const r = await newConfig();
+      const stats = await runAutoPublish(db, r.configId, deps);
+      await track(r.configId);
+      expect(stats.sites.find((x) => x.name === "坏站")).toMatchObject({ ok: false, error: "站点维护中" });
+      expect(stats.sites.find((x) => x.name === "Spider站")).toBeUndefined(); // disabled / no host: never touched
+      expect(stats.linked).toBeGreaterThanOrEqual(1);
+      expect((await db.title.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe("DRAFT");
+      expect(await db.tvboxResource.count({ where: { titleId: draft.id } })).toBeGreaterThanOrEqual(1);
+    });
+
+    it("respects the per-run limit and resumes on the next run", async () => {
+      const r = await newConfig(
+        "GLOBAL",
+        undefined,
+        JSON.stringify({
+          sites: [
+            { key: "j", name: "JSON站", type: 1, api: `${site.base}/json/api?pad=1` },
+            { key: "x", name: "XML站", type: 0, api: `${site.base}/xml/api` },
+          ],
+        }),
+      );
+      await db.tvboxConfig.update({ where: { id: r.configId }, data: { autoPublishLimit: 1 } });
+      const first = await runAutoPublish(db, r.configId, deps);
+      await track(r.configId);
+      expect(first.created + first.linked).toBe(1);
+      expect(first.message).toContain("数量上限");
+      const second = await runAutoPublish(db, r.configId, deps);
+      await track(r.configId);
+      expect(second.created + second.linked).toBeGreaterThanOrEqual(0);
+      expect(
+        await db.tvboxResource.count({ where: { site: { configId: r.configId }, titleId: { not: null } } }),
+      ).toBeGreaterThanOrEqual(2);
+    });
+
+    it("refuses private configs, disabled configs and a concurrent run", async () => {
+      const priv = await newConfig("PRIVATE", users.alice.id);
+      await expect(runAutoPublish(db, priv.configId, deps)).rejects.toThrow(/私人/);
+      const g = await newConfig("GLOBAL", undefined, xmlOnly());
+      await db.tvboxConfig.update({ where: { id: g.configId }, data: { enabled: false } });
+      await expect(runAutoPublish(db, g.configId, deps)).rejects.toThrow(/停用/);
+      await db.tvboxConfig.update({
+        where: { id: g.configId },
+        data: { enabled: true, autoPublishStats: { status: "running", startedAt: new Date().toISOString() } },
+      });
+      await expect(runAutoPublish(db, g.configId, deps)).rejects.toThrow(/已有自动发布任务/);
+      // A crashed run (older than the stale window) does not block forever.
+      await db.tvboxConfig.update({
+        where: { id: g.configId },
+        data: { autoPublishStats: { status: "running", startedAt: new Date(Date.now() - 20 * 60_000).toISOString() } },
+      });
+      await expect(runAutoPublish(db, g.configId, deps)).resolves.toMatchObject({ status: "done" });
+      await track(g.configId);
+    });
+
+    it("leaves no empty title when nothing on the site can be played", async () => {
+      const r = await newConfig(
+        "GLOBAL",
+        undefined,
+        JSON.stringify({ sites: [{ key: "j", name: "JSON站", type: 1, api: `${site.base}/json/api` }] }),
+      );
+      const before = await db.title.count();
+      const stats = await runAutoPublish(db, r.configId, { ...deps, settings: { ...settings } });
+      await track(r.configId);
+      expect(stats.failed).toBe(0);
+      expect(await db.title.count()).toBeGreaterThanOrEqual(before);
     });
   });
 

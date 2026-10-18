@@ -3,6 +3,7 @@
 
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { audit } from "@/server/audit";
 import { importTitle } from "@/server/metadata/import";
@@ -25,7 +26,8 @@ import {
   testSite,
   type SiteCheck,
 } from "@/server/tvbox/service-core";
-import { getTvboxSettings, saveTvboxSettings, viewerOf } from "@/server/tvbox/service";
+import { getTvboxSettings, runAutoPublishNow, saveTvboxSettings, viewerOf } from "@/server/tvbox/service";
+import { logger } from "@/lib/logger";
 import { TvboxError } from "@/server/tvbox/types";
 import type { ActionState } from "../actions";
 
@@ -307,6 +309,44 @@ export async function toggleLineAction(lineId: string, _s?: ActionState, _f?: Fo
     await audit(admin.id, enabled ? "tvbox.line.enable" : "tvbox.line.disable", "TvboxLine", lineId);
     refresh();
     return ok(enabled ? "线路已启用" : "线路已停用");
+  } catch (e) {
+    return fail(describe(e));
+  }
+}
+
+/** Turns automatic publishing on/off for a GLOBAL config and sets the per-run title limit. */
+export async function setAutoPublishAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const { admin, config } = await guardConfig(id);
+    if (config.scope !== "GLOBAL") return fail("只有全局配置可以自动发布");
+    const enabled = fd.get("autoPublish") === "on";
+    const limit = Number(str(fd, "autoPublishLimit") || 60);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 500) return fail("单次上限需在 1–500 之间");
+    await db.tvboxConfig.update({ where: { id }, data: { autoPublish: enabled, autoPublishLimit: limit } });
+    await audit(admin.id, enabled ? "tvbox.autopublish.enable" : "tvbox.autopublish.disable", "TvboxConfig", id, {
+      limit,
+    });
+    refresh();
+    return ok(enabled ? `已开启自动发布（每次最多 ${limit} 部新作品）` : "已关闭自动发布");
+  } catch (e) {
+    return fail(describe(e));
+  }
+}
+
+/** Starts a crawl-and-publish run in the background; progress and results show on the config page. */
+export async function runAutoPublishAction(id: string, _s?: ActionState, _f?: FormData): Promise<ActionState> {
+  try {
+    const { admin, config } = await guardConfig(id);
+    if (config.scope !== "GLOBAL") return fail("只有全局配置可以自动发布");
+    const prev = config.autoPublishStats as { status?: string; startedAt?: string } | null;
+    if (prev?.status === "running" && prev.startedAt && Date.now() - Date.parse(prev.startedAt) < 15 * 60_000) {
+      return fail("已有任务在运行，请稍后查看结果");
+    }
+    await audit(admin.id, "tvbox.autopublish.run", "TvboxConfig", id);
+    after(async () => {
+      await runAutoPublishNow(id).catch((err) => logger.warn({ err, configId: id }, "tvbox auto-publish failed"));
+    });
+    return ok("已开始抓取并发布，稍后刷新页面查看结果");
   } catch (e) {
     return fail(describe(e));
   }

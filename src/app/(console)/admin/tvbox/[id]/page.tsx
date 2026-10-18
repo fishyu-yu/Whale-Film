@@ -16,6 +16,8 @@ import { siteSupport } from "@/server/tvbox/config";
 import { getTvboxSettings } from "@/server/tvbox/service";
 import {
   deleteConfigAction,
+  runAutoPublishAction,
+  setAutoPublishAction,
   refreshConfigAction,
   rollbackConfigAction,
   testSiteAction,
@@ -57,6 +59,17 @@ export default async function TvboxConfigPage({ params }: PageProps<"/admin/tvbo
   const usable = config.sites.filter(
     (s) => siteSupport(s).status === "supported" || (s.type === 3 && !!settings.spiderHostUrl),
   );
+  const auto = config.autoPublishStats as {
+    status?: string;
+    startedAt?: string;
+    finishedAt?: string;
+    created?: number;
+    linked?: number;
+    skipped?: number;
+    failed?: number;
+    sites?: { name: string; ok: boolean; found: number; error?: string }[];
+    message?: string;
+  } | null;
   const meta = config.meta as {
     parses?: unknown[];
     flags?: string[];
@@ -120,6 +133,58 @@ export default async function TvboxConfigPage({ params }: PageProps<"/admin/tvbo
           <AlertDescription>{meta.warnings.slice(0, 8).join("；")}</AlertDescription>
         </Alert>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>自动发布</CardTitle>
+          <CardDescription>
+            开启后，系统会抓取本配置里可用站点的首页和各分类前几页，按名称和年份匹配影视库 /
+            TMDB（匹配不上则用站点自己的资料新建作品），
+            把能播放的线路加入影视库并直接发布新作品。已存在的作品只追加来源，不会改变其发布状态。默认关闭；也会随定时任务运行。
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <ActionForm action={setAutoPublishAction.bind(null, id)} className="flex flex-wrap items-end gap-4">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="autoPublish" defaultChecked={config.autoPublish} />
+              自动发布抓取到的作品
+            </label>
+            <div className="space-y-1.5">
+              <Label htmlFor="autoPublishLimit">单次最多新增作品数</Label>
+              <Input
+                id="autoPublishLimit"
+                name="autoPublishLimit"
+                type="number"
+                min={1}
+                max={500}
+                defaultValue={config.autoPublishLimit}
+                className="w-32"
+              />
+            </div>
+            <SubmitButton>保存</SubmitButton>
+          </ActionForm>
+          <div className="flex flex-wrap items-center gap-3">
+            <ActionForm action={runAutoPublishAction.bind(null, id)}>
+              <SubmitButton variant="secondary" disabled={auto?.status === "running"}>
+                {auto?.status === "running" ? "运行中…" : "立即抓取并发布"}
+              </SubmitButton>
+            </ActionForm>
+            {auto && (
+              <span className="text-sm text-muted-foreground">
+                最近一次：{auto.status === "running" ? "运行中" : auto.status === "error" ? "失败" : "完成"}（
+                {ago(auto.startedAt ? new Date(auto.startedAt) : null)}）· 新发布 {auto.created ?? 0} · 追加来源{" "}
+                {auto.linked ?? 0} · 跳过 {auto.skipped ?? 0} · 失败 {auto.failed ?? 0}
+                {auto.message ? ` · ${auto.message}` : ""}
+              </span>
+            )}
+          </div>
+          {auto?.sites && auto.sites.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {auto.sites.map((s) => `${s.name}：${s.ok ? `发现 ${s.found}` : `失败（${s.error}）`}`).join("；")}
+            </p>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

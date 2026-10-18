@@ -1,6 +1,9 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { decryptJson, encryptJson } from "../crypto";
+import { logger } from "@/lib/logger";
+import { metadataProviders } from "../metadata/providers";
+import { runAutoPublish, type AutoPublishStats } from "./auto-publish";
 import { isAdmin } from "../session";
 import { DEFAULT_SETTINGS, normaliseSettings, type TvboxSettings, type Viewer } from "./service-core";
 
@@ -23,3 +26,21 @@ export async function saveTvboxSettings(settings: Partial<TvboxSettings>) {
 }
 
 export const viewerOf = (user: { id: string; role?: string | null }): Viewer => ({ id: user.id, admin: isAdmin(user) });
+
+/** Runs one auto-publish crawl of a config with the current settings and metadata providers. */
+export async function runAutoPublishNow(configId: string): Promise<AutoPublishStats> {
+  const [settings, providers] = await Promise.all([getTvboxSettings(), metadataProviders()]);
+  const stats = await runAutoPublish(db, configId, { settings, providers });
+  logger.info(
+    {
+      configId,
+      created: stats.created,
+      linked: stats.linked,
+      skipped: stats.skipped,
+      failed: stats.failed,
+      status: stats.status,
+    },
+    "tvbox auto-publish finished",
+  );
+  return stats;
+}

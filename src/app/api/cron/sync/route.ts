@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { autoImportSource } from "@/server/metadata/auto";
 import { providerFor } from "@/server/sources";
-import { getTvboxSettings } from "@/server/tvbox/service";
+import { getTvboxSettings, runAutoPublishNow } from "@/server/tvbox/service";
 import { dueConfigs, refreshConfig } from "@/server/tvbox/service-core";
 import { dueSources, failStaleJobs, runSyncJob } from "@/server/sync-core";
 
@@ -38,6 +38,13 @@ export async function POST(request: Request) {
     // TVBox configs: a failed refresh keeps the last good version (see refreshConfig).
     for (const c of tvboxDue) {
       await refreshConfig(db, c.id).catch((err) => logger.warn({ err, configId: c.id }, "tvbox config refresh failed"));
+    }
+    // Auto-publish configs crawl on every cron call (bounded per run; finished runs are cheap: known titles are skipped).
+    for (const c of await db.tvboxConfig.findMany({
+      where: { enabled: true, autoPublish: true, scope: "GLOBAL" },
+      select: { id: true },
+    })) {
+      await runAutoPublishNow(c.id).catch((err) => logger.warn({ err, configId: c.id }, "tvbox auto-publish failed"));
     }
     for (const job of jobs) {
       const source = sources.find((s) => s.id === job.sourceId)!;
