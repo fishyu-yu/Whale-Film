@@ -505,3 +505,35 @@ a.btn {
   font-weight: 550;
   background: #ffffff08;
 }
+
+/* Source switcher under the player (TVBox lines, Quark, ...). */
+.player-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid #ffffff1f;
+  background: #0000008c;
+}
+.player-sources-label {
+  color: #9a9aa3;
+  font-size: 13px;
+}
+.player-source {
+  padding: 6px 12px;
+  border: 1px solid #ffffff2e;
+  border-radius: 999px;
+  background: transparent;
+  color: #d7d7dc;
+  font-size: 13px;
+  cursor: pointer;
+}
+.player-source:hover {
+  background: #ffffff14;
+}
+.player-source.is-active {
+  border-color: #ffffffcc;
+  background: #ffffff24;
+  color: #fff;
+}

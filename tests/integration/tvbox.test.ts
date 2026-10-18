@@ -282,6 +282,20 @@ describe.skipIf(!DB_URL)("TVBox sources (PostgreSQL)", () => {
         expect((src.config as { parses: unknown[] }).parses).toHaveLength(1);
       }
 
+      // The viewer can pick another source; it then plays first and the rest stay available.
+      if (sel.ok) {
+        expect(sel.sources.length).toBe(3);
+        const other = sel.sources[1];
+        const switched = await selectPlayback(db, { titleId: t.id, fileId: other.fileId });
+        expect(switched.ok && switched.file.id).toBe(other.fileId);
+        expect(switched.ok && switched.sources.map((x) => x.fileId).sort()).toEqual(
+          sel.sources.map((x) => x.fileId).sort(),
+        );
+        expect(sel.sources[0].label).toContain("JSON站");
+        const bogus = await selectPlayback(db, { titleId: t.id, fileId: "not-a-file-of-this-title" });
+        expect(bogus.ok && bogus.file.id).toBe(sel.file.id);
+      }
+
       // Re-adding is idempotent; dropping a line marks its files missing.
       await addToLibrary(db, { siteId: s.id, titleId: t.id, detail });
       expect(await db.mediaFile.count({ where: { titleId: t.id } })).toBe(3);

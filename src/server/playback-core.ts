@@ -34,7 +34,16 @@ export function browserSupport(mimeType: string | null | undefined, path: string
 
 const SUPPORT_RANK: Record<BrowserSupport, number> = { native: 0, hls: 0, maybe: 1, unsupported: 2 };
 
-type SelectInput = { titleId: string; episodeId?: string | null; now?: Date };
+type SelectInput = {
+  titleId: string;
+  episodeId?: string | null;
+  /** A source the viewer picked; used first when it is still playable. */
+  fileId?: string | null;
+  now?: Date;
+};
+
+/** One playable source of a title / episode, as offered in the player's source switcher. */
+export type SourceOption = { fileId: string; label: string; provider: string; support: BrowserSupport };
 
 export type PlaybackSelection =
   | {
@@ -42,6 +51,8 @@ export type PlaybackSelection =
       title: { id: string; type: "MOVIE" | "SERIES" };
       file: { id: string; fileKey: string; mimeType: string | null; path: string; sourceId: string };
       support: BrowserSupport;
+      /** Every playable source in priority order (the chosen one first). */
+      sources: SourceOption[];
     }
   | { ok: false; code: PlaybackErrorCode; titleExists: boolean; detail?: string };
 
@@ -62,7 +73,7 @@ export async function selectPlayback(db: PrismaClient, input: SelectInput): Prom
   const files = await db.mediaFile.findMany({
     where: { titleId: title.id, episodeId: title.type === "SERIES" ? input.episodeId : null },
     orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
-    include: { source: { select: { id: true, provider: true, enabled: true, status: true } } },
+    include: { source: { select: { id: true, name: true, provider: true, enabled: true, status: true } } },
   });
   const present = files.filter((f) => !f.missing);
   if (present.length === 0) {
@@ -106,12 +117,20 @@ export async function selectPlayback(db: PrismaClient, input: SelectInput): Prom
     .sort((a, b) => SUPPORT_RANK[a.support] - SUPPORT_RANK[b.support] || a.i - b.i);
   if (ranked.length === 0) return { ok: false, code: "PLAYBACK_UNSUPPORTED", titleExists: true };
 
-  const { f, support } = ranked[0];
+  const chosen = input.fileId ? ranked.findIndex((x) => x.f.id === input.fileId) : -1;
+  const order = chosen > 0 ? [ranked[chosen], ...ranked.filter((_, i) => i !== chosen)] : ranked;
+  const { f, support } = order[0];
   return {
     ok: true,
     title: { id: title.id, type: title.type },
     file: { id: f.id, fileKey: f.fileKey, mimeType: f.mimeType, path: f.path, sourceId: f.sourceId },
     support,
+    sources: order.map((x) => ({
+      fileId: x.f.id,
+      label: sourceLabel(x.f.source, x.f.name),
+      provider: x.f.source.provider,
+      support: x.support,
+    })),
   };
 }
 
@@ -128,4 +147,10 @@ export function playbackCodeForProviderError(code: string): PlaybackErrorCode {
     default:
       return "PROVIDER_UNAVAILABLE";
   }
+}
+
+/** Short, user-facing name of a source: TVBox shows "站点 · 线路 · 集", others the source name. */
+export function sourceLabel(source: { name: string; provider: string }, fileName: string): string {
+  if (source.provider === "tvbox") return `${source.name.split(" · ").pop()} · ${fileName}`;
+  return source.name;
 }

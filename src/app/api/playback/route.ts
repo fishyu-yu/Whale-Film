@@ -4,7 +4,11 @@ import { grantPlayback } from "@/server/playback";
 import { PLAYBACK_ERRORS, type PlaybackErrorCode } from "@/server/playback-core";
 import { getUser } from "@/server/session";
 
-const body = z.object({ titleId: z.string().min(1), episodeId: z.string().min(1).nullish() });
+const body = z.object({
+  titleId: z.string().min(1),
+  episodeId: z.string().min(1).nullish(),
+  fileId: z.string().min(1).nullish(),
+});
 
 const noStore = { "Cache-Control": "no-store" };
 
@@ -25,7 +29,7 @@ export async function POST(request: Request) {
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "invalid_request" }, { status: 400, headers: noStore });
 
-  const result = await grantPlayback(user.id, parsed.data.titleId, parsed.data.episodeId);
+  const result = await grantPlayback(user.id, parsed.data.titleId, parsed.data.episodeId, parsed.data.fileId);
   if (!result.ok) {
     const base = PLAYBACK_ERRORS[result.code].message;
     return failure(result.code, result.detail ? `${base}（${result.detail}）` : base);

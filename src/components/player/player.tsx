@@ -19,6 +19,8 @@ type Grant = {
   sessionId: string;
   /** "maybe": container only some browsers decode (mkv, mov). */
   support: "native" | "hls" | "maybe";
+  /** Every playable source of this item (the active one first). */
+  sources: { fileId: string; label: string; provider: string }[];
 };
 
 /** Error with the server's playback error code (MEDIA_NOT_FOUND, ...). */
@@ -42,11 +44,11 @@ type Props = {
 const SAVE_EVERY_SEC = 10;
 const MAX_AUTO_RECOVER = 2;
 
-async function requestGrant(titleId: string, episodeId?: string | null): Promise<Grant> {
+async function requestGrant(titleId: string, episodeId?: string | null, fileId?: string | null): Promise<Grant> {
   const res = await fetch("/api/playback", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ titleId, episodeId }),
+    body: JSON.stringify({ titleId, episodeId, fileId }),
   });
   if (res.ok) return res.json();
   const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
@@ -67,12 +69,16 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
   const resumeAt = useRef(startAt);
   const lastSaved = useRef(-1);
   const recoveries = useRef(0);
+  // The source the viewer picked (null = server default). Kept in a ref so recovery reloads stay on it.
+  const picked = useRef<string | null>(null);
+  // Sources that failed for this item; the error panel offers the next one instead of "retry" only.
+  const [tried, setTried] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setError(null);
     setErrorCode(null);
     try {
-      const g = await requestGrant(titleId, episodeId);
+      const g = await requestGrant(titleId, episodeId, picked.current);
       setGrant((prev) => ({ ...g, attempt: (prev?.attempt ?? 0) + 1 }));
     } catch (e) {
       setError((e as Error).message);
@@ -132,12 +138,13 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
       await load();
       return;
     }
+    if (grant) setTried((t) => [...t, grant.fileId]);
     setError(
       grant?.support === "maybe"
         ? "视频加载失败：该文件为 MKV / MOV 格式，当前浏览器可能无法解码。"
         : "视频加载失败。来源可能暂时不可用。",
     );
-  }, [load, grant?.support]);
+  }, [load, grant]);
 
   const common = {
     ref: videoRef,
@@ -178,6 +185,24 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
     },
     onError: () => void onError(),
   };
+
+  /** Switches source and resumes at the current position (progress is saved first). */
+  const switchTo = useCallback(
+    (fileId: string) => {
+      const v = videoRef.current;
+      if (v && Number.isFinite(v.currentTime) && v.currentTime > 0) {
+        resumeAt.current = v.currentTime;
+        save();
+      }
+      picked.current = fileId;
+      recoveries.current = 0;
+      setEnded(false);
+      void load();
+    },
+    [load, save],
+  );
+  const alternatives = (grant?.sources ?? []).filter((s) => s.fileId !== grant?.fileId);
+  const untried = alternatives.find((s) => !tried.includes(s.fileId));
 
   const isHls = grant?.mimeType.includes("mpegurl") ?? false;
 
@@ -246,6 +271,31 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
             </span>
             重试
           </button>
+          {untried && (
+            <button type="button" className="btn btn-info" onClick={() => switchTo(untried.fileId)}>
+              <span className="material-icons-round" aria-hidden="true">
+                swap_horiz
+              </span>
+              换个来源：{untried.label}
+            </button>
+          )}
+        </div>
+      )}
+
+      {grant && grant.sources.length > 1 && (
+        <div className="player-sources" role="group" aria-label="播放来源">
+          <span className="player-sources-label">来源</span>
+          {grant.sources.map((s) => (
+            <button
+              key={s.fileId}
+              type="button"
+              className={`player-source${s.fileId === grant.fileId ? " is-active" : ""}`}
+              aria-pressed={s.fileId === grant.fileId}
+              onClick={() => s.fileId !== grant.fileId && switchTo(s.fileId)}
+            >
+              {s.label}
+            </button>
+          ))}
         </div>
       )}
 

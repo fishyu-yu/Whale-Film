@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/admin/files", label: "文件索引" },
   { href: "/admin/providers", label: "媒体提供方" },
   { href: "/admin/sources", label: "媒体来源" },
+  { href: "/admin/tvbox", label: "影视源（TVBox）" },
   { href: "/admin/sync", label: "同步任务" },
   { href: "/admin/users", label: "用户" },
   { href: "/admin/audit", label: "操作日志" },

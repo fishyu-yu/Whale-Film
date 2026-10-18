@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { signPlaybackToken } from "./crypto";
-import { selectPlayback, type BrowserSupport, type PlaybackErrorCode } from "./playback-core";
+import { selectPlayback, type BrowserSupport, type PlaybackErrorCode, type SourceOption } from "./playback-core";
 
 export const PLAYBACK_TTL_SEC = Number(process.env.PLAYBACK_TOKEN_TTL_SEC ?? 4 * 60 * 60);
 
@@ -12,6 +12,8 @@ export type PlaybackGrant = {
   fileId: string;
   sessionId: string;
   support: BrowserSupport;
+  /** Other playable sources of the same item, for the player's source switcher. */
+  sources: SourceOption[];
 };
 
 export type PlaybackResult =
@@ -27,8 +29,9 @@ export async function grantPlayback(
   userId: string,
   titleId: string,
   episodeId?: string | null,
+  fileId?: string | null,
 ): Promise<PlaybackResult> {
-  const selection = await selectPlayback(db, { titleId, episodeId });
+  const selection = await selectPlayback(db, { titleId, episodeId, fileId });
   const exp = Math.floor(Date.now() / 1000) + PLAYBACK_TTL_SEC;
   const expiresAt = new Date(exp * 1000);
 
@@ -72,6 +75,7 @@ export async function grantPlayback(
       fileId: selection.file.id,
       sessionId: session.id,
       support: selection.support,
+      sources: selection.sources,
     },
   };
 }

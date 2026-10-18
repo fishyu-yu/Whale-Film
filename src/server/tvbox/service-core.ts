@@ -364,7 +364,7 @@ export async function dueConfigs(db: Db, settings: TvboxSettings, now = new Date
 // Site clients, health and search
 // ---------------------------------------------------------------------------
 
-type SiteRow = Awaited<ReturnType<typeof requireUsableSite>>;
+export type SiteRow = Awaited<ReturnType<typeof requireUsableSite>>;
 
 export function clientFor(site: SiteRow, settings: TvboxSettings, guard: GuardOptions = {}): SiteClient {
   if (site.type === 3) throw new TvboxError("Spider/JAR 站点需要隔离的 Spider 宿主（当前未启用）", "SPIDER");

@@ -4,12 +4,15 @@ import { db } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { autoImportSource } from "@/server/metadata/auto";
 import { providerFor } from "@/server/sources";
+import { getTvboxSettings } from "@/server/tvbox/service";
+import { dueConfigs, refreshConfig } from "@/server/tvbox/service-core";
 import { dueSources, failStaleJobs, runSyncJob } from "@/server/sync-core";
 
 // Scheduled media sync. Call from any external scheduler (system cron,
 // Kubernetes CronJob, a CI schedule), e.g. every 10 minutes:
 //   curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/cron/sync
-// Each source syncs when its "syncIntervalMin" has elapsed. No extra service.
+// Each source syncs when its "syncIntervalMin" has elapsed; TVBox configs refresh when their interval
+// (per config or the global TVBox setting) has elapsed. No extra service.
 
 function authorised(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
@@ -25,12 +28,17 @@ export async function POST(request: Request) {
 
   const stale = await failStaleJobs(db);
   const sources = await dueSources(db);
+  const tvboxDue = await dueConfigs(db, await getTvboxSettings());
   const jobs: { id: string; sourceId: string }[] = [];
   for (const s of sources) {
     jobs.push(await db.syncJob.create({ data: { sourceId: s.id, trigger: "schedule", autoMatch: true } }));
   }
 
   after(async () => {
+    // TVBox configs: a failed refresh keeps the last good version (see refreshConfig).
+    for (const c of tvboxDue) {
+      await refreshConfig(db, c.id).catch((err) => logger.warn({ err, configId: c.id }, "tvbox config refresh failed"));
+    }
     for (const job of jobs) {
       const source = sources.find((s) => s.id === job.sourceId)!;
       try {
@@ -42,7 +50,11 @@ export async function POST(request: Request) {
   });
 
   return NextResponse.json(
-    { staleJobsFailed: stale, started: jobs.map((j) => ({ jobId: j.id, sourceId: j.sourceId })) },
+    {
+      staleJobsFailed: stale,
+      tvboxConfigsDue: tvboxDue.length,
+      started: jobs.map((j) => ({ jobId: j.id, sourceId: j.sourceId })),
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
