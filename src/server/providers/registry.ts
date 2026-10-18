@@ -15,12 +15,22 @@ export function getProviderDefinition(id: string): ProviderDefinition {
 
 export function instantiateProvider(
   id: string,
-  input: { config: unknown; secrets: unknown; rootPath: string },
+  input: {
+    config: unknown;
+    secrets: unknown;
+    rootPath: string;
+    onSecretsChange?: (secrets: unknown) => void | Promise<void>;
+  },
 ): MediaProvider {
   const def = getProviderDefinition(id);
   const config = def.configSchema.safeParse(input.config ?? {});
   if (!config.success) throw new ProviderError(`Invalid ${def.displayName} settings`, "CONFIG");
   const secrets = def.secretsSchema.safeParse(input.secrets ?? {});
   if (!secrets.success) throw new ProviderError(`Missing or invalid ${def.displayName} credentials`, "CONFIG");
-  return def.create({ config: config.data, secrets: secrets.data, rootPath: input.rootPath });
+  return def.create({
+    config: config.data,
+    secrets: secrets.data,
+    rootPath: input.rootPath,
+    onSecretsChange: input.onSecretsChange,
+  });
 }

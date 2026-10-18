@@ -16,7 +16,7 @@ export type ProviderCapabilities = {
    * credentials (encrypted at rest), or an official OAuth flow. Never a
    * password or browser cookie pasted into a form.
    */
-  authorization: "none" | "credentials" | "oauth";
+  authorization: "none" | "credentials" | "oauth" | "qrcode";
   /** Set when the provider cannot work until an external authorisation exists. */
   authorizationRequired?: boolean;
   /** Human-readable note shown in the admin UI. */
@@ -98,6 +98,8 @@ export type ProviderContext<C, S> = {
   config: C;
   secrets: S;
   rootPath: string;
+  /** Providers whose tokens rotate call this so the caller can persist the new secrets. */
+  onSecretsChange?: (secrets: S) => void | Promise<void>;
 };
 
 /**

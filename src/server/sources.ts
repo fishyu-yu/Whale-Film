@@ -1,15 +1,23 @@
 import "server-only";
 import { db } from "@/lib/db";
 import type { MediaSource } from "@/generated/prisma/client";
-import { decryptJson } from "./crypto";
+import { decryptJson, encryptJson } from "./crypto";
 import { instantiateProvider } from "./providers/registry";
 import type { MediaProvider } from "./providers/types";
 
-export function providerFor(source: Pick<MediaSource, "provider" | "config" | "secrets" | "rootPath">): MediaProvider {
+export function providerFor(
+  source: Pick<MediaSource, "provider" | "config" | "secrets" | "rootPath"> & Partial<Pick<MediaSource, "id">>,
+): MediaProvider {
   return instantiateProvider(source.provider, {
     config: source.config,
     secrets: source.secrets ? decryptJson(source.secrets) : {},
     rootPath: source.rootPath,
+    // Rotating tokens (Quark refresh token) are written back encrypted.
+    onSecretsChange: source.id
+      ? async (secrets) => {
+          await db.mediaSource.update({ where: { id: source.id }, data: { secrets: encryptJson(secrets) } });
+        }
+      : undefined,
   });
 }
 

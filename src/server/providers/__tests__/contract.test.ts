@@ -3,7 +3,8 @@ import { mockClient } from "aws-sdk-client-mock";
 import { afterEach, describe, expect, it } from "vitest";
 import { demoProvider } from "../demo";
 import { DEMO_FILES } from "../demo-files";
-import { quarkProvider } from "../quark";
+import { createQuarkMediaProvider, quarkProvider } from "../quark";
+import { QuarkClient } from "../quark-client";
 import { getProviderDefinition, instantiateProvider, PROVIDERS } from "../registry";
 import { createS3MediaProvider } from "../s3";
 import { listAllFiles, ProviderError, type MediaProvider } from "../types";
@@ -13,7 +14,7 @@ describe.each(PROVIDERS.map((p) => [p.id, p] as const))("provider %s: shape", (_
   it("declares capabilities and schemas", () => {
     expect(typeof def.displayName).toBe("string");
     expect(def.capabilities).toHaveProperty("supported");
-    expect(["none", "credentials", "oauth"]).toContain(def.capabilities.authorization);
+    expect(["none", "credentials", "oauth", "qrcode"]).toContain(def.capabilities.authorization);
     expect(def.configSchema).toBeDefined();
     expect(def.secretsSchema).toBeDefined();
   });
@@ -163,30 +164,104 @@ describe("S3Provider (mocked AWS SDK)", () => {
   });
 });
 
-describe("QuarkProvider", () => {
-  const quark = quarkProvider.create({ config: {}, secrets: {}, rootPath: "" });
+describe("QuarkProvider (mocked HTTP)", () => {
+  type Entry = { fid: string; filename: string; isdir: number; category: number; size: number; updated_at: number };
+  const tree: Record<string, Entry[]> = {
+    "0": [
+      { fid: "d1", filename: "Movies", isdir: 1, category: 0, size: 0, updated_at: 1 },
+      { fid: "f0", filename: "root.mp4", isdir: 0, category: 1, size: 10, updated_at: 1 },
+      { fid: "n0", filename: "notes.txt", isdir: 0, category: 6, size: 1, updated_at: 1 },
+    ],
+    d1: [
+      { fid: "f1", filename: "a.mkv", isdir: 0, category: 1, size: 20, updated_at: 2 },
+      { fid: "f2", filename: "b.mp4", isdir: 0, category: 1, size: 30, updated_at: 3 },
+    ],
+  };
+  const calls: string[] = [];
+  let expireOnce = true;
+  const fakeFetch = (async (input: URL | string, init?: RequestInit) => {
+    const url = new URL(String(input));
+    const json = (b: unknown) => new Response(JSON.stringify(b), { headers: { "content-type": "application/json" } });
+    if (url.pathname === "/quarkdrive/token") {
+      const body = JSON.parse(String(init?.body));
+      calls.push(body.refresh_token ? "refresh" : "code");
+      return json({ code: 200, data: { access_token: "at", refresh_token: "rt2" } });
+    }
+    const q = url.searchParams;
+    calls.push(url.pathname + ":" + (q.get("method") ?? ""));
+    if (!q.get("access_token")) return json({ status: -1, errno: 10001, error_info: "access token invalid" });
+    if (url.pathname === "/user") return json({ status: 200, errno: 0 });
+    if (url.pathname === "/file" && q.get("method") === "list") {
+      const all = tree[q.get("parent_fid")!] ?? [];
+      const size = Number(q.get("page_size"));
+      const idx = Number(q.get("page_index"));
+      return json({
+        status: 200,
+        errno: 0,
+        data: { total_count: all.length, files: all.slice(idx * size, idx * size + size) },
+      });
+    }
+    if (url.pathname === "/file" && q.get("method") === "streaming") {
+      if (expireOnce)
+        return json({ status: 200, errno: 0, data: { video_info: [{ url: "https://cdn.test/s.m3u8" }] } });
+    }
+    return json({ status: 200, errno: 0, data: { download_url: "https://cdn.test/d.mp4" } });
+  }) as typeof fetch;
 
-  it("is declared unsupported until an official authorisation exists", () => {
-    expect(quark.getCapabilities()).toMatchObject({
-      supported: false,
-      listFiles: false,
-      playback: false,
-      authorizationRequired: true,
+  const make = (rootPath = "") => {
+    const saved: unknown[] = [];
+    const client = new QuarkClient({
+      deviceId: "dev",
+      refreshToken: "rt1",
+      fetchImpl: fakeFetch,
+      tokenApi: "http://relay.test/quarkdrive",
+      onRefreshToken: (t) => void saved.push(t),
     });
+    return {
+      saved,
+      provider: createQuarkMediaProvider(
+        { config: {}, secrets: { deviceId: "dev", refreshToken: "rt1" }, rootPath },
+        client,
+      ),
+    };
+  };
+
+  it("is a QR-code provider with no form fields", () => {
+    expect(quarkProvider.capabilities).toMatchObject({ supported: true, authorization: "qrcode" });
     expect(quarkProvider.fields).toEqual([]);
-    expect(quarkProvider.oauth).toBeUndefined();
   });
 
-  it("reports unsupported on validation and refuses file access", async () => {
-    expect(await quark.validateConnection()).toMatchObject({
-      ok: false,
-      unsupported: true,
-      authorizationRequired: true,
+  it("refreshes the token on first use and reports the rotated refresh token", async () => {
+    const { provider, saved } = make();
+    expect((await provider.validateConnection()).ok).toBe(true);
+    expect(saved).toEqual(["rt2"]);
+  });
+
+  it("lists videos recursively with small pages and no gaps", async () => {
+    const { provider } = make();
+    const files = await listAllFiles(provider, { recursive: true, pageSize: 1 });
+    expect(files.map((f) => f.path).sort()).toEqual(["Movies/a.mkv", "Movies/b.mp4", "root.mp4"]);
+    expect(files.every((f) => f.mimeType)).toBe(true);
+  });
+
+  it("honours the root path and non-recursive listing", async () => {
+    const { provider } = make("Movies");
+    expect((await listAllFiles(provider)).map((f) => f.path).sort()).toEqual(["a.mkv", "b.mp4"]);
+    await expect(make("Nope").provider.listFiles()).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const top = await make().provider.listFiles({ recursive: false });
+    expect(top.files.map((f) => f.key)).toEqual(["f0"]);
+  });
+
+  it("returns a transcoded stream and falls back to download", async () => {
+    const { provider } = make();
+    expect(await provider.getPlaybackSource("f1", { ttlSec: 3600 })).toMatchObject({
+      url: "https://cdn.test/s.m3u8",
+      mimeType: "application/vnd.apple.mpegurl",
     });
-    await expect(quark.listFiles()).rejects.toMatchObject({ code: "AUTHORIZATION_REQUIRED" });
-    await expect(quark.getFileInfo("x")).rejects.toMatchObject({ code: "AUTHORIZATION_REQUIRED" });
-    await expect(quark.getPlaybackSource("x", { ttlSec: 60 })).rejects.toMatchObject({
-      code: "AUTHORIZATION_REQUIRED",
+    expireOnce = false;
+    expect(await provider.getPlaybackSource("f1", { ttlSec: 3600 })).toMatchObject({
+      url: "https://cdn.test/d.mp4",
+      mimeType: "video/mp4",
     });
   });
 });

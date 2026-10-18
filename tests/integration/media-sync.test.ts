@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { confirmMatch, createDraftAndMatch, ignoreFiles } from "@/server/matching";
-import { quarkProvider } from "@/server/providers/quark";
+import { demoProvider } from "@/server/providers/demo";
 import { ProviderError } from "@/server/providers/types";
 import { failStaleJobs, runSyncJob } from "@/server/sync-core";
 import { connect, DB_URL, fakeMediaProvider, file, RUN } from "./helpers";
@@ -124,7 +124,10 @@ describe.skipIf(!DB_URL)("media sync (PostgreSQL)", () => {
   it("fails unauthorised providers clearly and records the source state", async () => {
     const sourceId = await newSource("quark");
     const jobId = await newJob(sourceId);
-    const provider = quarkProvider.create({ config: {}, secrets: {}, rootPath: "" });
+    const unauthorised = async (): Promise<never> => {
+      throw new ProviderError("authorisation required", "AUTHORIZATION_REQUIRED");
+    };
+    const provider = { ...demoProvider.create({ config: {}, secrets: {}, rootPath: "" }), listFiles: unauthorised };
     await expect(runSyncJob(db, jobId, provider, noSleep)).rejects.toMatchObject({ code: "AUTHORIZATION_REQUIRED" });
     expect(await db.mediaSource.findUniqueOrThrow({ where: { id: sourceId } })).toMatchObject({
       status: "AUTHORIZATION_REQUIRED",

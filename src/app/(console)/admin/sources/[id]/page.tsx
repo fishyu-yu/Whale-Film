@@ -14,6 +14,7 @@ import {
 import { ActionForm } from "@/components/admin/action-form";
 import { AutoRefresh } from "@/components/admin/auto-refresh";
 import { PageHeader } from "@/components/admin/page-header";
+import { QuarkLogin } from "@/components/admin/quark-login";
 import { ProviderFields } from "@/components/admin/provider-fields";
 import { StatusBadge } from "@/components/admin/status-badge";
 import { SubmitButton } from "@/components/admin/submit-button";
@@ -136,11 +137,28 @@ export default async function SourceDetail({ params }: PageProps<"/admin/sources
           <span>需要凭证：{caps.requiresCredentials ? "是" : "否"}</span>
           <span>
             授权方式：
-            {caps.authorization === "oauth" ? "官方 OAuth" : caps.authorization === "credentials" ? "服务端凭证" : "无"}
+            {caps.authorization === "oauth"
+              ? "官方 OAuth"
+              : caps.authorization === "qrcode"
+                ? "扫码登录"
+                : caps.authorization === "credentials"
+                  ? "服务端凭证"
+                  : "无"}
           </span>
           {caps.note && <p className="basis-full">{caps.note}</p>}
         </CardContent>
       </Card>
+
+      {caps.authorization === "qrcode" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>扫码登录</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <QuarkLogin sourceId={source.id} loggedIn={!!source.secrets} />
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

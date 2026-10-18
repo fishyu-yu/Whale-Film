@@ -14,7 +14,12 @@ export const metadata = { title: "媒体提供方" };
 
 const ago = (d: Date | null | undefined) => (d ? formatDistanceToNow(d, { addSuffix: true, locale: zhCN }) : "从未");
 const yes = (v: boolean) => (v ? "是" : "否");
-const AUTH_LABEL = { none: "无需授权", credentials: "服务端凭证（加密存储）", oauth: "官方 OAuth 授权" } as const;
+const AUTH_LABEL = {
+  none: "无需授权",
+  credentials: "服务端凭证（加密存储）",
+  oauth: "官方 OAuth 授权",
+  qrcode: "扫码登录（非官方）",
+} as const;
 
 export default async function ProvidersPage() {
   const sources = await db.mediaSource.findMany({

@@ -32,6 +32,7 @@ import { addOverrides, editedFields, TITLE_FIELDS, type TitleField } from "@/ser
 import { getMetadataProvider } from "@/server/metadata/registry";
 import { describeMetadataError, isUsable, parseRef } from "@/server/metadata/types";
 import { probePlayback } from "@/server/playback-probe";
+import { newDeviceId, QuarkClient } from "@/server/providers/quark-client";
 import { getProviderDefinition } from "@/server/providers/registry";
 import { providerFor, validateSource } from "@/server/sources";
 import { requireAdmin } from "@/server/session";
@@ -331,15 +332,17 @@ export async function createSource(_: ActionState, fd: FormData): Promise<Action
   const { config, secrets } = readSourceForm(providerId, fd);
   const c = def.configSchema.safeParse(config);
   if (!c.success) return fail(`配置无效：${c.error.issues[0].path.join(".")} ${c.error.issues[0].message}`);
-  const s = def.secretsSchema.safeParse(secrets);
-  if (!s.success) return fail(`凭证无效：${s.error.issues[0].path.join(".")}`);
+  // QR-code providers get their credentials after creation, by scanning.
+  const deferSecrets = def.capabilities.authorization === "qrcode" && Object.keys(secrets).length === 0;
+  const s = deferSecrets ? null : def.secretsSchema.safeParse(secrets);
+  if (s && !s.success) return fail(`凭证无效：${s.error.issues[0].path.join(".")}`);
 
   const source = await db.mediaSource.create({
     data: {
       name,
       provider: def.id,
       config: c.data as object,
-      secrets: Object.keys(secrets).length ? encryptJson(s.data) : null,
+      secrets: s?.success && Object.keys(secrets).length ? encryptJson(s.data) : null,
       rootPath: str(fd, "rootPath"),
       status: sourceStatusFor(def.capabilities),
       statusMessage: def.capabilities.supported ? null : (def.capabilities.note ?? null),
@@ -374,6 +377,47 @@ export async function updateSource(id: string, _: ActionState, fd: FormData): Pr
   await audit(admin.id, "source.update", "MediaSource", id, { secretsChanged: Object.keys(secrets).length > 0 });
   refresh();
   return { ok: true, message: "已保存" };
+}
+
+// ---- Quark QR-code login (unofficial; see src/server/providers/quark-client.ts)
+
+export type QuarkLoginStart =
+  { ok: true; qrData: string; queryToken: string; deviceId: string } | { ok: false; message: string };
+export type QuarkLoginPoll = { state: "pending" } | { state: "done" } | { state: "error"; message: string };
+
+export async function quarkBeginLogin(sourceId: string): Promise<QuarkLoginStart> {
+  await requireAdmin();
+  const source = await db.mediaSource.findUniqueOrThrow({ where: { id: sourceId } });
+  if (source.provider !== "quark") return { ok: false, message: "该来源不是夸克网盘" };
+  try {
+    const deviceId = newDeviceId();
+    const { qrData, queryToken } = await new QuarkClient({ deviceId }).beginLogin();
+    return { ok: true, qrData, queryToken, deviceId };
+  } catch (err) {
+    return { ok: false, message: (err as Error).message };
+  }
+}
+
+export async function quarkPollLogin(sourceId: string, queryToken: string, deviceId: string): Promise<QuarkLoginPoll> {
+  const admin = await requireAdmin();
+  const source = await db.mediaSource.findUniqueOrThrow({ where: { id: sourceId } });
+  if (source.provider !== "quark") return { state: "error", message: "该来源不是夸克网盘" };
+  try {
+    const client = new QuarkClient({ deviceId });
+    const code = await client.pollLogin(queryToken);
+    if (!code) return { state: "pending" };
+    const { refreshToken } = await client.exchangeCode(code);
+    await db.mediaSource.update({
+      where: { id: sourceId },
+      data: { secrets: encryptJson({ deviceId, refreshToken }), enabled: true },
+    });
+    await audit(admin.id, "source.quark-login", "MediaSource", sourceId);
+    await validateSource(sourceId);
+    refresh();
+    return { state: "done" };
+  } catch (err) {
+    return { state: "error", message: (err as Error).message };
+  }
 }
 
 export async function testSource(id: string) {

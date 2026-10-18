@@ -71,9 +71,10 @@ test("demo source validates and syncs", async ({ page }) => {
   await expect(page.getByText("成功").first()).toBeVisible();
 });
 
-test("quark source is reported as unsupported", async ({ page }) => {
+test("quark source is offered with QR-code login", async ({ page }) => {
   await page.goto("/admin/sources/new?provider=quark");
-  await expect(page.getByText("当前不可用")).toBeVisible();
+  await expect(page.getByText("当前不可用")).toHaveCount(0);
+  await expect(page.getByText("非官方接入").first()).toBeVisible();
 });
 
 test("broken file shows a playback error with retry", async ({ page }) => {
