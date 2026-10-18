@@ -161,8 +161,12 @@ export function createSpiderSiteClient(site: TvboxSiteDef, jar: string, host: Sp
     home: async () => {
       const home = normaliseBody(await run("homeContent", { filter: true }));
       // homeVideoContent is optional: many spiders only implement homeContent.
-      const videos = await run("homeVideoContent").then(normaliseBody, () => null);
-      return { ...home, records: videos?.records ?? home.records, page: videos?.page ?? home.page };
+      // (.then(ok, err) would not catch a parse error thrown by `ok`, hence the trailing catch.)
+      const videos = await run("homeVideoContent")
+        .then(normaliseBody)
+        .catch(() => null);
+      // An empty homeVideoContent must not wipe the list homeContent already returned.
+      return videos?.records.length ? { ...home, records: videos.records, page: videos.page } : home;
     },
     category: async (tid, page) =>
       normaliseBody(await run("categoryContent", { tid, pg: String(page), filter: true, extend: {} })),

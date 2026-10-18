@@ -59,8 +59,13 @@ beforeEach(async () => {
         done();
         switch (body.method) {
           case "homeContent":
-            return json({ class: [{ type_id: "1", type_name: "电影" }], list: [] });
+            return json({
+              class: [{ type_id: "1", type_name: "电影" }],
+              list: body.siteKey === "emptyvideo" ? [{ vod_id: "own", vod_name: "自带列表" }] : [],
+            });
           case "homeVideoContent":
+            if (body.siteKey === "novideo") return json("not json at all");
+            if (body.siteKey === "emptyvideo") return json({ list: [] });
             return json({ list: [{ vod_id: "h1", vod_name: "首页片" }] });
           case "categoryContent":
             return json({
@@ -114,6 +119,19 @@ describe("Spider host gateway", () => {
     const d = await c.detail("42");
     expect(d.lines[0].episodes[0]).toMatchObject({ name: "第1集", url: "https://x/1.m3u8" });
     expect(loads).toEqual(["sp"]);
+  });
+
+  it("still returns the home page when the optional homeVideoContent is not JSON", async () => {
+    const host = new SpiderHost({ hostUrl, guard });
+    const c = createSpiderSiteClient({ ...site, key: "novideo" }, JAR, host);
+    const home = await c.home();
+    expect(home.categories).toEqual([{ id: "1", name: "电影" }]);
+  });
+
+  it("keeps the homeContent list when homeVideoContent is valid but empty", async () => {
+    const host = new SpiderHost({ hostUrl, guard });
+    const home = await createSpiderSiteClient({ ...site, key: "emptyvideo" }, JAR, host).home();
+    expect(home.list.items.map((i) => i.vodId)).toEqual(["own"]);
   });
 
   it("returns the spider's own player resolution", async () => {

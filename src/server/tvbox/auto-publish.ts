@@ -13,7 +13,16 @@ import { uniqueSlug } from "../slug";
 import type { GuardOptions } from "./net-guard";
 import { guessKind, cleanName, suggestMatches } from "./match";
 import { analyzePlayUrl } from "./playback";
-import { addToLibrary, clientFor, supportOk, type SiteRow, type TvboxSettings } from "./service-core";
+import {
+  addToLibrary,
+  clientFor,
+  siteDefFromRow,
+  spiderInfo,
+  supportOk,
+  type SiteRow,
+  type TvboxSettings,
+} from "./service-core";
+import { spiderHostFor, spiderPlayer } from "./spider-client";
 import { TvboxError, type VodDetail, type VodItem } from "./types";
 
 export type AutoPublishStats = {
@@ -45,10 +54,34 @@ const MAX_CATEGORIES = 8;
 const PAGES_PER_CATEGORY = 2;
 
 const httpsOnly = (u: string) => (/^https:\/\//i.test(u) && u.length < 2000 ? u : null);
-const hasPlayable = (d: VodDetail, spider: boolean) =>
-  d.lines.some((l) =>
-    l.episodes.some((e) => spider || ["direct", "hls", "needs-parser"].includes(analyzePlayUrl(e.url).kind)),
-  );
+const hasPlayable = (d: VodDetail) =>
+  d.lines.some((l) => l.episodes.some((e) => ["direct", "hls", "needs-parser"].includes(analyzePlayUrl(e.url).kind)));
+
+const SPIDER_PROBE_LINES = 6;
+const BARREN_LIMIT = 5;
+
+/**
+ * Spider play ids are opaque, so "playable" is only known after the spider resolves them. Probes the first episode of
+ * each of the first lines and keeps only the lines that resolve to a media / HLS URL (not a page that needs sniffing).
+ */
+async function playableSpiderLines(site: SiteRow, detail: VodDetail, deps: AutoPublishDeps): Promise<VodDetail> {
+  const info = spiderInfo(site);
+  const host = spiderHostFor(deps.settings.spiderHostUrl, { guard: deps.guard });
+  const def = siteDefFromRow(site);
+  const lines: VodDetail["lines"] = [];
+  for (const line of detail.lines.slice(0, SPIDER_PROBE_LINES)) {
+    const ep = line.episodes[0];
+    if (!ep) continue;
+    try {
+      const r = await spiderPlayer(host, def, info.jar, line.name, ep.url, info.flags);
+      const kind = analyzePlayUrl(r.url).kind;
+      if (kind === "direct" || kind === "hls") lines.push(line);
+    } catch {
+      /* this line does not resolve: leave it out */
+    }
+  }
+  return { ...detail, lines };
+}
 
 /** Candidate list for one site: home page + the first pages of the first categories, deduplicated. */
 async function candidates(site: SiteRow, deps: AutoPublishDeps, cap: number): Promise<VodItem[]> {
@@ -162,15 +195,26 @@ export async function runAutoPublish(
           ).map((r) => r.vodId),
         );
         const client = clientFor(site as SiteRow, deps.settings, deps.guard);
+        let barren = 0; // spider titles in a row with no resolvable line
         for (const item of list) {
           if (stop()) break;
           if (known.has(item.vodId)) continue;
+          if (barren >= BARREN_LIMIT) {
+            entry.ok = false;
+            entry.error = `连续 ${BARREN_LIMIT} 部都没有可直接播放的线路（多半需要网页嗅探），本次已放弃该站点`;
+            break;
+          }
           try {
-            const detail = await client.detail(item.vodId);
-            if (!hasPlayable(detail, site.type === 3)) {
+            let detail = await client.detail(item.vodId);
+            // Spider play ids are opaque: keep only lines the spider can actually resolve to media / HLS.
+            if (site.type === 3 && detail.lines.length)
+              detail = await playableSpiderLines(site as SiteRow, detail, deps);
+            if (site.type === 3 ? detail.lines.length === 0 : !hasPlayable(detail)) {
               stats.skipped++;
+              barren++;
               continue;
             }
+            barren = 0;
             const sug = await suggestMatches(db, deps.providers, detail, detail);
             let titleId: string;
             let created = false;

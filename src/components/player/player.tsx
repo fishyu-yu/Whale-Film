@@ -93,6 +93,10 @@ export function Player({ titleId, episodeId, label, startAt, next, tvbox }: Prop
   const recoveries = useRef(0);
   // The source the viewer picked (null = server default). Kept in a ref so recovery reloads stay on it.
   const picked = useRef<string | null>(null);
+  // Sources whose real format is only known when playing (TVBox spiders): a "video/mp4" guess that fails to parse
+  // is retried once with the HLS player before the source is given up on.
+  const [hlsForced, setHlsForced] = useState<string[]>([]);
+  const hlsProbed = useRef<Set<string>>(new Set());
   // Sources that failed for this item; the error panel offers the next one instead of "retry" only.
   const [tried, setTried] = useState<string[]>([]);
 
@@ -153,6 +157,19 @@ export function Player({ titleId, episodeId, label, startAt, next, tvbox }: Prop
   const onError = useCallback(async () => {
     const v = videoRef.current;
     if (v && v.currentTime > 0) resumeAt.current = v.currentTime;
+    if (grant && v?.error?.code === 4 && !grant.mimeType.includes("mpegurl") && !hlsProbed.current.has(grant.fileId)) {
+      hlsProbed.current.add(grant.fileId);
+      // Not decodable as the guessed type: ask the relay what it really serves. Only a genuine HLS playlist switches
+      // to the HLS player; an error response (dead upstream) goes through the normal failure handling below.
+      const probe = await fetch(grant.url, { headers: { Range: "bytes=0-0" } }).catch(() => null);
+      const isPlaylist = !!probe?.ok && /mpegurl/i.test(probe.headers.get("content-type") ?? "");
+      void probe?.body?.cancel();
+      if (isPlaylist) {
+        setHlsForced((h) => [...h, grant.fileId]);
+        setGrant({ ...grant, attempt: grant.attempt + 1 });
+        return;
+      }
+    }
     // Expired tokens / presigned URLs and transient network errors: get a
     // fresh grant and resume where we were, a limited number of times.
     if (recoveries.current < MAX_AUTO_RECOVER) {
@@ -161,12 +178,20 @@ export function Player({ titleId, episodeId, label, startAt, next, tvbox }: Prop
       return;
     }
     if (grant) setTried((t) => [...t, grant.fileId]);
+    // This source is dead: move on to the next one automatically (the source bar shows which one plays).
+    const nextSource = grant?.sources.find((s) => s.fileId !== grant.fileId && !tried.includes(s.fileId));
+    if (nextSource) {
+      picked.current = nextSource.fileId;
+      recoveries.current = 0;
+      await load();
+      return;
+    }
     setError(
       grant?.support === "maybe"
         ? "视频加载失败：该文件为 MKV / MOV 格式，当前浏览器可能无法解码。"
         : "视频加载失败。来源可能暂时不可用。",
     );
-  }, [load, grant]);
+  }, [load, grant, tried]);
 
   const common = {
     ref: videoRef,
@@ -226,7 +251,7 @@ export function Player({ titleId, episodeId, label, startAt, next, tvbox }: Prop
   const alternatives = (grant?.sources ?? []).filter((s) => s.fileId !== grant?.fileId);
   const untried = alternatives.find((s) => !tried.includes(s.fileId));
 
-  const isHls = grant?.mimeType.includes("mpegurl") ?? false;
+  const isHls = (grant?.mimeType.includes("mpegurl") ?? false) || (!!grant && hlsForced.includes(grant.fileId));
 
   return (
     <div className="player-shell">

@@ -263,15 +263,40 @@ describe.skipIf(!DB_URL)("TVBox sources (PostgreSQL)", () => {
             res.end(JSON.stringify(o));
           };
           if (req.url === "/load") return out({ ok: true });
+          if (b.method === "homeContent") {
+            return out({
+              class: [],
+              list: [
+                { vod_id: "sp1", vod_name: "蜘蛛片", vod_year: "2022" },
+                { vod_id: "sp2", vod_name: "只能嗅探", vod_year: "2022" },
+              ],
+            });
+          }
           if (b.method === "searchContent")
             return out({ list: [{ vod_id: "sp1", vod_name: `蜘蛛${b.key}`, vod_year: "2022" }] });
           if (b.method === "detailContent") {
             return out({
               list: [
-                { vod_id: "sp1", vod_name: "蜘蛛片", vod_play_from: "网盘线", vod_play_url: "全片$fileId__abc123" },
+                b.ids[0] === "sp2"
+                  ? {
+                      vod_id: "sp2",
+                      vod_name: "只能嗅探",
+                      vod_year: "2022",
+                      vod_play_from: "嗅探线",
+                      vod_play_url: "全片$page__x",
+                    }
+                  : {
+                      vod_id: "sp1",
+                      vod_name: "蜘蛛片",
+                      vod_year: "2022",
+                      vod_play_from: "网盘线$$$嗅探线",
+                      vod_play_url: "全片$fileId__abc123$$$全片$page__y",
+                    },
               ],
             });
           }
+          if (b.method === "playerContent" && String(b.id).startsWith("page__"))
+            return out({ parse: 1, url: "https://v.qq.com/x/page.html" });
           if (b.method === "playerContent")
             return out({
               parse: 0,
@@ -321,7 +346,7 @@ describe.skipIf(!DB_URL)("TVBox sources (PostgreSQL)", () => {
       titleIds.push(t.id);
       // Without a host the library entry is refused; with one it is created and plays through the spider's playerContent.
       await expect(addToLibrary(db, { siteId: sp.id, titleId: t.id, detail })).rejects.toThrow(/暂不支持/);
-      expect(await addToLibrary(db, { siteId: sp.id, titleId: t.id, detail }, withHost)).toMatchObject({ files: 1 });
+      expect(await addToLibrary(db, { siteId: sp.id, titleId: t.id, detail }, withHost)).toMatchObject({ files: 2 });
       const sel = await selectPlayback(db, { titleId: t.id });
       expect(sel.ok).toBe(true);
       if (sel.ok) {
@@ -337,9 +362,38 @@ describe.skipIf(!DB_URL)("TVBox sources (PostgreSQL)", () => {
         expect(JSON.stringify(source.config)).not.toContain(hostUrl);
       }
     });
+    it("publishes only titles with a line the spider resolves to media, keeping only those lines", async () => {
+      const r = await newConfig();
+      const sp = await db.tvboxSite.findFirstOrThrow({ where: { configId: r.configId, key: "sp" } });
+      await db.tvboxSite.updateMany({ where: { configId: r.configId, key: { not: "sp" } }, data: { enabled: false } });
+      await db.tvboxSite.update({ where: { id: sp.id }, data: { enabled: true } });
+      const stats = await runAutoPublish(db, r.configId, {
+        settings: { ...settings, spiderHostUrl: hostUrl },
+        providers: [],
+        guard,
+      });
+      const rs = await db.tvboxResource.findMany({
+        where: { siteId: sp.id, titleId: { not: null } },
+        select: { titleId: true, vodId: true },
+      });
+      titleIds.push(...rs.map((x) => x.titleId!));
+      expect(stats).toMatchObject({ status: "done", created: 1, skipped: 1, failed: 0 });
+      expect(rs.map((x) => x.vodId)).toEqual(["sp1"]); // sp2 only offers a page that needs sniffing: not published
+      expect(await db.mediaFile.count({ where: { titleId: rs[0].titleId!, missing: false } })).toBe(1); // the sniff-only line was dropped
+      expect(await db.title.findUniqueOrThrow({ where: { id: rs[0].titleId! } })).toMatchObject({
+        status: "PUBLISHED",
+        name: "蜘蛛片",
+      });
+    });
   });
 
   describe("auto-publish", () => {
+    // Titles the mock site would match: drop copies left by earlier (manual) runs so every run starts clean.
+    beforeAll(async () => {
+      await db.title.deleteMany({
+        where: { name: { in: ["XML 电影", "测试电影", "蜘蛛片", "只能嗅探"] }, sourceName: { startsWith: "TVBox" } },
+      });
+    });
     const deps = { settings, providers: [], guard };
     const xmlOnly = () =>
       JSON.stringify({ sites: [{ key: "x", name: "XML站", type: 0, api: `${site.base}/xml/api` }] });

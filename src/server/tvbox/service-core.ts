@@ -8,7 +8,7 @@ import { guardedText, type GuardOptions } from "./net-guard";
 import { analyzePlayUrl, mimeFor } from "./playback";
 import { aggregateSearch, TtlCache, type AggregateOptions, type AggregateResult, type SearchTarget } from "./search";
 import { createSiteClient, mapNetError, type SiteClient } from "./site-client";
-import { createSpiderSiteClient, spiderHostFor } from "./spider-client";
+import { createSpiderSiteClient, spiderHostFor, spiderPlayer } from "./spider-client";
 import {
   TvboxError,
   type PlaybackAnalysis,
@@ -473,7 +473,21 @@ export async function testSite(
       const d = await client.detail(first.vodId);
       const ep = d.lines[0]?.episodes[0];
       if (!ep) throw new TvboxError("影片没有播放线路", "NOT_FOUND");
-      const a = analyzePlayUrl(ep.url);
+      // Spider play ids are opaque: ask the spider (playerContent) what they resolve to, then classify that.
+      let playUrl = ep.url;
+      if (site.type === 3) {
+        const info = spiderInfo(site as never);
+        const r = await spiderPlayer(
+          spiderHostFor(settings.spiderHostUrl, { guard }),
+          siteDefFromRow(site),
+          info.jar,
+          d.lines[0].name,
+          ep.url,
+          info.flags,
+        );
+        playUrl = r.url;
+      }
+      const a = analyzePlayUrl(playUrl);
       message = `${d.name} / ${d.lines[0].name} / ${ep.name}：${a.kind}${a.reason ? `（${a.reason}）` : ""}`;
     }
     const ms = Date.now() - started;
