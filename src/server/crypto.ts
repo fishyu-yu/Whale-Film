@@ -28,6 +28,17 @@ export function decryptJson<T = Record<string, unknown>>(payload: string): T {
   return JSON.parse(text) as T;
 }
 
+/** Signature for a URL the server may relay (HLS segments listed by an upstream playlist). */
+export function signRelayUrl(url: string): string {
+  return createHmac("sha256", signingSecret()).update(`relay:${url}`).digest("base64url");
+}
+
+export function verifyRelayUrl(url: string, signature: string): boolean {
+  const a = Buffer.from(signRelayUrl(url));
+  const b = Buffer.from(signature);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 function signingSecret(): string {
   const secret = process.env.PLAYBACK_SIGNING_SECRET || process.env.BETTER_AUTH_SECRET;
   if (!secret) throw new Error("PLAYBACK_SIGNING_SECRET or BETTER_AUTH_SECRET must be set");

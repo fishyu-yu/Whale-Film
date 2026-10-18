@@ -29,6 +29,9 @@ const DEVICE = {
   activity_rect: "{}",
 };
 
+// Among HLS variants, best default first (super = 1080p-class).
+const HLS_ORDER = ["super", "high", "normal", "2k", "low", "4k"];
+
 const md5 = (s: string) => createHash("md5").update(s).digest("hex");
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -237,8 +240,19 @@ export class QuarkClient {
     const common = { group_by: "source", fid, resolution: "low,normal,high,super,2k,4k", support: "dolby_vision" };
     try {
       const body = await this.call("/file", { method: "streaming", ...common });
-      const infos = ((body.data ?? {}) as { video_info?: { url?: string }[] }).video_info ?? [];
-      const hit = infos.find((v) => v.url);
+      const infos =
+        ((body.data ?? {}) as { video_info?: { url?: string; resolution?: string; format?: string }[] }).video_info ??
+        [];
+      // Only the 4K variant is a progressive mp4 a <video> can play directly; the others are HLS
+      // playlists. Prefer mp4, then the highest-quality HLS variant that is not 4K-sized.
+      const kind = (v: { format?: string }) => (v.format === "mp4" ? 0 : 1);
+      const rank = (r?: string) => {
+        const i = HLS_ORDER.indexOf(r ?? "");
+        return i === -1 ? HLS_ORDER.length : i;
+      };
+      const hit = infos
+        .filter((v) => v.url)
+        .sort((a, b) => kind(a) - kind(b) || rank(a.resolution) - rank(b.resolution))[0];
       if (hit?.url) return { url: hit.url, transcoded: true };
     } catch (err) {
       if (err instanceof ProviderError && err.code === "AUTH") throw err;

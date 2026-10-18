@@ -61,6 +61,9 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
+  // Browsers may refuse to start playback (or audio) without a click: say so instead of showing a dead player.
+  const [blocked, setBlocked] = useState(false);
+  const [silent, setSilent] = useState(false);
   const resumeAt = useRef(startAt);
   const lastSaved = useRef(-1);
   const recoveries = useRef(0);
@@ -143,10 +146,26 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
     playsInline: true,
     onLoadedMetadata: () => {
       const v = videoRef.current;
-      if (v && resumeAt.current > 0 && resumeAt.current < (v.duration || Infinity)) v.currentTime = resumeAt.current;
+      if (!v) return;
+      if (resumeAt.current > 0 && resumeAt.current < (v.duration || Infinity)) v.currentTime = resumeAt.current;
+      v.muted = false;
+    },
+    onCanPlay: () => {
+      const v = videoRef.current;
+      if (v?.paused && !v.ended) {
+        v.play().catch((e: unknown) => {
+          if ((e as Error)?.name === "NotAllowedError") setBlocked(true);
+        });
+      }
     },
     onPlaying: () => {
       recoveries.current = 0;
+      setBlocked(false);
+      setSilent(!!videoRef.current?.muted);
+    },
+    onVolumeChange: () => {
+      const v = videoRef.current;
+      if (v && !v.muted && v.volume > 0) setSilent(false);
     },
     onTimeUpdate: () => {
       const v = videoRef.current;
@@ -170,6 +189,43 @@ export function Player({ titleId, episodeId, label, startAt, next }: Props) {
             (isHls ? <HlsJsVideo key={grant.attempt} {...common} /> : <Video key={grant.attempt} {...common} />)}
         </VideoSkin>
       </VideoPlayer>
+
+      {blocked && !error && (
+        <button
+          type="button"
+          className="player-start"
+          onClick={() => {
+            const v = videoRef.current;
+            if (!v) return;
+            v.muted = false;
+            void v.play().then(() => setBlocked(false));
+          }}
+        >
+          <span className="material-icons-round" aria-hidden="true">
+            play_arrow
+          </span>
+          点击播放
+        </button>
+      )}
+
+      {silent && !error && (
+        <button
+          type="button"
+          className="player-unmute"
+          onClick={() => {
+            const v = videoRef.current;
+            if (!v) return;
+            v.muted = false;
+            if (v.volume === 0) v.volume = 1;
+            setSilent(false);
+          }}
+        >
+          <span className="material-icons-round" aria-hidden="true">
+            volume_off
+          </span>
+          当前静音，点击开启声音
+        </button>
+      )}
 
       {error && (
         <div role="alert" className="player-error" data-error-code={errorCode ?? undefined}>

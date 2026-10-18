@@ -280,6 +280,104 @@ a.btn {
   z-index: 5;
 }
 
+/* Player polish: centred stage, readable controls that stay clickable. */
+.watch-page {
+  max-width: 1180px;
+}
+.watch-header {
+  min-height: 32px;
+}
+.watch-header h1 {
+  flex: 1;
+  min-width: 0;
+}
+.player-shell {
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid #ffffff1f;
+  box-shadow: 0 24px 60px -24px #000000d9;
+}
+.player-shell .media-skin {
+  display: block;
+  width: 100%;
+  border-radius: inherit;
+  background: #000;
+}
+.player-shell video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+/* The page header already shows the title; the in-video title only crowds the corner. */
+.player-shell .media-title {
+  display: none;
+}
+/* Controls used to hide after 2 s with pointer-events off, so a click on the bar
+   landed on the video instead of the button. Keep the bar hit-testable and show it
+   whenever the pointer or keyboard focus is on it. */
+.player-shell .video-controls {
+  pointer-events: auto;
+}
+.player-shell .video-controls:hover,
+.player-shell .video-controls:focus-within {
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+}
+.player-shell .media-button {
+  cursor: pointer;
+}
+.player-start,
+.player-unmute {
+  position: absolute;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  cursor: pointer;
+  color: #fff;
+  font: inherit;
+}
+.player-start {
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  padding: 14px 26px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  background: #e8344ef2;
+  box-shadow: 0 12px 32px -8px #000000b3;
+}
+.player-start .material-icons-round {
+  font-size: 28px;
+}
+.player-unmute {
+  top: 14px;
+  right: 14px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: #000000a6;
+  backdrop-filter: blur(10px);
+  border: 1px solid #ffffff2e;
+}
+.player-unmute .material-icons-round {
+  font-size: 18px;
+}
+@media (max-width: 800px) {
+  .watch-page {
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+  }
+  .player-shell {
+    border-radius: 12px;
+  }
+}
+
 /* 2e. Sign-in / registration --------------------------------------------- */
 .auth-page {
   display: flex;

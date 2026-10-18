@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Player: controls stay clickable (the bar used to hide with pointer events off, so clicks landed on the video), autoplay-blocked and muted states are shown with a click-to-play / unmute button, the in-video title no longer crowds the corner, and the stage is centred with consistent rounding.
+- Quark playback: HLS variants are relayed through the server with signed segment URLs; progressive mp4 is preferred.
+
 ### Added
 
 - Backup metadata providers TVmaze (series), Wikidata/Wikipedia (movies and series, Chinese labels) and OMDb (API key), configurable in the admin console, with a shared HTTP helper that retries 429/5xx.
