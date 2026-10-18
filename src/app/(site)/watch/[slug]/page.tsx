@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Player } from "@/components/player/player";
 import { getProgressFor, getTitleBySlug } from "@/server/catalog";
@@ -47,12 +46,14 @@ export default async function WatchPage({ params, searchParams }: PageProps<"/wa
   return (
     <section className="watch-page" aria-labelledby="watch-title">
       <div className="watch-header">
-        <Link href={`/title/${slug}`} className="text-button watch-back">
+        {/* A plain link on purpose: a client-side Link would be intercepted by the detail dialog (@modal)
+            and open it over this page while the video keeps playing underneath. */}
+        <a href={`/title/${slug}`} className="text-button watch-back">
           <span className="material-icons-round" aria-hidden="true">
             arrow_back
           </span>
           返回详情
-        </Link>
+        </a>
         <h1 id="watch-title">{label}</h1>
       </div>
       <Player

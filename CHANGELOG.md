@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - Player: controls stay clickable (the bar used to hide with pointer events off, so clicks landed on the video), autoplay-blocked and muted states are shown with a click-to-play / unmute button, the in-video title no longer crowds the corner, and the stage is centred with consistent rounding.
+- Watch page: "返回详情" is a plain link, so the detail page no longer opens as a dialog over the playing video.
 - Quark playback: HLS variants are relayed through the server with signed segment URLs; progressive mp4 is preferred.
 
 ### Added
