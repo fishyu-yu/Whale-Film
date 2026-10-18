@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FIELD_LABELS, type MetadataSnapshot, type TitleField } from "@/server/metadata/merge";
-import { metadataProviders } from "@/server/metadata/registry";
+import { metadataProviders } from "@/server/metadata/providers";
 import { isUsable, parseRef } from "@/server/metadata/types";
 import { ActionForm } from "./action-form";
 import { StatusBadge } from "./status-badge";
@@ -26,8 +26,8 @@ const selectClass = "h-9 rounded-md border border-input bg-transparent px-3 text
 // TMDB's API terms limit caching of its data to six months.
 const STALE_DAYS = 180;
 
-export function TitleMetadataCard({ title }: { title: Title }) {
-  const providers = metadataProviders();
+export async function TitleMetadataCard({ title }: { title: Title }) {
+  const providers = await metadataProviders();
   const provider = providers.find((p) => p.id === title.metadataProvider);
   const ref = title.metadataRef ? parseRef(title.metadataRef) : null;
   const snapshot = title.metadataSnapshot as Partial<MetadataSnapshot> | null;

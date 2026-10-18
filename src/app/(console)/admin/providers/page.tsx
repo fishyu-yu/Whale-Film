@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { db } from "@/lib/db";
-import { metadataProviders } from "@/server/metadata/registry";
+import { metadataProviders } from "@/server/metadata/providers";
 import { PROVIDERS } from "@/server/providers/registry";
 
 export const metadata = { title: "媒体提供方" };
@@ -22,6 +22,7 @@ const AUTH_LABEL = {
 } as const;
 
 export default async function ProvidersPage() {
+  const metadata = await metadataProviders();
   const sources = await db.mediaSource.findMany({
     orderBy: { createdAt: "asc" },
     include: {
@@ -147,7 +148,7 @@ export default async function ProvidersPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">元数据提供方</h2>
         <div className="grid gap-3 md:grid-cols-2">
-          {metadataProviders().map((p) => {
+          {metadata.map((p) => {
             const s = p.status();
             return (
               <Card key={p.id}>

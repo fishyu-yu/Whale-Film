@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
+import { getTmdbSettings } from "@/server/settings";
 import { DEMO_FILES } from "@/server/providers/demo-files";
 
 export const metadata: Metadata = { title: "海报与资料来源" };
@@ -14,7 +15,7 @@ export default async function CreditsPage() {
   const tmdbTitles = await db.title.count({ where: { status: "PUBLISHED", metadataProvider: "tmdb" } });
   // TMDB requires its logo next to the notice; the operator downloads the official
   // file from themoviedb.org/about/logos-attribution and points this at it.
-  const logo = process.env.TMDB_ATTRIBUTION_LOGO || null;
+  const logo = (await getTmdbSettings()).attributionLogo || process.env.TMDB_ATTRIBUTION_LOGO || null;
 
   return (
     <section className="library prose-page" aria-labelledby="library-title">
@@ -31,7 +32,7 @@ export default async function CreditsPage() {
         <h3>TMDB</h3>
         <p>
           {logo && (
-            // Official TMDB logo supplied by the operator (TMDB_ATTRIBUTION_LOGO), shown smaller than the site logo.
+            // Official TMDB logo supplied by the operator (set in the admin console), shown smaller than the site logo.
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={logo}

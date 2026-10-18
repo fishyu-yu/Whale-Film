@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- TMDB settings (read access token, languages, commercial-licence confirmation, attribution logo) are edited in the admin console (`/admin/metadata`) and stored encrypted in a new `AppSetting` table; `TMDB_*` environment variables remain as a fallback. Migration `app_settings`.
+- Quark Drive source with QR-code login (unofficial TV-client protocol, owner decision; not verified with a real account).
 - Internal operations documentation under `docs/internal/` (production, development, upgrade, rollback, backup and recovery, troubleshooting, monitoring, maintenance, secrets management, security checklist, project audit) and GitHub process docs (issues, pull requests, Git workflow, releases); `docs/api.md` and a documentation index.
 - `scripts/backup/db-backup.sh` (verified `pg_dump`, checksum, optional age encryption, retention) and `scripts/backup/restore-verify.sh` (restore drill in a throwaway container). Control flow tested with stubbed `docker`/`age`; not yet run against a real Docker host and PostgreSQL.
 - GitHub issue forms (bug, feature, documentation), pull request template, `CODEOWNERS`, `.editorconfig`, `CLAUDE.md`, `release.yml` (release check; no publish or deploy).

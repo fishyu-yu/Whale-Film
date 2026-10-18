@@ -225,13 +225,14 @@ export function pickTranslation(
 export function tmdbStatus(
   config: Pick<TmdbConfig, "token" | "commercialLicenseConfirmed" | "production">,
 ): MetadataStatus {
-  if (!config.token) return { state: "NOT_CONFIGURED", message: "未设置 TMDB_BEARER_TOKEN（TMDB API 读访问令牌）。" };
+  if (!config.token)
+    return { state: "NOT_CONFIGURED", message: "未设置 TMDB API 读访问令牌。请在后台“元数据”页的 TMDB 设置中填写。" };
   if (config.commercialLicenseConfirmed) return { state: "READY", message: "已配置，运营方已确认 TMDB 商业授权。" };
   if (config.production) {
     return {
       state: "BLOCKED_BY_EXTERNAL_AUTHORIZATION",
       message:
-        "生产环境未确认 TMDB 商业授权（TMDB_COMMERCIAL_LICENSE_CONFIRMED=false），已禁止调用。签署 TMDB 商业协议后再开启。",
+        "生产环境未确认 TMDB 商业授权，已禁止调用。签署 TMDB 商业协议后，在后台“元数据”页的 TMDB 设置中勾选确认。",
     };
   }
   return {

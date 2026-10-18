@@ -22,6 +22,8 @@ vi.mock("@/server/session", () => ({ requireAdmin: async () => ({ id: "admin" })
 vi.mock("@/server/sources", () => ({}));
 vi.mock("@/server/providers/registry", () => ({}));
 vi.mock("@/server/sync-core", () => ({}));
+vi.mock("@/server/settings", () => ({}));
+vi.mock("@/server/metadata/providers", () => ({}));
 vi.mock("next/headers", () => ({}));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));

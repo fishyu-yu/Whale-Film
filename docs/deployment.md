@@ -21,6 +21,6 @@
 
 ## TMDB 合规要点
 
-- 商业运营必须先与 TMDB 签署书面协议，再设置 `TMDB_COMMERCIAL_LICENSE_CONFIRMED=true`；未设置时生产环境拒绝调用，后台显示 `BLOCKED_BY_EXTERNAL_AUTHORIZATION`。
-- 按 TMDB 条款在 `/credits` 展示标识（`TMDB_ATTRIBUTION_LOGO`）。
+- 商业运营必须先与 TMDB 签署书面协议，再在后台“元数据”页的 TMDB 设置中勾选商业授权确认；未设置时生产环境拒绝调用，后台显示 `BLOCKED_BY_EXTERNAL_AUTHORIZATION`。
+- 按 TMDB 条款在 `/credits` 展示标识（在 TMDB 设置中填写徽标路径）。
 - TMDB 数据缓存不得超过 6 个月；许可终止时须删除全部 TMDB 内容。

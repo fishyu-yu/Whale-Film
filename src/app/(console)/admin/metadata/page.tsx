@@ -1,7 +1,7 @@
 import Form from "next/form";
 import Link from "next/link";
 import { format } from "date-fns";
-import { startMetadataBatch } from "@/app/(console)/admin/actions";
+import { saveTmdbSettingsAction, startMetadataBatch } from "@/app/(console)/admin/actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { AutoRefresh } from "@/components/admin/auto-refresh";
 import { PageHeader } from "@/components/admin/page-header";
@@ -12,9 +12,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { db } from "@/lib/db";
 import { refKey, describeMetadataError, isUsable, type SearchPage } from "@/server/metadata/types";
-import { metadataProviders } from "@/server/metadata/registry";
+import { metadataProviders } from "@/server/metadata/providers";
+import { getTmdbSettings } from "@/server/settings";
 
 export const metadata = { title: "元数据" };
 
@@ -23,7 +25,8 @@ const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.tri
 
 export default async function MetadataPage({ searchParams }: PageProps<"/admin/metadata">) {
   const sp = await searchParams;
-  const providers = metadataProviders();
+  const providers = await metadataProviders();
+  const tmdbSettings = await getTmdbSettings();
   const providerId = one(sp.provider) || "tmdb";
   const provider = providers.find((p) => p.id === providerId) ?? providers[0];
   const status = provider.status();
@@ -99,12 +102,75 @@ export default async function MetadataPage({ searchParams }: PageProps<"/admin/m
         })}
       </div>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>TMDB 设置</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ActionForm action={saveTmdbSettingsAction} className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-1.5 md:col-span-2">
+                <Label htmlFor="token">API 读访问令牌（Read Access Token）</Label>
+                <Input
+                  id="token"
+                  name="token"
+                  type="password"
+                  autoComplete="off"
+                  placeholder={tmdbSettings.token ? "已保存（留空保持不变）" : "在 themoviedb.org/settings/api 获取"}
+                />
+                <p className="text-xs text-muted-foreground">加密存储在数据库中，只写不读，不会发送到浏览器。</p>
+                {tmdbSettings.token && (
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <input type="checkbox" name="clearToken" className="size-4 accent-primary" />
+                    清除已保存的令牌
+                  </label>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="language">主语言</Label>
+                <Input id="language" name="language" defaultValue={tmdbSettings.language ?? "zh-CN"} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="fallbackLanguages">备用语言（逗号分隔，original 表示原语言）</Label>
+                <Input
+                  id="fallbackLanguages"
+                  name="fallbackLanguages"
+                  defaultValue={(tmdbSettings.fallbackLanguages ?? ["en-US", "original"]).join(", ")}
+                />
+              </div>
+              <div className="space-y-1.5 md:col-span-2">
+                <Label htmlFor="attributionLogo">TMDB 官方徽标（用于“海报与资料来源”页）</Label>
+                <Input
+                  id="attributionLogo"
+                  name="attributionLogo"
+                  defaultValue={tmdbSettings.attributionLogo ?? ""}
+                  placeholder="/attribution/tmdb.svg"
+                />
+              </div>
+            </div>
+            <div className="flex items-start gap-2">
+              <input
+                id="commercialLicenseConfirmed"
+                name="commercialLicenseConfirmed"
+                type="checkbox"
+                defaultChecked={tmdbSettings.commercialLicenseConfirmed ?? false}
+                className="mt-0.5 size-4 accent-primary"
+              />
+              <Label htmlFor="commercialLicenseConfirmed" className="leading-snug">
+                我已与 TMDB 签署商业使用协议（仅记录确认，不代表自动取得许可；生产环境未勾选时会禁止调用 TMDB）
+              </Label>
+            </div>
+            <SubmitButton>保存 TMDB 设置</SubmitButton>
+          </ActionForm>
+        </CardContent>
+      </Card>
+
       {status.state === "BLOCKED_BY_EXTERNAL_AUTHORIZATION" && (
         <Alert variant="destructive">
           <AlertTitle>BLOCKED_BY_EXTERNAL_AUTHORIZATION</AlertTitle>
           <AlertDescription>
-            TMDB 的商业使用需要与 TMDB 另行签署书面协议。签署后由运营方设置
-            TMDB_COMMERCIAL_LICENSE_CONFIRMED=true；该开关只记录授权确认，不代表自动取得许可。
+            TMDB 的商业使用需要与 TMDB 另行签署书面协议。签署后在上方 TMDB
+            设置中勾选确认；该选项只记录授权确认，不代表自动取得许可。
           </AlertDescription>
         </Alert>
       )}

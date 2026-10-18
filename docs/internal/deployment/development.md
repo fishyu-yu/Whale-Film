@@ -45,7 +45,7 @@ cp .env.example .env              # Windows PowerShell：Copy-Item .env.example 
 | `CREDENTIALS_ENCRYPTION_KEY`               | `openssl rand -base64 32`（开发专用）。Windows 无 openssl 时：`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | 开发管理员账户（密码自拟，非生产环境无长度限制）                                                                                            |
 
-TMDB 在开发环境允许调用（`TMDB_COMMERCIAL_LICENSE_CONFIRMED` 只在生产环境强制）。没有令牌时 TMDB 显示 `NOT_CONFIGURED`，用内置 open-movies 元数据即可走通完整流程。**不要把真实 TMDB 令牌或任何云盘凭证提交到仓库。**
+TMDB 在后台 `/admin/metadata` 的“TMDB 设置”中配置（令牌加密存入数据库，无需写进 `.env`；`TMDB_*` 环境变量仅作后备）。TMDB 在开发环境允许调用（商业授权确认只在生产环境强制）。没有令牌时 TMDB 显示 `NOT_CONFIGURED`，用内置 open-movies 元数据即可走通完整流程。**不要把真实 TMDB 令牌或任何云盘凭证提交到仓库。**
 
 ## 4. 数据库
 

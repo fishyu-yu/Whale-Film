@@ -226,7 +226,7 @@ $ openssl rand -base64 32     # CRON_SECRET
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`  | 首次部署必填   | 是   | 创建（或提升）首个管理员。生产环境密码少于 12 位时种子脚本报错。**模板里的 `admin@example.com` 必须改掉**。首次登录成功后建议清空这两项，见 §6.5                    | 为空则跳过创建管理员                       |
 | `SEED_DEMO`                                 | 否             | 否   | 是否创建演示来源与 7 部演示开放电影。Compose 默认 `false`；仅在要展示演示内容时设为 `true`                                                                          | `false`                                    |
 | `SEED_WHALE_CATALOG`                        | 否             | 否   | 是否导入 `prisma/whale-catalog.json` 中的 54 部作品。**每次运行都会覆盖后台对这些作品的修改**。Compose 默认 `false`；**首次部署**设为 `true` 导入一次，之后删除该项 | `false`                                    |
-| `TMDB_BEARER_TOKEN`                         | 启用 TMDB 时   | 是   | TMDB API 读访问令牌，仅服务端使用，绝不能加 `NEXT_PUBLIC_` 前缀                                                                                                     | TMDB 显示 `NOT_CONFIGURED`                 |
+| `TMDB_BEARER_TOKEN`                         | 启用 TMDB 时   | 是   | **后备项**：TMDB 现在在后台“元数据”页配置（令牌加密存入数据库，优先于环境变量）。仅服务端使用，绝不能加 `NEXT_PUBLIC_` 前缀                                         | TMDB 显示 `NOT_CONFIGURED`                 |
 | `TMDB_COMMERCIAL_LICENSE_CONFIRMED`         | 启用 TMDB 时   | 否   | 仅在已与 TMDB 签署商业书面协议后设为 `true`。**它只是确认标记，不授予任何许可**。为 `false` 时生产环境拒绝调用 TMDB                                                 | `false`                                    |
 | `TMDB_LANGUAGE` / `TMDB_FALLBACK_LANGUAGES` | 否             | 否   | 主语言（默认 `zh-CN`）与逐字段回退（默认 `en-US,original`）                                                                                                         | 默认值                                     |
 | `TMDB_ATTRIBUTION_LOGO`                     | 启用 TMDB 时   | 否   | `/credits` 页展示的 TMDB 官方标识路径，文件放在仓库 `public/` 下（构建时打入镜像），见 §9.1                                                                         | 不显示标识                                 |
@@ -398,13 +398,13 @@ Docker 日志只是缓冲：要长期保留或集中检索，请另行收集（�
 
 ### 9.1 启用 TMDB（仅在取得 TMDB 书面商业授权之后）
 
-1. 将 TMDB 官方标识文件放入仓库 `public/attribution/`（需提交并重新构建镜像，因为 `public/` 在构建时被复制进镜像），`.env` 设置 `TMDB_ATTRIBUTION_LOGO=/attribution/tmdb.svg`。
-2. `.env` 设置 `TMDB_BEARER_TOKEN=<API 读访问令牌>`、`TMDB_COMMERCIAL_LICENSE_CONFIRMED=true`。
+1. 将 TMDB 官方标识文件放入仓库 `public/attribution/`（需提交并重新构建镜像，因为 `public/` 在构建时被复制进镜像），在“TMDB 设置”的徽标字段填写 `/attribution/tmdb.svg`。
+2. 登录后台，在 `/admin/metadata` 的“TMDB 设置”中填写 API 读访问令牌、勾选商业授权确认并保存（立即生效，无需重启；令牌加密存入数据库，需要 `CREDENTIALS_ENCRYPTION_KEY` 保持不变，否则需重新填写）。旧的 `TMDB_*` 环境变量仍作为未填字段的后备。
 3. `docker compose up -d --build`。
 4. 验证：后台 `/admin/metadata` 与 `/admin/providers` 中 TMDB 状态不再是 `NOT_CONFIGURED` / `BLOCKED_BY_EXTERNAL_AUTHORIZATION`；搜索一部作品并预览；`/credits` 页面出现标识。
 5. TMDB 资料缓存不得超过 6 个月；终止授权时必须删除全部 TMDB 内容（见 [docs/deployment.md](../../deployment.md) 的 TMDB 一节）。
 
-**不可用时的降级**：保持 `TMDB_COMMERCIAL_LICENSE_CONFIRMED=false`，生产环境会拒绝 TMDB 调用；已有作品、播放、片库不受影响，仍可使用手工录入与内置 open-movies 元数据。
+**不可用时的降级**：不勾选“商业授权确认”，生产环境会拒绝 TMDB 调用；已有作品、播放、片库不受影响，仍可使用手工录入与内置 open-movies 元数据。
 
 ### 9.2 配置并验证 S3 兼容来源
 

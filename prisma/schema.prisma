@@ -457,3 +457,11 @@ model AuditLog {
 
   @@index([createdAt])
 }
+
+// Operator settings edited in the admin console (e.g. TMDB). `value` is
+// AES-256-GCM encrypted JSON (see src/server/crypto.ts); never sent to the browser.
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

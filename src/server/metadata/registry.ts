@@ -1,8 +1,7 @@
-import { openMoviesProvider } from "./open-movies";
-import { createTmdbProvider, type TmdbConfig } from "./tmdb";
-import { MetadataError, type MetadataProvider } from "./types";
+import type { TmdbConfig } from "./tmdb";
 
-// Metadata providers, configured from server-side environment variables.
+// TMDB configuration helpers. The live configuration comes from the admin
+// console (src/server/settings.ts); environment variables are only a fallback.
 // TMDB_BEARER_TOKEN must never use a NEXT_PUBLIC_ prefix.
 
 export function tmdbConfigFromEnv(env: NodeJS.ProcessEnv = process.env): TmdbConfig {
@@ -22,15 +21,21 @@ export function tmdbConfigFromEnv(env: NodeJS.ProcessEnv = process.env): TmdbCon
   };
 }
 
-let tmdb: MetadataProvider | null = null;
-
-export function metadataProviders(): MetadataProvider[] {
-  tmdb ??= createTmdbProvider(tmdbConfigFromEnv());
-  return [tmdb, openMoviesProvider];
-}
-
-export function getMetadataProvider(id: string): MetadataProvider {
-  const p = metadataProviders().find((x) => x.id === id);
-  if (!p) throw new MetadataError(`Unknown metadata provider: ${id}`, "NOT_FOUND");
-  return p;
+/** Settings saved in the admin console win over the environment fallback. */
+export function mergeTmdbConfig(
+  base: TmdbConfig,
+  stored: {
+    token?: string;
+    language?: string;
+    fallbackLanguages?: string[];
+    commercialLicenseConfirmed?: boolean;
+  },
+): TmdbConfig {
+  return {
+    ...base,
+    token: stored.token?.trim() || base.token,
+    language: stored.language?.trim() || base.language,
+    fallbackLanguages: stored.fallbackLanguages?.length ? stored.fallbackLanguages : base.fallbackLanguages,
+    commercialLicenseConfirmed: stored.commercialLicenseConfirmed ?? base.commercialLicenseConfirmed,
+  };
 }

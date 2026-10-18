@@ -22,7 +22,7 @@ import {
   sourceValues,
   TITLE_FIELDS,
 } from "@/server/metadata/merge";
-import { getMetadataProvider } from "@/server/metadata/registry";
+import { getMetadataProvider } from "@/server/metadata/providers";
 import {
   describeMetadataError,
   isUsable,
@@ -63,7 +63,7 @@ export default async function MetadataPreview({
   if (kind !== "movie" && kind !== "tv") notFound();
   let provider;
   try {
-    provider = getMetadataProvider(providerId);
+    provider = await getMetadataProvider(providerId);
   } catch {
     notFound();
   }

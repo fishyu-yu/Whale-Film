@@ -29,13 +29,14 @@ import {
   unlinkTitle,
 } from "@/server/metadata/import";
 import { addOverrides, editedFields, TITLE_FIELDS, type TitleField } from "@/server/metadata/merge";
-import { getMetadataProvider } from "@/server/metadata/registry";
+import { getMetadataProvider } from "@/server/metadata/providers";
 import { describeMetadataError, isUsable, parseRef } from "@/server/metadata/types";
 import { probePlayback } from "@/server/playback-probe";
 import { newDeviceId, QuarkClient } from "@/server/providers/quark-client";
 import { getProviderDefinition } from "@/server/providers/registry";
 import { providerFor, validateSource } from "@/server/sources";
 import { requireAdmin } from "@/server/session";
+import { getTmdbSettings, saveTmdbSettings } from "@/server/settings";
 import { autoMatchSource, failStaleJobs, runSyncJob, uniqueSlug } from "@/server/sync-core";
 
 // Every action re-checks the admin role on the server and writes an audit
@@ -519,9 +520,48 @@ export async function setUserBanned(userId: string, banned: boolean) {
 
 // ---------------------------------------------------------------- metadata (TMDB / open movies)
 
-function metadataProviderFor(id: string) {
+const LANG = /^[a-z]{2,3}(-[A-Z]{2})?$/;
+
+/** TMDB settings (stored encrypted in the database). An empty token keeps the saved one. */
+export async function saveTmdbSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const current = await getTmdbSettings();
+  const language = str(fd, "language") || "zh-CN";
+  const fallbackLanguages = str(fd, "fallbackLanguages")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (!LANG.test(language)) return fail("主语言格式应类似 zh-CN");
+  if (fallbackLanguages.some((l) => l !== "original" && !LANG.test(l))) {
+    return fail("备用语言用逗号分隔，格式如 en-US，或 original");
+  }
+  const attributionLogo = str(fd, "attributionLogo");
+  if (
+    attributionLogo &&
+    !(attributionLogo.startsWith("https://") || (attributionLogo.startsWith("/") && !attributionLogo.startsWith("//")))
+  ) {
+    return fail("徽标需为 https 链接或以 / 开头的站内路径");
+  }
+  const newToken = str(fd, "token");
+  const clearToken = fd.get("clearToken") === "on";
+  await saveTmdbSettings({
+    token: clearToken ? undefined : newToken || current.token,
+    language,
+    fallbackLanguages: fallbackLanguages.length ? fallbackLanguages : ["en-US", "original"],
+    commercialLicenseConfirmed: fd.get("commercialLicenseConfirmed") === "on",
+    attributionLogo: attributionLogo || undefined,
+  });
+  await audit(admin.id, "settings.tmdb", "AppSetting", "tmdb", {
+    tokenChanged: clearToken || !!newToken,
+    commercialLicenseConfirmed: fd.get("commercialLicenseConfirmed") === "on",
+  });
+  refresh();
+  return { ok: true, message: "TMDB 设置已保存" };
+}
+
+async function metadataProviderFor(id: string) {
   try {
-    const p = getMetadataProvider(id);
+    const p = await getMetadataProvider(id);
     const status = p.status();
     if (!isUsable(status)) return { error: status.message };
     return { provider: p };
@@ -546,7 +586,7 @@ export async function importMetadata(
   const admin = await requireAdmin();
   const ref = parseRef(refKey);
   if (!ref) return fail("无效的元数据编号");
-  const { provider, error } = metadataProviderFor(providerId);
+  const { provider, error } = await metadataProviderFor(providerId);
   if (!provider) return fail(error!);
   let result;
   try {
@@ -574,7 +614,7 @@ export async function linkMetadata(
   const ref = parseRef(refKey);
   const titleId = str(fd, "titleId");
   if (!ref || !titleId) return fail("请选择要关联的作品");
-  const { provider, error } = metadataProviderFor(providerId);
+  const { provider, error } = await metadataProviderFor(providerId);
   if (!provider) return fail(error!);
   const apply = fd
     .getAll("apply")
@@ -597,7 +637,7 @@ export async function syncTitleMetadata(titleId: string): Promise<ActionState> {
   const admin = await requireAdmin();
   const title = await db.title.findUniqueOrThrow({ where: { id: titleId }, select: { metadataProvider: true } });
   if (!title.metadataProvider) return fail("作品未关联元数据");
-  const { provider, error } = metadataProviderFor(title.metadataProvider);
+  const { provider, error } = await metadataProviderFor(title.metadataProvider);
   if (!provider) return fail(error!);
   try {
     const r = await syncTitle(db, provider, titleId);
@@ -616,7 +656,7 @@ export async function syncTitleMetadata(titleId: string): Promise<ActionState> {
 export async function startMetadataBatch(_: ActionState, fd: FormData): Promise<ActionState> {
   const admin = await requireAdmin();
   const providerId = str(fd, "provider") || "tmdb";
-  const { provider, error } = metadataProviderFor(providerId);
+  const { provider, error } = await metadataProviderFor(providerId);
   if (!provider) return fail(error!);
   const status = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).safeParse(str(fd, "status"));
   const running = await db.metadataSyncJob.findFirst({ where: { status: { in: ["QUEUED", "RUNNING"] } } });
@@ -701,7 +741,7 @@ export async function reviewImport(_: ActionState, fd: FormData): Promise<Action
   const fileIds = ids(fd);
   const ref = parseRef(str(fd, "ref"));
   if (!fileIds.length || !ref) return fail("请选择元数据");
-  const { provider, error } = metadataProviderFor(str(fd, "provider"));
+  const { provider, error } = await metadataProviderFor(str(fd, "provider"));
   if (!provider) return fail(error!);
   try {
     const r = await importAndMatch(db, provider, ref, fileIds, {
@@ -722,7 +762,7 @@ export async function reviewImport(_: ActionState, fd: FormData): Promise<Action
 export async function reviewSearch(_: ActionState, fd: FormData): Promise<ActionState> {
   await requireAdmin();
   const fileIds = ids(fd);
-  const { provider, error } = metadataProviderFor(str(fd, "provider"));
+  const { provider, error } = await metadataProviderFor(str(fd, "provider"));
   if (!provider) return fail(error!);
   const year = Number(str(fd, "year"));
   try {

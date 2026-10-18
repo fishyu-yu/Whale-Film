@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildImageUrl, DEFAULT_IMAGE_CONFIG, pickSize, sizedImage } from "../images";
-import { tmdbConfigFromEnv } from "../registry";
+import { mergeTmdbConfig, tmdbConfigFromEnv } from "../registry";
 import { createTmdbProvider, languageName, meaningful, pickTranslation, regionName, tmdbStatus } from "../tmdb";
 import { createTmdbClient } from "../tmdb-client";
 import { MetadataError } from "../types";
@@ -180,6 +180,24 @@ describe("TMDB status and configuration", () => {
       TMDB_FALLBACK_LANGUAGES: "zh-TW, en-US",
     } as unknown as NodeJS.ProcessEnv);
     expect(d).toMatchObject({ token: "t", commercialLicenseConfirmed: true, fallbackLanguages: ["zh-TW", "en-US"] });
+  });
+
+  it("lets settings saved in the admin console override the environment", () => {
+    const env = tmdbConfigFromEnv({ TMDB_BEARER_TOKEN: "env", TMDB_LANGUAGE: "ja-JP" } as unknown as NodeJS.ProcessEnv);
+    expect(mergeTmdbConfig(env, {})).toMatchObject({ token: "env", language: "ja-JP" });
+    const merged = mergeTmdbConfig(env, {
+      token: " db ",
+      language: "zh-CN",
+      fallbackLanguages: ["en-US"],
+      commercialLicenseConfirmed: true,
+    });
+    expect(merged).toMatchObject({
+      token: "db",
+      language: "zh-CN",
+      fallbackLanguages: ["en-US"],
+      commercialLicenseConfirmed: true,
+    });
+    expect(mergeTmdbConfig(env, { commercialLicenseConfirmed: false }).commercialLicenseConfirmed).toBe(false);
   });
 
   it("blocks production calls until the commercial licence is confirmed", async () => {

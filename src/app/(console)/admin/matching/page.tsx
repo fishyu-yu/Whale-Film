@@ -19,7 +19,7 @@ import { db } from "@/lib/db";
 import { formatBytes } from "@/lib/format";
 import { groupKey, parsedOf, type StoredCandidates } from "@/server/matching";
 import { confidenceOf, REVIEW_THRESHOLD, type ParsedMedia } from "@/server/media-parse";
-import { metadataProviders } from "@/server/metadata/registry";
+import { metadataProviders } from "@/server/metadata/providers";
 import { isUsable, refKey } from "@/server/metadata/types";
 
 export const metadata = { title: "匹配审核" };
@@ -67,7 +67,7 @@ export default async function MatchingPage({ searchParams }: PageProps<"/admin/m
     where: { missing: false },
     _count: true,
   });
-  const providers = metadataProviders().filter((p) => isUsable(p.status()));
+  const providers = (await metadataProviders()).filter((p) => isUsable(p.status()));
 
   // One card per work: all files that parse to the same title / year / kind.
   const groups = new Map<string, { parsed: ParsedMedia; files: typeof files }>();
