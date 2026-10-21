@@ -1,2 +1,27 @@
-preview.stdout.log
-preview.stderr.log
+# Dependencies and local caches
+node_modules/
+/.npm-cache/
+
+# Runtime data and private database backups
+/dist/data/
+/dist/catalog.json.pre-sqlite.bak
+/.local-postgres/
+
+# Private configuration; example files remain versioned
+.env*
+*.env
+!.env.example
+!*.env.example
+*.key
+*.pem
+
+# Logs and generated test output
+*.log
+.playwright-cli/
+coverage/
+test-results/
+playwright-report/
+
+# Operating system files
+.DS_Store
+Thumbs.db
