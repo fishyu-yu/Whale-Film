@@ -1,0 +1,66 @@
+{
+  "count": 1000000,
+  "seedMs": 145697,
+  "postgres": "PostgreSQL 18.4 on x86_64-windows, compiled by msvc-19.44.35226, 64-bit",
+  "createdAt": "2026-10-20T05:49:34.976Z",
+  "scope": "local database query timings; 1000 repeated metadata templates; no HTTP/CDN/images/write throughput; counts triggers disabled during synthetic load only",
+  "results": [
+    {
+      "name": "first",
+      "p50ms": 1.01,
+      "p95ms": 1.56
+    },
+    {
+      "name": "genre",
+      "p50ms": 0.86,
+      "p95ms": 1.14
+    },
+    {
+      "name": "combined",
+      "p50ms": 433.89,
+      "p95ms": 515.62
+    },
+    {
+      "name": "single",
+      "p50ms": 226.7,
+      "p95ms": 229.08
+    },
+    {
+      "name": "double",
+      "p50ms": 207.55,
+      "p95ms": 211.44
+    },
+    {
+      "name": "long",
+      "p50ms": 1.93,
+      "p95ms": 2.68
+    },
+    {
+      "name": "common",
+      "p50ms": 0.78,
+      "p95ms": 0.86
+    },
+    {
+      "name": "pinyin",
+      "p50ms": 2.4,
+      "p95ms": 3.27
+    },
+    {
+      "name": "absent",
+      "p50ms": 1.44,
+      "p95ms": 1.53
+    },
+    {
+      "name": "newest",
+      "p50ms": 0.69,
+      "p95ms": 0.85
+    }
+  ],
+  "deepCursorMs": 1.86,
+  "concurrent50": {
+    "elapsedMs": 101.81,
+    "p95ms": 91.5,
+    "poolMax": 10
+  },
+  "databaseBytes": 2184189631
+}

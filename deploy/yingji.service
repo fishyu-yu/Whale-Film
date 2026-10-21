@@ -1,0 +1,25 @@
+[Unit]
+Description=Yingji film catalog
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=yingji
+Group=yingji
+WorkingDirectory=/opt/yingji/dist
+EnvironmentFile=/etc/yingji/app.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/yingji
+UMask=0077
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

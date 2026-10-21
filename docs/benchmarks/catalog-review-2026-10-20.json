@@ -1,0 +1,342 @@
+{
+  "createdAt": "2026-10-20T04:46:10.418Z",
+  "node": "v24.19.0",
+  "sqlite": "3.53.4",
+  "cpu": "AMD Ryzen 7 7735H with Radeon Graphics",
+  "ramGiB": 15,
+  "method": "同一进程内存库；当前建表语句；模拟影片；每项预热1次、采样3次取中位数；计数与取页合计。不是 HTTP 并发压测，也不是 PostgreSQL 实测。",
+  "samples": [
+    {
+      "rows": 100000,
+      "mode": "current_schema",
+      "queries": [
+        {
+          "name": "curated_page_1",
+          "medianMs": 13.967,
+          "minMs": 13.866,
+          "maxMs": 14.072,
+          "total": 100000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX sqlite_autoindex_movies_1"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "curated_page_10000",
+          "medianMs": 149.109,
+          "minMs": 148.807,
+          "maxMs": 149.81,
+          "total": 100000,
+          "returned": 0,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX sqlite_autoindex_movies_1"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "genre_page_1",
+          "medianMs": 31.323,
+          "minMs": 30.844,
+          "maxMs": 31.389,
+          "total": 20000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "newest_page_1",
+          "medianMs": 16.185,
+          "minMs": 16.148,
+          "maxMs": 16.313,
+          "total": 100000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX sqlite_autoindex_movies_1"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "rating_page_1",
+          "medianMs": 47.439,
+          "minMs": 47.357,
+          "maxMs": 47.569,
+          "total": 100000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX sqlite_autoindex_movies_1"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "short_search_miss",
+          "medianMs": 51.707,
+          "minMs": 51.632,
+          "maxMs": 52.727,
+          "total": 0,
+          "returned": 0,
+          "plans": {
+            "count": [
+              "SCAN m"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "rows": 1000000,
+      "mode": "current_schema",
+      "queries": [
+        {
+          "name": "curated_page_1",
+          "medianMs": 129.722,
+          "minMs": 128.778,
+          "maxMs": 130.308,
+          "total": 1000000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX sqlite_autoindex_movies_1"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "curated_page_10000",
+          "medianMs": 480.518,
+          "minMs": 479.102,
+          "maxMs": 480.979,
+          "total": 1000000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX sqlite_autoindex_movies_1"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "genre_page_1",
+          "medianMs": 298.208,
+          "minMs": 296.982,
+          "maxMs": 298.653,
+          "total": 200000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "newest_page_1",
+          "medianMs": 138.463,
+          "minMs": 137.591,
+          "maxMs": 139.795,
+          "total": 1000000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX sqlite_autoindex_movies_1"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "rating_page_1",
+          "medianMs": 482.889,
+          "minMs": 466.669,
+          "maxMs": 521.163,
+          "total": 1000000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX sqlite_autoindex_movies_1"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        },
+        {
+          "name": "short_search_miss",
+          "medianMs": 524.306,
+          "minMs": 519.365,
+          "maxMs": 543.08,
+          "total": 0,
+          "returned": 0,
+          "plans": {
+            "count": [
+              "SCAN m"
+            ],
+            "page": [
+              "SCAN m",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "rows": 1000000,
+      "mode": "with_candidate_indexes",
+      "queries": [
+        {
+          "name": "curated_page_1",
+          "medianMs": 11.138,
+          "minMs": 11.02,
+          "maxMs": 11.356,
+          "total": 1000000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX bench_movies_newest"
+            ],
+            "page": [
+              "SCAN m USING INDEX bench_movies_ord"
+            ]
+          }
+        },
+        {
+          "name": "curated_page_10000",
+          "medianMs": 16.734,
+          "minMs": 16.51,
+          "maxMs": 16.841,
+          "total": 1000000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX bench_movies_newest"
+            ],
+            "page": [
+              "SCAN m USING INDEX bench_movies_ord"
+            ]
+          }
+        },
+        {
+          "name": "genre_page_1",
+          "medianMs": 148.362,
+          "minMs": 147.712,
+          "maxMs": 149.4,
+          "total": 200000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m"
+            ],
+            "page": [
+              "SCAN m USING INDEX bench_movies_ord"
+            ]
+          }
+        },
+        {
+          "name": "newest_page_1",
+          "medianMs": 10.952,
+          "minMs": 10.805,
+          "maxMs": 10.955,
+          "total": 1000000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX bench_movies_newest"
+            ],
+            "page": [
+              "SCAN m USING INDEX bench_movies_newest"
+            ]
+          }
+        },
+        {
+          "name": "rating_page_1",
+          "medianMs": 10.996,
+          "minMs": 10.836,
+          "maxMs": 12.888,
+          "total": 1000000,
+          "returned": 24,
+          "plans": {
+            "count": [
+              "SCAN m USING COVERING INDEX bench_movies_newest"
+            ],
+            "page": [
+              "SCAN m USING INDEX bench_movies_rating"
+            ]
+          }
+        },
+        {
+          "name": "short_search_miss",
+          "medianMs": 539.657,
+          "minMs": 534.549,
+          "maxMs": 540.452,
+          "total": 0,
+          "returned": 0,
+          "plans": {
+            "count": [
+              "SCAN m"
+            ],
+            "page": [
+              "SCAN m USING INDEX bench_movies_ord"
+            ]
+          }
+        },
+        {
+          "name": "keyset_after_239976_without_count",
+          "medianMs": 0.083,
+          "minMs": 0.079,
+          "maxMs": 0.092,
+          "returned": 24,
+          "plans": {
+            "page": [
+              "SEARCH m USING INDEX bench_movies_ord ((ord,id)>(?,?))"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "sampleJsonBytes": 522,
+  "peakSampleRssMiB": 583
+}

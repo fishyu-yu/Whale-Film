@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+ <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="theme-color" content="#101010">
+ <meta name="description" content="映集管理后台">
+ <title>管理后台 · 映集</title>
+ <link rel="icon" href="favicon.svg" type="image/svg+xml">
+ <link rel="stylesheet" href="app.css">
+ <link rel="stylesheet" href="cinema.css">
+ <link rel="stylesheet" href="vendor/abyss/abyss.css">
+ <link rel="stylesheet" href="auth.css">
+ <link rel="stylesheet" href="quark-admin.css">
+ <script src="admin.js" type="module"></script>
+</head>
+<body class="subpage admin-page">
+ <header class="site-header">
+  <div class="header-center">
+   <nav class="top-nav" aria-label="管理后台导航">
+    <a href="index.html" class="emby-tab-button">← 返回映集</a>
+   </nav>
+   <span class="login-btn user-chip admin-chip" id="admin-chip" hidden><span id="admin-chip-name"></span><span class="role-badge admin" style="margin-left:2px">管理员</span></span>
+   <button type="button" class="text-button" id="admin-logout" hidden>退出 ↩</button>
+  </div>
+ </header>
+
+ <main class="library admin-library">
+  <nav class="admin-tabs" id="admin-tabs" hidden>
+   <button type="button" data-tab="movies" class="active" aria-pressed="true">影片管理</button>
+   <button type="button" data-tab="shelves" aria-pressed="false">首页货架</button>
+   <button type="button" data-tab="hero" aria-pressed="false">首页轮播</button>
+   <button type="button" data-tab="users" aria-pressed="false">用户管理</button>
+   <button type="button" data-tab="quark" aria-pressed="false">夸克网盘</button>
+  </nav>
+
+  <section id="tab-movies">
+   <div class="users-card">
+    <div class="movies-toolbar"><div><h2>影片列表 <span id="movies-count"></span></h2><p class="users-sub" style="margin:4px 0 0">↑↓ 调整排序，编辑 / 新增在浮窗表单中完成。</p></div><button type="button" id="btn-new-movie" class="primary-btn">+ 新增影片</button></div>
+    <div class="admin-query"><label for="movies-query">搜索</label><input id="movies-query" type="search" placeholder="按片名、导演或拼音搜索" maxlength="100" autocomplete="off"></div>
+    <div id="movies-table-wrap"><p class="users-empty">正在加载…</p></div>
+    <nav class="catalog-pager" aria-label="影片管理分页"><button type="button" class="ghost-btn" id="movies-prev">上一页</button><span id="movies-page-label" aria-live="polite"></span><button type="button" class="ghost-btn" id="movies-next">下一页</button></nav>
+   </div>
+  </section>
+
+  <section id="tab-shelves" hidden>
+   <div class="users-card">
+    <div class="movies-toolbar">
+     <div><h2>货架列表 <span id="sh-count"></span></h2><p class="users-sub" style="margin:4px 0 0">按筛选组合定制首页货架，拖动 ≡ 手柄可实时调整顺序。全部停用或清空时，首页回退为自动频道货架。</p></div>
+     <div style="display:flex;gap:10px"><button type="button" class="primary-btn" id="sh-new">+ 新建货架</button><button type="button" class="ghost-btn" id="sh-save">保存并生效</button></div>
+    </div>
+    <div id="shelves-table-wrap"><p class="users-empty">正在加载…</p></div>
+   </div>
+  </section>
+
+  <section id="tab-hero" hidden>
+   <div class="users-card">
+    <div class="movies-toolbar">
+     <div><h2>轮播列表 <span id="hero-count"></span></h2><p class="users-sub" style="margin:4px 0 0">搜索片名添加影片，拖动 ≡ 调整播放顺序（最多 12 部）。背景图 / 片名图在影片「编辑」里上传，缺失时自动使用默认图。</p></div>
+     <button type="button" class="ghost-btn" id="hero-save">保存并生效</button>
+    </div>
+    <div class="hero-search">
+     <input type="text" id="hero-search" placeholder="输入片名搜索影片…" autocomplete="off" maxlength="80">
+     <div id="hero-search-results" class="hero-search-results" hidden></div>
+    </div>
+    <div id="hero-table-wrap"><p class="users-empty">正在加载…</p></div>
+   </div>
+  </section>
+
+  <section id="tab-users" hidden>
+   <div class="users-card">
+    <div class="movies-toolbar"><div><h2>用户列表</h2><p class="users-sub" style="margin:4px 0 0">创建用户在浮窗表单中完成，内置管理员不可删除。</p></div><button type="button" class="primary-btn" id="btn-new-user">+ 新建用户</button></div>
+    <div class="admin-query"><label for="users-query">搜索</label><input id="users-query" type="search" placeholder="按用户名开头搜索" maxlength="100" autocomplete="off"></div>
+    <div id="users-table-wrap"><p class="users-empty">正在加载…</p></div>
+    <nav class="catalog-pager" aria-label="用户管理分页"><button type="button" class="ghost-btn" id="users-prev">上一页</button><span id="users-page-label" aria-live="polite"></span><button type="button" class="ghost-btn" id="users-next">下一页</button></nav>
+   </div>
+  </section>
+  <section id="tab-quark" hidden>
+   <div class="users-card">
+    <div class="movies-toolbar"><div><h2>夸克网盘 <span id="quark-count"></span></h2><p class="users-sub">绑定网盘账号，在后台查看目录和视频文件。</p></div><button type="button" id="quark-new" class="primary-btn">+ 添加网盘</button></div>
+    <p class="quark-notice" id="quark-notice">扫码授权通过第三方服务处理，请仅绑定你信任的账号。</p>
+    <div id="quark-sources"><p class="users-empty">正在加载…</p></div>
+    <p id="quark-error" class="form-error" role="alert" hidden></p>
+    <button type="button" class="ghost-btn" id="quark-reload" hidden>重新加载</button>
+   </div>
+   <div class="users-card" id="quark-detail" hidden>
+    <div class="movies-toolbar"><div><h2 id="quark-source-title"></h2><p class="users-sub" id="quark-source-path"></p></div><button type="button" class="ghost-btn" id="quark-edit">编辑设置</button></div>
+    <div class="quark-connection"><span id="quark-status" class="quark-badge"></span><span id="quark-message" role="status" aria-live="polite"></span></div>
+    <div class="quark-actions">
+     <button type="button" class="primary-btn" id="quark-login">扫码登录</button>
+     <button type="button" class="ghost-btn" id="quark-validate">验证连接</button>
+     <button type="button" class="ghost-btn" id="quark-browse">浏览网盘</button>
+     <button type="button" class="ghost-btn" id="quark-disconnect">解除绑定</button>
+     <button type="button" class="ghost-btn quark-danger" id="quark-delete">删除来源</button>
+    </div>
+    <p class="users-sub" id="quark-last-check"></p>
+   </div>
+   <div class="users-card" id="quark-browser" hidden>
+    <div class="movies-toolbar"><h2>网盘目录</h2><button type="button" class="ghost-btn" id="quark-refresh-files">刷新目录</button></div>
+    <nav id="quark-breadcrumb" class="quark-breadcrumb" aria-label="网盘目录路径"></nav>
+    <p class="form-error" id="quark-files-error" role="alert" hidden></p>
+    <div id="quark-files" aria-live="polite"></div>
+    <nav class="catalog-pager" aria-label="网盘目录分页"><button type="button" class="ghost-btn" id="quark-prev">上一页</button><span id="quark-page"></span><button type="button" class="ghost-btn" id="quark-next">下一页</button></nav>
+   </div>
+  </section>
+ </main>
+
+ <footer><a class="footer-brand" href="index.html">映集 <span>YINGJI</span></a><p>光影之间，总有一个属于你的故事。</p><div><a href="index.html">进入片库</a><span>·</span><span>海报与资料：TMDB / Cinemeta / TVmaze / Wikipedia</span></div></footer>
+
+ <dialog id="shelf-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-shelf-close aria-label="关闭">×</button>
+   <h2 class="auth-title" id="shelf-dialog-title">新建货架</h2>
+   <p class="auth-sub" style="margin:0 0 18px">配置首页货架的筛选组合、名称、排序和数量。</p>
+   <form class="movie-form" id="shelf-form">
+    <label>货架名称 *<input type="text" id="sh-name" maxlength="30" placeholder="如：香港电影"></label>
+    <label>频道<select id="sh-channel"><option value="">全部频道</option><option value="movie">电影</option><option value="tv">电视剧</option><option value="anime">动漫</option></select></label>
+    <label>国家 / 地区<select id="sh-region"><option value="">全部地区</option></select></label>
+    <label>类型<select id="sh-genre"><option value="">全部类型</option></select></label>
+    <label>年份之前<input type="number" id="sh-year" min="1889" max="2100" placeholder="不限"></label>
+    <label>排序<select id="sh-sort"><option value="curated">精选排序</option><option value="newest">最新优先</option><option value="rating">评分最高</option><option value="title">片名排序</option></select></label>
+    <label>显示数量（1-100）<input type="number" id="sh-limit" min="1" max="100" value="20"></label>
+    <p class="form-error" id="shelf-error" hidden></p>
+    <div class="form-actions full"><button type="button" class="ghost-btn" data-shelf-close>取消</button><button type="submit" class="primary-btn" id="shelf-add">保存到列表</button></div>
+   </form>
+  </div>
+ </dialog>
+
+ <dialog id="movie-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-movie-close aria-label="关闭">×</button>
+   <h2 class="auth-title" id="movie-editor-title">编辑影片</h2>
+   <p class="auth-sub" style="margin:0 0 18px">可先联网获取资料自动填表，再手动修改补充。</p>
+   <div class="meta-fetch">
+    <label>联网获取资料（输入中文或英文片名，自动填表 + 下载海报）<span class="mf-row"><input type="text" id="mf-query" maxlength="80" placeholder="如：星际穿越 / Interstellar"><select id="mf-type"><option value="movie">电影</option><option value="series">电视剧</option></select><button type="button" class="ghost-btn" id="mf-search">搜索</button></span></label>
+    <div id="mf-results" class="meta-results"></div>
+   </div>
+   <form id="movie-form" class="movie-form" novalidate>
+    <label>影片 ID（留空自动生成）<input type="text" id="mv-id" placeholder="如 movie:123456"></label>
+    <label>标题 *<input type="text" id="mv-title" maxlength="100" required></label>
+    <label>英文原名<input type="text" id="mv-original" maxlength="150"></label>
+    <label>年份 *<input type="number" id="mv-year" min="1889" max="2100" required></label>
+    <label>频道<select id="mv-channel"><option value="movie">电影</option><option value="tv">电视剧</option><option value="anime">动漫</option></select></label>
+    <label>类型（用顿号或逗号分隔）<input type="text" id="mv-genres" placeholder="科幻、冒险"></label>
+    <label>国家 / 地区<input type="text" id="mv-countries" placeholder="美国、日本"></label>
+    <label>原始语言<input type="text" id="mv-language" maxlength="50"></label>
+    <label>导演<input type="text" id="mv-director" maxlength="100"></label>
+    <label>片长（分钟）<input type="number" id="mv-runtime" min="1" max="6000"></label>
+    <label class="full">简介<textarea id="mv-summary" rows="4" maxlength="2000"></textarea></label>
+    <label>来源说明<input type="text" id="mv-source" maxlength="100" placeholder="编辑整理 / Wikipedia"></label>
+    <label>来源链接（https）<input type="url" id="mv-sourceurl" maxlength="300"></label>
+    <label class="full">海报 *<span class="upload-row"><input type="file" id="mv-poster-file" accept="image/jpeg,image/png,image/webp" class="upload-file" data-target="mv-poster"><input type="text" id="mv-poster" placeholder="assets/xxx.jpg" readonly class="upload-path"><img id="mv-poster-preview" class="upload-preview" alt="" hidden></span></label>
+    <label>背景图<span class="upload-row"><input type="file" id="mv-backdrop-file" accept="image/jpeg,image/png,image/webp" class="upload-file" data-target="mv-backdrop"><input type="text" id="mv-backdrop" placeholder="assets/xxx.jpg" readonly class="upload-path"><img id="mv-backdrop-preview" class="upload-preview" alt="" hidden></span></label>
+    <label>片名图（透明 PNG 效果最佳）<span class="upload-row"><input type="file" id="mv-logo-file" accept="image/jpeg,image/png,image/webp" class="upload-file" data-target="mv-logo"><input type="text" id="mv-logo" placeholder="assets/xxx.png" readonly class="upload-path"><img id="mv-logo-preview" class="upload-preview" alt="" hidden></span></label>
+    <p class="form-error" id="movie-error" hidden></p>
+    <div class="form-actions full"><button type="button" class="ghost-btn" data-movie-close>取消</button><button type="submit" class="primary-btn" id="movie-save">保存影片</button></div>
+   </form>
+  </div>
+ </dialog>
+
+ <dialog id="user-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-user-close aria-label="关闭">×</button>
+   <h2 class="auth-title">新建用户</h2>
+   <p class="auth-sub" style="margin:0 0 18px">创建后把初始密码告知对方，用户可自行修改。</p>
+   <form class="movie-form" id="create-form">
+    <label>用户名<input type="text" id="new-username" maxlength="24" required></label>
+    <label>初始密码（至少 12 位）<input type="password" id="new-password" minlength="12" required></label>
+    <label>角色<select id="new-role"><option value="user">普通用户</option><option value="admin">管理员</option></select></label>
+    <p class="form-error" id="create-error" hidden></p>
+    <div class="form-actions full"><button type="button" class="ghost-btn" data-user-close>取消</button><button type="submit" class="primary-btn">创建</button></div>
+   </form>
+  </div>
+ </dialog>
+
+ <dialog id="image-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-image-close aria-label="关闭">×</button>
+   <h2 class="auth-title" id="image-dialog-title">编辑图片</h2>
+   <p class="auth-sub" style="margin:0 0 16px">点击对应卡片选择图片，上传后自动生效。</p>
+   <div class="img-slot" data-field="poster">
+    <div class="img-slot-view poster"><img src="" alt=""></div>
+    <p class="img-slot-label">海报（2:3）<span class="ok-mark" hidden>✓ 已更新</span></p>
+    <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+   </div>
+   <div class="img-slot" data-field="backdrop">
+    <div class="img-slot-view wide"><img src="" alt=""></div>
+    <p class="img-slot-label">背景图（首页轮播大图，16:9）<span class="ok-mark" hidden>✓ 已更新</span></p>
+    <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+   </div>
+   <div class="img-slot" data-field="logo">
+    <div class="img-slot-view wide logo"><img src="" alt=""></div>
+    <p class="img-slot-label">片名图（透明 PNG 效果最佳）<span class="ok-mark" hidden>✓ 已更新</span></p>
+    <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+   </div>
+   <p class="form-error" id="image-error" hidden></p>
+  </div>
+ </dialog>
+
+ <dialog id="quark-source-dialog" class="quark-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-quark-source-close aria-label="关闭">×</button>
+   <h2 class="auth-title" id="quark-source-dialog-title">添加夸克网盘</h2>
+   <p class="auth-sub">先创建来源，再使用夸克 App 扫码登录。</p>
+   <form id="quark-source-form" class="movie-form">
+    <label class="full">来源名称<input id="quark-name" maxlength="60" placeholder="例如：我的夸克网盘" required></label>
+    <label class="full">根目录（可选）<input id="quark-root" maxlength="500" placeholder="例如：影视/电影，留空浏览整个网盘"></label>
+    <p class="form-error full" id="quark-save-error" role="alert" hidden></p>
+    <div class="form-actions full"><button type="button" class="ghost-btn" data-quark-source-close>取消</button><button type="submit" class="primary-btn" id="quark-save">保存来源</button></div>
+   </form>
+  </div>
+ </dialog>
+ <dialog id="quark-login-dialog" class="quark-dialog">
+  <div class="auth-body quark-qr-body">
+   <button type="button" class="auth-close" data-quark-login-close aria-label="关闭">×</button>
+   <h2 class="auth-title" id="quark-login-title">登录夸克网盘</h2>
+   <p class="auth-sub">使用夸克 App 扫描二维码，并在手机上确认授权。</p>
+   <div class="quark-qr-frame"><img id="quark-qr" alt="夸克网盘登录二维码" width="230" height="230" hidden><p id="quark-qr-placeholder">正在获取二维码…</p></div>
+   <p id="quark-login-message" role="status" aria-live="polite"></p>
+   <p class="users-sub" id="quark-countdown"></p>
+   <div class="quark-actions"><button type="button" class="ghost-btn" data-quark-login-close>关闭</button><button type="button" class="primary-btn" id="quark-qr-refresh">重新获取二维码</button></div>
+  </div>
+ </dialog>
+ <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body></html>

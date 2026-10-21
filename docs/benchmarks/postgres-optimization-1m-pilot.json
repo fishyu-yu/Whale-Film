@@ -1,0 +1,347 @@
+{
+  "count": 1000000,
+  "seedDigest": "424c439d40908dfb56764d1bd9bc98b74f2dde20b80354182e73c22d350439ef",
+  "postgres": "PostgreSQL 18.4 on x86_64-windows, compiled by msvc-19.44.35226, 64-bit",
+  "createdAt": "2026-10-20T12:30:13.097Z",
+  "scope": "same isolated database and original 1000 deterministic templates; 1 warmup / 20 samples; no result cache for query timings; user triggers disabled only during seeding; no HTTP/cloud/write-throughput claims",
+  "variants": [
+    {
+      "name": "baseline",
+      "results": [
+        {
+          "name": "first",
+          "p50ms": 1.02,
+          "p95ms": 1.45
+        },
+        {
+          "name": "genre",
+          "p50ms": 1.03,
+          "p95ms": 1.35
+        },
+        {
+          "name": "combined",
+          "p50ms": 143.06,
+          "p95ms": 230.97
+        },
+        {
+          "name": "single",
+          "p50ms": 6.74,
+          "p95ms": 7.87
+        },
+        {
+          "name": "double",
+          "p50ms": 6.78,
+          "p95ms": 7.9
+        },
+        {
+          "name": "long",
+          "p50ms": 3.77,
+          "p95ms": 4.16
+        },
+        {
+          "name": "common",
+          "p50ms": 1.21,
+          "p95ms": 1.49
+        },
+        {
+          "name": "pinyin",
+          "p50ms": 6.38,
+          "p95ms": 7.15
+        },
+        {
+          "name": "absent",
+          "p50ms": 1.19,
+          "p95ms": 1.52
+        },
+        {
+          "name": "newest",
+          "p50ms": 1.68,
+          "p95ms": 1.9
+        }
+      ]
+    },
+    {
+      "name": "optimized-routing-before-index",
+      "results": [
+        {
+          "name": "first",
+          "p50ms": 0.8,
+          "p95ms": 1.06
+        },
+        {
+          "name": "genre",
+          "p50ms": 1.06,
+          "p95ms": 3.57
+        },
+        {
+          "name": "combined",
+          "p50ms": 426.18,
+          "p95ms": 441.95
+        },
+        {
+          "name": "single",
+          "p50ms": 5.46,
+          "p95ms": 6.34
+        },
+        {
+          "name": "double",
+          "p50ms": 5.76,
+          "p95ms": 6.04
+        },
+        {
+          "name": "long",
+          "p50ms": 2.55,
+          "p95ms": 3.27
+        },
+        {
+          "name": "common",
+          "p50ms": 0.77,
+          "p95ms": 0.84
+        },
+        {
+          "name": "pinyin",
+          "p50ms": 3.4,
+          "p95ms": 3.86
+        },
+        {
+          "name": "absent",
+          "p50ms": 0.35,
+          "p95ms": 0.44
+        },
+        {
+          "name": "newest",
+          "p50ms": 0.7,
+          "p95ms": 0.87
+        }
+      ]
+    },
+    {
+      "name": "optimized-with-index",
+      "results": [
+        {
+          "name": "first",
+          "p50ms": 0.7,
+          "p95ms": 0.92
+        },
+        {
+          "name": "genre",
+          "p50ms": 0.81,
+          "p95ms": 1.03
+        },
+        {
+          "name": "combined",
+          "p50ms": 0.72,
+          "p95ms": 0.84
+        },
+        {
+          "name": "single",
+          "p50ms": 5.34,
+          "p95ms": 5.97
+        },
+        {
+          "name": "double",
+          "p50ms": 5.2,
+          "p95ms": 6.1
+        },
+        {
+          "name": "long",
+          "p50ms": 2.6,
+          "p95ms": 2.98
+        },
+        {
+          "name": "common",
+          "p50ms": 0.89,
+          "p95ms": 1.41
+        },
+        {
+          "name": "pinyin",
+          "p50ms": 3.26,
+          "p95ms": 3.66
+        },
+        {
+          "name": "absent",
+          "p50ms": 0.38,
+          "p95ms": 0.58
+        },
+        {
+          "name": "newest",
+          "p50ms": 0.7,
+          "p95ms": 0.86
+        }
+      ]
+    }
+  ],
+  "indexBuildMs": 4769,
+  "indexes": [
+    {
+      "indexrelname": "idx_movies_hot_us_scifi_newest",
+      "bytes": 4194304
+    },
+    {
+      "indexrelname": "idx_movies_hot_us_scifi_ord",
+      "bytes": 3424256
+    }
+  ],
+  "plans": {
+    "newest": [
+      {
+        "Plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.42,
+          "Total Cost": 136.49,
+          "Plan Rows": 61,
+          "Plan Width": 23,
+          "Actual Startup Time": 0.01,
+          "Actual Total Time": 0.045,
+          "Actual Rows": 61,
+          "Actual Loops": 1,
+          "Disabled": false,
+          "Shared Hit Blocks": 48,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Index Only Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "idx_movies_hot_us_scifi_newest",
+              "Relation Name": "movies",
+              "Alias": "movies",
+              "Startup Cost": 0.42,
+              "Total Cost": 189051.28,
+              "Plan Rows": 84751,
+              "Plan Width": 23,
+              "Actual Startup Time": 0.009,
+              "Actual Total Time": 0.041,
+              "Actual Rows": 61,
+              "Actual Loops": 1,
+              "Disabled": false,
+              "Heap Fetches": 40,
+              "Index Searches": 1,
+              "Shared Hit Blocks": 48,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 2,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.144,
+        "Triggers": [],
+        "Execution Time": 0.053
+      }
+    ],
+    "curated": [
+      {
+        "Plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.42,
+          "Total Cost": 197.03,
+          "Plan Rows": 61,
+          "Plan Width": 23,
+          "Actual Startup Time": 0.01,
+          "Actual Total Time": 0.081,
+          "Actual Rows": 61,
+          "Actual Loops": 1,
+          "Disabled": false,
+          "Shared Hit Blocks": 64,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "idx_movies_hot_us_scifi_ord",
+              "Relation Name": "movies",
+              "Alias": "movies",
+              "Startup Cost": 0.42,
+              "Total Cost": 273171.24,
+              "Plan Rows": 84751,
+              "Plan Width": 23,
+              "Actual Startup Time": 0.01,
+              "Actual Total Time": 0.075,
+              "Actual Rows": 61,
+              "Actual Loops": 1,
+              "Disabled": false,
+              "Index Searches": 1,
+              "Shared Hit Blocks": 64,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 2,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.158,
+        "Triggers": [],
+        "Execution Time": 0.09
+      }
+    ]
+  },
+  "cacheSerial100": {
+    "versionReads": 0,
+    "builds": 1
+  },
+  "cacheConcurrent100": {
+    "versionReads": 1,
+    "builds": 1
+  },
+  "databaseBytes": 2190538431
+}
