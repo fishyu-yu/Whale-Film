@@ -1,0 +1,46 @@
+{
+  "rows": 100000,
+  "node": "v24.19.0",
+  "indexBuildMs": 62377.0113,
+  "method": "当前完整派生索引，内存库；游标查询默认不计数，预热1次后5次中位数；不是HTTP并发压测。",
+  "queries": [
+    {
+      "name": "curated_first",
+      "medianMs": 0.208,
+      "returned": 24
+    },
+    {
+      "name": "genre_first",
+      "medianMs": 0.316,
+      "returned": 24
+    },
+    {
+      "name": "common_short",
+      "medianMs": 0.245,
+      "returned": 24
+    },
+    {
+      "name": "short_miss",
+      "medianMs": 0.115,
+      "returned": 0
+    },
+    {
+      "name": "director",
+      "medianMs": 0.235,
+      "returned": 1
+    },
+    {
+      "name": "newest",
+      "medianMs": 0.186,
+      "returned": 24
+    },
+    {
+      "name": "curated_after_60000",
+      "medianMs": 0.188,
+      "returned": 24
+    }
+  ],
+  "grams": 7214422,
+  "facets": 320000,
+  "databaseMiB": 437.3
+}

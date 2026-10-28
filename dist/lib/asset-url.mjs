@@ -1,0 +1,2 @@
+export const imageURL=value=>process.env.PUBLIC_ASSET_BASE&&/^assets\/[A-Za-z0-9._-]+$/.test(value)?process.env.PUBLIC_ASSET_BASE.replace(/\/$/,'')+'/'+value:value;
+export function imagePath(value){const s=String(value||'').trim(),base=process.env.PUBLIC_ASSET_BASE?.replace(/\/$/,'');const key=base&&s.startsWith(base+'/')?s.slice(base.length+1):s;return /^assets\/[A-Za-z0-9._-]+$/.test(key)?key:'';}

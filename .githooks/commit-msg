@@ -1,0 +1,40 @@
+#!/bin/sh
+# 校验提交信息是否符合 CONTRIBUTING.md 的 Conventional Commits 规范。
+# 安装：git config core.hooksPath .githooks
+
+msg_file="$1"
+first_line=$(head -n 1 "$msg_file")
+
+# 合并、回滚与 autosquash 信息由 Git 生成，跳过校验
+case "$first_line" in
+  "Merge "*|"Revert "*|"fixup!"*|"squash!"*) exit 0 ;;
+esac
+
+pattern='^(feat|fix|refactor|perf|test|docs|chore|build|ci|revert)(\([a-z0-9./-]+\))?: .+'
+
+if ! printf '%s\n' "$first_line" | grep -qE "$pattern"; then
+  cat >&2 <<'EOF'
+提交信息不符合规范：<type>(<scope>): <主题>
+  type  : feat fix refactor perf test docs chore build ci revert
+  scope : web admin catalog reading music auth db assets deploy git docs next（可省略）
+  示例  : feat(reading): 接入漫画与小说来源和章节阅读
+详见 CONTRIBUTING.md。临时绕过：git commit --no-verify
+EOF
+  exit 1
+fi
+
+# 主题部分必须能看出改了什么，禁止占位式描述
+subject=$(printf '%s\n' "$first_line" | sed -E 's/^[a-z]+(\([^)]*\))?: //')
+case "$subject" in
+  ""|update|updates|修改|更新|提交|fix|fixes|fixbug|fix\ bug|bugfix|wip|WIP|test|\?\?\?*)
+    echo "提交主题过于笼统，请写清改了什么：$subject" >&2
+    exit 1
+    ;;
+esac
+
+if [ "$(printf '%s' "$subject" | wc -c)" -gt 240 ]; then
+  echo "提交主题超过 72 个字符（中文约 240 字节），请精简或移到正文。" >&2
+  exit 1
+fi
+
+exit 0

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+ <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="theme-color" content="#101010">
+ <meta name="description" content="映集管理后台">
+ <title>管理后台 · 映集</title>
+ <link rel="icon" href="favicon.svg" type="image/svg+xml">
+ <link rel="stylesheet" href="app.css">
+ <link rel="stylesheet" href="cinema.css">
+ <link rel="stylesheet" href="vendor/abyss/abyss.css">
+ <link rel="stylesheet" href="auth.css">
+ <script src="admin.js" type="module"></script>
+</head>
+<body class="subpage admin-page">
+ <header class="site-header">
+  <div class="header-center">
+   <nav class="top-nav" aria-label="管理后台导航">
+    <a href="index.html" class="emby-tab-button">← 返回映集</a>
+   </nav>
+   <span class="login-btn user-chip admin-chip" id="admin-chip" hidden><span id="admin-chip-name"></span><span class="role-badge admin" style="margin-left:2px">管理员</span></span>
+   <button type="button" class="text-button" id="admin-logout" hidden>退出 ↩</button>
+  </div>
+ </header>
+
+ <main class="library admin-library">
+  <nav class="admin-tabs" id="admin-tabs" hidden>
+   <button type="button" data-tab="movies" class="active" aria-pressed="true">作品管理</button>
+   <button type="button" data-tab="comic-sources" aria-pressed="false">漫画源</button>
+   <button type="button" data-tab="users" aria-pressed="false">用户管理</button>
+  </nav>
+
+  <section id="tab-movies">
+   <div class="users-card">
+    <div class="admin-media-switch" id="media-switch" role="tablist" aria-label="作品类型">
+     <button type="button" data-media="movie" class="active" aria-pressed="true">影视</button>
+     <button type="button" data-media="comic" aria-pressed="false">漫画</button>
+     <button type="button" data-media="novel" aria-pressed="false">小说</button>
+     <button type="button" data-media="music" aria-pressed="false">音乐</button>
+    </div>
+    <div class="movies-toolbar"><div><h2><span id="movies-heading">影视列表</span> <span id="movies-count"></span></h2><p class="users-sub" style="margin:4px 0 0">↑↓ 调整排序，编辑 / 新增在浮窗表单中完成。</p></div><button type="button" id="btn-new-movie" class="primary-btn">+ 新增影视</button></div>
+    <div class="admin-query"><label for="movies-query">搜索</label><input id="movies-query" type="search" placeholder="按片名、导演或拼音搜索" maxlength="100" autocomplete="off"></div>
+    <div id="movies-table-wrap"><p class="users-empty">正在加载…</p></div>
+    <nav class="catalog-pager" aria-label="影片管理分页"><button type="button" class="ghost-btn" id="movies-prev">上一页</button><span id="movies-page-label" aria-live="polite"></span><button type="button" class="ghost-btn" id="movies-next">下一页</button></nav>
+   </div>
+  </section>
+
+  <section id="tab-comic-sources" hidden>
+   <div class="users-card">
+    <div class="movies-toolbar">
+     <div><h2>漫画源</h2><p class="users-sub" style="margin:4px 0 0">导入 VeneraNext 兼容的 .js 漫画源；作品与章节按需从源读取，不写入数据库。</p></div>
+     <div class="row-actions" style="gap:8px"><button type="button" class="ghost-btn" id="btn-import-comic-repo">+ 导入仓库</button><button type="button" class="primary-btn" id="btn-new-comic-source">+ 导入漫画源</button></div>
+    </div>
+    <div id="comic-sources-wrap"><p class="users-empty">正在加载…</p></div>
+   </div>
+  </section>
+
+  <section id="tab-users" hidden>
+   <div class="users-card">
+    <div class="movies-toolbar"><div><h2>用户列表</h2><p class="users-sub" style="margin:4px 0 0">创建用户在浮窗表单中完成，内置管理员不可删除。</p></div><button type="button" class="primary-btn" id="btn-new-user">+ 新建用户</button></div>
+    <div class="admin-query"><label for="users-query">搜索</label><input id="users-query" type="search" placeholder="按用户名开头搜索" maxlength="100" autocomplete="off"></div>
+    <div id="users-table-wrap"><p class="users-empty">正在加载…</p></div>
+    <nav class="catalog-pager" aria-label="用户管理分页"><button type="button" class="ghost-btn" id="users-prev">上一页</button><span id="users-page-label" aria-live="polite"></span><button type="button" class="ghost-btn" id="users-next">下一页</button></nav>
+   </div>
+  </section>
+ </main>
+
+ <footer><a class="footer-brand" href="index.html">映集 <span>YINGJI</span></a><p>光影之间，总有一个属于你的故事。</p><div><a href="index.html">进入片库</a><span>·</span><span>海报与资料：TMDB / Cinemeta / TVmaze / Wikipedia</span></div></footer>
+
+
+ <dialog id="movie-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-movie-close aria-label="关闭">×</button>
+   <h2 class="auth-title" id="movie-editor-title">编辑影片</h2>
+   <p class="auth-sub" style="margin:0 0 18px">可先联网获取资料自动填表，再手动修改补充。</p>
+   <div class="meta-fetch">
+    <label>联网获取资料（输入中文或英文片名，自动填表 + 下载海报）<span class="mf-row"><input type="text" id="mf-query" maxlength="80" placeholder="如：星际穿越 / Interstellar"><select id="mf-type"><option value="movie">电影</option><option value="series">电视剧</option></select><button type="button" class="ghost-btn" id="mf-search">搜索</button></span></label>
+    <div id="mf-results" class="meta-results"></div>
+   </div>
+   <form id="movie-form" class="movie-form" novalidate>
+    <label>影片 ID（留空自动生成）<input type="text" id="mv-id" placeholder="如 movie:123456"></label>
+    <label>标题 *<input type="text" id="mv-title" maxlength="100" required></label>
+    <label>英文原名<input type="text" id="mv-original" maxlength="150"></label>
+    <label>年份 *<input type="number" id="mv-year" min="1889" max="2100" required></label>
+    <label>频道<select id="mv-channel"><option value="movie">电影</option><option value="tv">电视剧</option><option value="anime">动漫</option><option value="comic">漫画</option><option value="novel">小说</option><option value="music">音乐</option></select></label>
+    <label>类型（用顿号或逗号分隔）<input type="text" id="mv-genres" placeholder="科幻、冒险"></label>
+    <label>国家 / 地区<input type="text" id="mv-countries" placeholder="美国、日本"></label>
+    <label>原始语言<input type="text" id="mv-language" maxlength="50"></label>
+    <label>导演<input type="text" id="mv-director" maxlength="100"></label>
+    <label>片长（分钟）<input type="number" id="mv-runtime" min="1" max="6000"></label>
+    <label class="full">简介<textarea id="mv-summary" rows="4" maxlength="2000"></textarea></label>
+    <label>来源说明<input type="text" id="mv-source" maxlength="100" placeholder="编辑整理 / Wikipedia"></label>
+    <label>来源链接（https）<input type="url" id="mv-sourceurl" maxlength="300"></label>
+    <label class="full">海报 *<span class="upload-row"><input type="file" id="mv-poster-file" accept="image/jpeg,image/png,image/webp" class="upload-file" data-target="mv-poster"><input type="text" id="mv-poster" placeholder="assets/xxx.jpg" readonly class="upload-path"><img id="mv-poster-preview" class="upload-preview" alt="" hidden></span></label>
+    <label>背景图<span class="upload-row"><input type="file" id="mv-backdrop-file" accept="image/jpeg,image/png,image/webp" class="upload-file" data-target="mv-backdrop"><input type="text" id="mv-backdrop" placeholder="assets/xxx.jpg" readonly class="upload-path"><img id="mv-backdrop-preview" class="upload-preview" alt="" hidden></span></label>
+    <p class="form-error" id="movie-error" hidden></p>
+    <div class="form-actions full"><button type="button" class="ghost-btn" data-movie-close>取消</button><button type="submit" class="primary-btn" id="movie-save">保存影片</button></div>
+   </form>
+  </div>
+ </dialog>
+
+ <dialog id="user-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-user-close aria-label="关闭">×</button>
+   <h2 class="auth-title">新建用户</h2>
+   <p class="auth-sub" style="margin:0 0 18px">创建后把初始密码告知对方，用户可自行修改。</p>
+   <form class="movie-form" id="create-form">
+    <label>用户名<input type="text" id="new-username" maxlength="24" required></label>
+    <label>初始密码（至少 12 位）<input type="password" id="new-password" minlength="12" required></label>
+    <label>角色<select id="new-role"><option value="user">普通用户</option><option value="admin">管理员</option></select></label>
+    <p class="form-error" id="create-error" hidden></p>
+    <div class="form-actions full"><button type="button" class="ghost-btn" data-user-close>取消</button><button type="submit" class="primary-btn">创建</button></div>
+   </form>
+  </div>
+ </dialog>
+
+ <dialog id="comic-source-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-comic-source-close aria-label="关闭">×</button>
+   <h2 class="auth-title">导入漫画源</h2>
+   <p class="auth-sub" style="margin:0 0 18px">支持 VeneraNext 兼容的 .js 源脚本。只启用搜索、详情、目录和章节图片，不执行账号、收藏、评论等能力。</p>
+   <form class="movie-form" id="comic-source-form" novalidate>
+    <label class="full">名称（留空使用源自身名称）<input type="text" id="cs-name" maxlength="60" placeholder="如：漫画源名称"></label>
+    <label class="full">源脚本 .js<textarea id="cs-script" rows="9" placeholder="粘贴脚本内容"></textarea></label>
+    <label class="full">或脚本地址（二选一）<input type="url" id="cs-url" placeholder="https://example.com/source.js"></label>
+    <label class="check" style="grid-column:1/-1;display:flex;flex-direction:row;align-items:flex-start;gap:8px"><input type="checkbox" id="cs-trusted" style="width:auto;margin-top:2px"> <span>我确认该脚本来自可信来源。脚本会在服务器执行，只应导入你信任的源。</span></label>
+    <p class="form-error" id="comic-source-error" style="grid-column:1/-1" hidden></p>
+    <div class="form-actions" style="grid-column:1/-1"><button type="button" class="ghost-btn" data-comic-source-close>取消</button><button type="submit" class="primary-btn" id="comic-source-save">导入</button></div>
+   </form>
+  </div>
+ </dialog>
+
+ <dialog id="comic-repo-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-comic-repo-close aria-label="关闭">×</button>
+   <h2 class="auth-title">导入源仓库</h2>
+   <p class="auth-sub" style="margin:0 0 18px">填写 Venera 源仓库的 index.json 地址，会一次导入列表里的全部源。只导入你信任的仓库。</p>
+   <form class="movie-form" id="comic-repo-form" novalidate>
+    <label class="full">仓库地址 *<input type="url" id="cr-url" placeholder="https://example.com/index.json" required></label>
+    <label class="check" style="grid-column:1/-1;display:flex;flex-direction:row;align-items:flex-start;gap:8px"><input type="checkbox" id="cr-trusted" style="width:auto;margin-top:2px"> <span>我确认该仓库与里面的源脚本来自可信来源。</span></label>
+    <p class="form-error" id="comic-repo-error" style="grid-column:1/-1" hidden></p>
+    <div class="form-actions" style="grid-column:1/-1"><button type="button" class="ghost-btn" data-comic-repo-close>取消</button><button type="submit" class="primary-btn" id="comic-repo-save">导入全部</button></div>
+   </form>
+  </div>
+ </dialog>
+
+ <dialog id="image-dialog">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-image-close aria-label="关闭">×</button>
+   <h2 class="auth-title" id="image-dialog-title">编辑图片</h2>
+   <p class="auth-sub" style="margin:0 0 16px">点击对应卡片选择图片，上传后自动生效。</p>
+   <div class="img-slot" data-field="poster">
+    <div class="img-slot-view poster"><img src="" alt=""></div>
+    <p class="img-slot-label">海报（2:3）<span class="ok-mark" hidden>✓ 已更新</span></p>
+    <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+   </div>
+   <div class="img-slot" data-field="backdrop">
+    <div class="img-slot-view wide"><img src="" alt=""></div>
+    <p class="img-slot-label">背景图（首页轮播大图，16:9）<span class="ok-mark" hidden>✓ 已更新</span></p>
+    <input type="file" accept="image/jpeg,image/png,image/webp" hidden>
+   </div>
+   <p class="form-error" id="image-error" hidden></p>
+  </div>
+ </dialog>
+
+ <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body></html>

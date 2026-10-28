@@ -1,85 +1,105 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# ---------------------------------------------------------------------------
+# 映集 / Whale-Film 仓库忽略规则
+# 规则分三块：通用、映集本地开发（dist/）、Next.js 工程（frontend/）。
+# 新增规则请写进对应分块并注明原因，避免误伤已跟踪文件。
+# ---------------------------------------------------------------------------
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
+# ---------------------------------------------------------------------------
+# 通用：依赖、缓存、日志、临时文件
+# ---------------------------------------------------------------------------
+node_modules/
+/.npm-cache/
+.pnpm-store/
 .yarn/*
 !.yarn/patches
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
+.pnp
+.pnp.*
 
-# testing
-/coverage
-
-# next.js
-/.next/
-/out/
-
-# production
-/build
-
-# misc
-.DS_Store
-*.pem
-
-# debug
+*.log
+logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+*.tmp
+*.temp
+*.pid
+*.part
+*.crdownload
+/tmp/
+.DS_Store
+Thumbs.db
+
+# 编辑器与本地 agent 配置
+/.vscode/
+/.idea/
+/.claude/
+*.swp
+
+# ---------------------------------------------------------------------------
+# 密钥与私有配置：只保留示例文件
+# ---------------------------------------------------------------------------
 .env*
+*.env
+!.env.example
+!*.env.example
+*.key
+*.p12
+*.pfx
+*.pem
+*.cookies.txt
+secrets/
+.provider-tokens/
 
-# vercel
+# ---------------------------------------------------------------------------
+# 映集（dist/）：本地数据库、运行时数据、预览脚本
+# ---------------------------------------------------------------------------
+/dist/data/
+/dist/catalog.json.pre-sqlite.bak
+/dist/node_modules/
+/.local-postgres/
+/.i18n-backup/
+/.openai/
+/backups/
+/scripts/out/
+
+# 本机预览守护脚本硬编码本机路径与日志位置，仅本机使用
+/preview-*.mjs
+/preview-run.cmd
+/yingji-run.mjs
+/.playwright-cli/
+
+# 调试截图与验收图片留在本机，不入库；正式素材放 dist/assets/
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.gif
+
+# ---------------------------------------------------------------------------
+# Next.js 工程（frontend/）：构建产物与生成代码
+# ---------------------------------------------------------------------------
+/.next/
+/out/
+/build/
 .vercel
-
-# typescript
 *.tsbuildinfo
 next-env.d.ts
+/src/generated/
 
-# keep the env template
-!.env.example
-
-# logs
-*.log
-logs/
-
-# local databases (Prisma dev / PGlite / SQLite)
+# 本地数据库与测试产物
 *.db
 *.db-journal
 *.sqlite
 /.prisma-dev/
 /data/
-
-# generated Prisma client
-/src/generated/
-
-# private keys and provider credentials
-*.key
-*.p12
-*.pfx
-secrets/
-.provider-tokens/
-*.cookies.txt
-
-# temporary downloads
-/tmp/
-*.part
-*.crdownload
-
-# test output
+/coverage/
 /test-results/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
-
-# local agent/editor config
-/.claude/
-
-# from Whale-Film frontend
-preview.stdout.log
-preview.stderr.log

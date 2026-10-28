@@ -1,0 +1,239 @@
+/* 存储层：SQLite 连接、建表/迁移、影片/用户/货架/轮播/观影历史的读写 */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import Database from 'better-sqlite3';
+import { pinyin } from 'pinyin-pro';
+import { setupCatalog, indexMovie } from './catalog.mjs';
+
+/* dist 为站点根（lib 的上一级） */
+export const root = path.resolve(import.meta.dirname, '..');
+/* 数据目录可用环境变量隔离（测试用），默认 dist/data */
+export const dataDir = process.env.YINGJI_DATA_DIR ? path.resolve(process.env.YINGJI_DATA_DIR) : path.join(root, 'data');
+fs.mkdirSync(dataDir, { recursive: true });
+
+export const assetsDir = path.join(root, 'assets');
+const dbFile = path.join(dataDir, 'movie.db');
+/* 旧 JSON 数据文件（仅作为一次性迁移来源，迁移后改名 *.pre-sqlite.bak 保留备份） */
+const usersFile = path.join(dataDir, 'users.json');
+const shelvesFile = path.join(dataDir, 'shelves.json');
+const catalogFile = path.join(root, 'catalog.json');
+
+export const db = new Database(dbFile);
+let catalogReady = false;
+db.pragma('journal_mode = WAL');
+db.pragma('synchronous = NORMAL');
+db.exec(`
+CREATE TABLE IF NOT EXISTS movies(
+  id TEXT PRIMARY KEY,
+  ord INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL DEFAULT '',
+  originalTitle TEXT NOT NULL DEFAULT '',
+  year INTEGER,
+  channel TEXT NOT NULL DEFAULT 'movie',
+  type TEXT NOT NULL DEFAULT 'movie',
+  genres TEXT NOT NULL DEFAULT '[]',
+  countries TEXT NOT NULL DEFAULT '[]',
+  language TEXT NOT NULL DEFAULT '',
+  director TEXT NOT NULL DEFAULT '',
+  runtime INTEGER NOT NULL DEFAULT 0,
+  summary TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '',
+  sourceUrl TEXT NOT NULL DEFAULT '',
+  poster TEXT NOT NULL DEFAULT '',
+  backdrop TEXT NOT NULL DEFAULT '',
+  logo TEXT NOT NULL DEFAULT '',
+  py TEXT NOT NULL DEFAULT '',
+  pyAb TEXT NOT NULL DEFAULT '',
+  extra TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS users(
+  id TEXT PRIMARY KEY,
+  username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  role TEXT NOT NULL DEFAULT 'user',
+  builtin INTEGER NOT NULL DEFAULT 0,
+  mustChangePassword INTEGER NOT NULL DEFAULT 0,
+  createdAt INTEGER NOT NULL DEFAULT 0,
+  salt TEXT NOT NULL,
+  hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS shelves(
+  id TEXT PRIMARY KEY,
+  idx INTEGER NOT NULL DEFAULT 0,
+  name TEXT NOT NULL,
+  channel TEXT NOT NULL DEFAULT '',
+  region TEXT NOT NULL DEFAULT '',
+  genre TEXT NOT NULL DEFAULT '',
+  year TEXT NOT NULL DEFAULT '',
+  sort TEXT NOT NULL DEFAULT 'curated',
+  lim INTEGER NOT NULL DEFAULT 20,
+  enabled INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS hero(
+  idx INTEGER PRIMARY KEY,
+  movie_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS watched(
+  user_id TEXT NOT NULL,
+  movie_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY(user_id, movie_id)
+);
+CREATE VIRTUAL TABLE IF NOT EXISTS movies_fts USING fts5(id UNINDEXED, text, pinyin, tokenize='trigram');
+`);
+/* 旧库升级：users 表补充 tokenVer（会话版本号，改密/重置后使旧 token 失效） */
+{ const cols = db.prepare('PRAGMA table_info(users)').all(); if (!cols.some(c => c.name === 'tokenVer')) db.exec('ALTER TABLE users ADD COLUMN tokenVer INTEGER NOT NULL DEFAULT 0'); }
+
+const FIXED_MOVIE_KEYS = new Set(['id', 'order', 'title', 'originalTitle', 'year', 'channel', 'type', 'genres', 'countries', 'language', 'director', 'runtime', 'summary', 'source', 'sourceUrl', 'poster', 'backdrop', 'logo', 'py', 'pyAb']);
+
+function pinyinOf(movie) {
+  const src = [movie.title, movie.originalTitle].filter(Boolean).join(' ').trim();
+  if (!src) return { py: '', pyAb: '' };
+  try {
+    const clean = arr => arr.join('').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const py = clean(pinyin(src, { toneType: 'none', type: 'array', nonZh: 'consecutive' }));
+    const ab = clean(pinyin(src, { pattern: 'first', toneType: 'none', type: 'array', nonZh: 'consecutive' }));
+    return { py, pyAb: ab };
+  } catch { return { py: '', pyAb: '' }; }
+}
+
+function rowToMovie(row) {
+  let extra = {};
+  try { extra = JSON.parse(row.extra || '{}'); } catch {}
+  return {
+    ...extra,
+    id: row.id,
+    order: row.ord,
+    title: row.title,
+    originalTitle: row.originalTitle,
+    year: row.year,
+    channel: row.channel,
+    type: row.type,
+    genres: JSON.parse(row.genres || '[]'),
+    countries: JSON.parse(row.countries || '[]'),
+    language: row.language,
+    director: row.director,
+    runtime: row.runtime,
+    summary: row.summary,
+    source: row.source,
+    sourceUrl: row.sourceUrl,
+    poster: row.poster,
+    backdrop: row.backdrop,
+    logo: row.logo,
+    py: row.py,
+    pyAb: row.pyAb
+  };
+}
+
+function writeMovie(movie) {
+  return db.transaction(() => writeMovieRow(movie))();
+}
+function writeMovieRow(movie) {
+  const { py, pyAb } = pinyinOf(movie);
+  movie.py = py; movie.pyAb = pyAb;
+  const extra = {};
+  for (const [k, v] of Object.entries(movie)) if (!FIXED_MOVIE_KEYS.has(k)) extra[k] = v;
+  db.prepare(`INSERT INTO movies(id,ord,title,originalTitle,year,channel,type,genres,countries,language,director,runtime,summary,source,sourceUrl,poster,backdrop,logo,py,pyAb,extra)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET
+      ord=excluded.ord,title=excluded.title,originalTitle=excluded.originalTitle,year=excluded.year,channel=excluded.channel,type=excluded.type,
+      genres=excluded.genres,countries=excluded.countries,language=excluded.language,director=excluded.director,runtime=excluded.runtime,
+      summary=excluded.summary,source=excluded.source,sourceUrl=excluded.sourceUrl,poster=excluded.poster,backdrop=excluded.backdrop,
+      logo=excluded.logo,py=excluded.py,pyAb=excluded.pyAb,extra=excluded.extra`).run(
+    movie.id, movie.order ?? 0, movie.title ?? '', movie.originalTitle ?? '', movie.year ?? null,
+    movie.channel ?? 'movie', movie.type ?? 'movie', JSON.stringify(movie.genres ?? []), JSON.stringify(movie.countries ?? []),
+    movie.language ?? '', movie.director ?? '', movie.runtime ?? 0, movie.summary ?? '', movie.source ?? '',
+    movie.sourceUrl ?? '', movie.poster ?? '', movie.backdrop ?? '', movie.logo ?? '', py, pyAb, JSON.stringify(extra)
+  );
+  if (catalogReady) indexMovie(db, db.prepare('SELECT * FROM movies WHERE id=?').get(movie.id));
+}
+
+export const allMovies = () => db.prepare('SELECT * FROM movies ORDER BY ord, id').all().map(rowToMovie);
+
+function rowToUser(row) {
+  return { id: row.id, username: row.username, role: row.role, builtin: !!row.builtin, mustChangePassword: !!row.mustChangePassword, createdAt: row.createdAt, salt: row.salt, hash: row.hash, tokenVer: row.tokenVer || 0 };
+}
+export const getUserById = id => { const r = db.prepare('SELECT * FROM users WHERE id = ?').get(id); return r ? rowToUser(r) : null; };
+export const getUserByName = name => { const r = db.prepare('SELECT * FROM users WHERE username = ? COLLATE NOCASE').get(name); return r ? rowToUser(r) : null; };
+export function insertUser(u) {
+  db.prepare('INSERT INTO users(id,username,role,builtin,mustChangePassword,createdAt,salt,hash) VALUES(?,?,?,?,?,?,?,?)')
+    .run(u.id, u.username, u.role, u.builtin ? 1 : 0, u.mustChangePassword ? 1 : 0, u.createdAt, u.salt, u.hash);
+}
+export function rowToUserPublic(row) { return rowToUser(row); }
+
+function rowToShelf(row) {
+  return { id: row.id, name: row.name, channel: row.channel, region: row.region, genre: row.genre, year: row.year, sort: row.sort, limit: row.lim, enabled: !!row.enabled };
+}
+export function replaceShelves(shelves) {
+  const tx = db.transaction(list => {
+    db.prepare('DELETE FROM shelves').run();
+    const ins = db.prepare('INSERT INTO shelves(id,idx,name,channel,region,genre,year,sort,lim,enabled) VALUES(?,?,?,?,?,?,?,?,?,?)');
+    list.forEach((s, i) => ins.run(s.id, i, s.name, s.channel ?? '', s.region ?? '', s.genre ?? '', s.year ?? '', s.sort ?? 'curated', s.limit ?? 20, s.enabled === false ? 0 : 1));
+  });
+  tx(shelves);
+}
+export const allShelves = () => db.prepare('SELECT * FROM shelves ORDER BY idx').all().map(rowToShelf);
+export const allHero = () => db.prepare('SELECT movie_id FROM hero ORDER BY idx').all().map(r => r.movie_id);
+export function replaceHero(ids) {
+  const tx = db.transaction(list => {
+    db.prepare('DELETE FROM hero').run();
+    const ins = db.prepare('INSERT INTO hero(idx, movie_id) VALUES(?,?)');
+    list.forEach((id, i) => ins.run(i, id));
+  });
+  tx(ids);
+}
+
+/* ---------- one-time migration from legacy json ---------- */
+
+{
+  const movieCount = db.prepare('SELECT count(*) c FROM movies').get().c;
+  if (!movieCount && fs.existsSync(catalogFile)) {
+    try {
+      const data = JSON.parse(fs.readFileSync(catalogFile, 'utf8'));
+      if (Array.isArray(data.items)) {
+        const tx = db.transaction(items => { for (const m of items) writeMovie(m); });
+        tx(data.items);
+        console.log(`[sqlite] imported ${data.items.length} movies from catalog.json`);
+      }
+    } catch (e) { console.error('[sqlite] catalog import failed:', e.message); }
+  }
+  const userCount = db.prepare('SELECT count(*) c FROM users').get().c;
+  if (!userCount && fs.existsSync(usersFile)) {
+    try {
+      const data = JSON.parse(fs.readFileSync(usersFile, 'utf8'));
+      if (Array.isArray(data.users)) {
+        for (const u of data.users) {
+          insertUser({ id: u.id || crypto.randomUUID(), username: u.username, role: u.role === 'admin' ? 'admin' : 'user', builtin: !!u.builtin, mustChangePassword: !!u.mustChangePassword, createdAt: u.createdAt || Date.now(), salt: u.salt, hash: u.hash });
+        }
+        console.log(`[sqlite] imported ${data.users.length} users from users.json`);
+      }
+    } catch (e) { console.error('[sqlite] users import failed:', e.message); }
+  }
+  const shelfCount = db.prepare('SELECT count(*) c FROM shelves').get().c;
+  if (!shelfCount && fs.existsSync(shelvesFile)) {
+    try {
+      const data = JSON.parse(fs.readFileSync(shelvesFile, 'utf8'));
+      if (Array.isArray(data.shelves) && data.shelves.length) {
+        replaceShelves(data.shelves);
+        console.log(`[sqlite] imported ${data.shelves.length} shelves from shelves.json`);
+      }
+    } catch (e) { console.error('[sqlite] shelves import failed:', e.message); }
+  }
+  /* 迁移完成后把旧文件改名留作备份，避免误用旧数据 */
+  for (const f of [catalogFile, usersFile, shelvesFile]) {
+    try { if (fs.existsSync(f)) fs.renameSync(f, f + '.pre-sqlite.bak'); } catch {}
+  }
+}
+
+// 索引升级前保存一致性备份，迁移失败保留原库和备份，下一次启动可重试。
+const metaExists = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='catalog_meta'").get();
+const indexed = metaExists && db.prepare("SELECT 1 FROM catalog_meta WHERE key='index_v1'").get();
+if (!indexed && db.prepare('SELECT COUNT(*) c FROM movies').get().c) {
+  const backup = path.join(dataDir, `movie.before-pagination-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.db`);
+  await db.backup(backup);
+  console.log('[catalog] backup:', backup);
+}
+setupCatalog(db);
+catalogReady = true;
+
+export { writeMovie, rowToMovie, rowToUser };

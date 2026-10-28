@@ -1,0 +1,25 @@
+{
+  "name": "yingji-cinema",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "db:migrate": "node migrate.mjs",
+    "test": "node --test ../test/*.test.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1153.0",
+    "cheerio": "^1.2.0",
+    "pg": "8.23.1",
+    "pinyin-pro": "^3.29.5",
+    "sharp": "0.35.5",
+    "undici": "^8.12.2"
+  },
+  "devDependencies": {
+    "better-sqlite3": "13.0.3",
+    "embedded-postgres": "18.4.0-beta.17"
+  }
+}
