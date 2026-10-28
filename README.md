@@ -1,63 +1,149 @@
-# 映集 · 电影资料站
+# 映集 · Whale-Film
 
-静态前端与 Node.js 24 后端，主数据库已完整改为 PostgreSQL。影片只存资料与图片，不托管视频文件。
+影视、漫画、小说、音乐四类内容的资料站：静态前端 + Node.js 24 服务端 + PostgreSQL。
+**只存资料与图片，不托管视频、漫画页和音频文件**，播放与阅读都指向来源方。
 
-## 本次完成
+线上预览：http://127.0.0.1:4321/ （本机开发端口）
 
-- 影片、账号、货架、轮播、观影记录全部使用 PostgreSQL；生产依赖中已移除 SQLite。
-- 异步连接池、参数化查询、事务回滚、外键清理、跨实例权限校验与登录注册限流。
-- 游标分页与组合筛选；中文单字、双字、长词及拼音使用字符数组 GIN 索引。
-- 前台改为虚拟滚动，底部自动加载，移除前台翻页和首页货架分组按钮。接口仍分批返回数据。
-- 前端按筛选和排序复用最近 12 组查询，切回时恢复已加载批次和滚动位置；查询创建 60 秒后再次进入会重新读取。所有查询合计最多缓存 200 批（每批 60 部）/32 MiB 序列化数据，优先保护视口和焦点所需批次。
-- 虚拟列表复用未变化的卡片 DOM，列数变化时保持可见影片位置；隐藏片库会取消请求，加载失败可重试，恢复联网后自动继续。观影历史单独失效，内容未变化的同步不会重置列表。
-- 服务端公开缓存最多 512 项、64 MiB 序列化数据，列表/详情 60 秒、首页 5 分钟；版本与变更日志每 250 ms 合并校验一次，同实例提交立即校验。按影片、筛选条件、字典、货架和轮播细分失效；反向代理缓存最多延迟 15 秒。
-- “美国＋科幻”的精选/最新排序增加两个部分索引，避免对全部匹配资料排序；其他组合沿用通用候选集路径。实现与同库百万条对照见 [缓存与组合筛选优化](docs/缓存与组合筛选优化.md)。
-- 服务端候选集与计数按筛选条件跨排序、页大小及分页模式复用；游标继续绑定排序。搜索框和筛选箭头均可反复点击展开、收回筛选，保留已选条件。
-- 新密码至少 12 位，浏览器使用 HttpOnly 会话 Cookie；改密、重置、退出会使旧会话失效。已有密码可继续登录。
-- 管理后台新增“夸克网盘”：多来源扫码登录、换号、连接验证、解除绑定、指定根目录和目录分页浏览。凭证在服务端加密保存，使用时刷新令牌；接入方式与部署配置见 [夸克后台接入](docs/夸克后台接入.md)。
-- 上传图片真实解码、限制像素与体积、转换 WebP；支持 S3 兼容对象存储及 CDN。生产要求配置对象存储。
-- 生产环境要求显式会话密钥、HTTPS 来源、数据库连接；没有固定默认管理员密码。
+## 功能
 
-## 本机运行
+| 模块 | 内容 |
+| --- | --- |
+| 前台 | 首页轮播与货架、片库筛选（频道/地区/类型/年份/语言/排序）、实时搜索、详情浮窗、播放历史、账号体系 |
+| 片库 | 游标分页、组合筛选、中文单字与拼音检索、虚拟滚动无限加载、最近 12 组查询的批次与滚动位置恢复 |
+| 阅读 | 漫画与小说的统一作品资料、来源管理、章节阅读、换源与进度同步；默认接入 MangaDex、Pepper&Carrot、维基文库、SF 轻小说的公开免费章节 |
+| 音乐 | 独立的音乐分区与作品表，后台维护，前台按分类浏览 |
+| 后台 | 影片/漫画/小说/音乐维护、货架与轮播配置、账号管理、图片上传与本地化、来源与映射管理 |
+| 运维 | 结构化日志、公开缓存分层失效、变更日志、限流、权限分离 |
 
-当前工作区已经迁入 PostgreSQL，本地预览地址为 http://127.0.0.1:4321/ 。
+## 技术栈
 
-后续启动：
+- 前端：原生 HTML/CSS/ES Module，无框架、无构建步骤，`dist/` 即产物；虚拟滚动与查询缓存自行实现。
+- 服务端：Node.js 24（`>=24`），原生 `http`，不依赖 Web 框架；`pg` 连接池、`sharp` 图片处理、`cheerio` 解析、`pinyin-pro` 拼音索引。
+- 数据库：PostgreSQL 16+，迁移脚本按版本顺序执行，当前版本 8。
+- 存储：本地磁盘或 S3 兼容对象存储 + CDN；上传图片真实解码后转 WebP。
 
-~~~powershell
+## 目录结构
+
+```
+dist/                 映集应用本体，可整目录部署
+  server.js           HTTP 服务入口
+  index.html          前台
+  admin.html          管理后台
+  users.html          账号管理
+  app.js / admin.js   前台与后台逻辑
+  lib/                服务端模块（路由、数据库、缓存、鉴权、图片、阅读来源）
+  migrations/         001–008 数据库迁移
+  assets/             海报与封面素材（内容哈希命名）
+scripts/              开发库启动、数据导入、SQLite 迁移、基准脚本
+test/                 node:test 用例（数据库、目录、缓存、虚拟列表、阅读来源）
+deploy/               生产配置示例、systemd、Nginx、数据库业务权限
+docs/                 设计与验证文档
+frontend/             Next.js 版 Whale-Film（另一条产品线，冻结维护）
+```
+
+## 快速开始
+
+前置：Node.js 24、PostgreSQL 16+（本机可用脚本自带的嵌入式实例）。
+
+```powershell
+# 1. 安装依赖（依赖在 dist 内，含开发依赖）
+cd dist
+npm ci
+
+# 2. 启动本机开发数据库，生成 .local-postgres/app.env
+cd ..
 node scripts/dev-postgres.mjs
-.\启动预览.ps1
-~~~
 
-本机开发 PostgreSQL 仅监听 127.0.0.1:55432。数据持久化在项目 .local-postgres/cluster-data，连接信息在忽略提交的 .local-postgres/app.env；Windows 通过英文临时目录联接访问数据，以兼容系统编码。临时联接丢失时启动脚本会重建，实际数据仍在项目目录。云端应使用独立持久化 PostgreSQL。
+# 3. 建表与索引
+cd dist
+npm run db:migrate
 
-新开发环境先在 dist 执行 npm ci（包含开发依赖），设置 DATABASE_URL，再执行 npm run db:migrate。全新空库首次启动必须提供 BOOTSTRAP_ADMIN_PASSWORD（12–72 位），默认用户名 admin，首次登录需要改密。
+# 4. 启动
+cd ..
+.\启动预览.ps1            # 或 cd dist && node --env-file=../.local-postgres/app.env server.js
+```
 
-## 迁移与云端部署
+macOS / Linux 等价步骤：把第 2、4 步换成 `node scripts/dev-postgres.mjs` 与
+`node --env-file=.local-postgres/app.env dist/server.js`。
 
-完整步骤、回滚、权限、TLS、对象存储、备份和容量边界见 [PostgreSQL 实施与部署说明](docs/postgres-migration.md)。
+说明：
 
-- dist/migrations/001-postgres.sql：表结构及索引。
-- dist/migrations/002-cache-scopes.sql、003-hot-filters.sql：有界变更日志、细分失效触发器和常用筛选索引。004-quark.sql 增加夸克来源与扫码会话；迁移器按版本执行，当前版本 4。
-- scripts/migrate-sqlite.mjs：停写后的 SQLite 一致性快照导入，逐表数量和 SHA-256 校验，失败整笔回滚。
-- scripts/export-postgres-sqlite.mjs：停写后的回滚导出，保留删除状态和密码版本。
-- scripts/upload-assets.mjs：将数据库引用的历史图片上传对象存储。
-- deploy/：生产配置示例、systemd 服务、Nginx HTTPS 与公开缓存、数据库业务权限。
+- 本机开发 PostgreSQL 只监听 `127.0.0.1:55432`，数据在 `.local-postgres/cluster-data`，连接串在已忽略提交的 `app.env`。Windows 通过英文临时目录联接数据以兼容系统编码，联接丢失时启动脚本会重建。
+- 全新空库首次启动必须提供 `BOOTSTRAP_ADMIN_PASSWORD`（12–72 位），默认用户名 `admin`，首次登录强制改密。
+- 漫画、小说按需加载来源内容；Any Reader 解析器无需下载 Chromium，安装配置已关闭自动下载。
+
+## 配置
+
+生产配置示例见 [`deploy/app.env.example`](deploy/app.env.example)，关键项：
+
+| 变量 | 说明 |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL 连接串，生产必填 |
+| `SESSION_SECRET` | 会话签名密钥，至少 32 位随机字符，生产必填 |
+| `PUBLIC_ORIGIN` | 对外站点来源，生产必须为 HTTPS，用于同源校验 |
+| `BOOTSTRAP_ADMIN_PASSWORD` | 仅空库初始化使用，不设默认密码 |
+| `ASSET_STORAGE` / `S3_*` / `PUBLIC_ASSET_BASE` | 对象存储与 CDN 配置，生产要求启用对象存储 |
+| `PG_TLS` / `PG_CA_FILE` / `PG_POOL_MAX` | 数据库 TLS 与连接池 |
+| `YINGJI_DATA_DIR` / `YINGJI_ASSETS_DIR` | 本地数据与素材目录 |
+| `TRUST_PROXY` | 反向代理信任范围，默认仅回环 |
+
+## 数据库与迁移
+
+| 迁移 | 内容 |
+| --- | --- |
+| `001-postgres.sql` | 表结构与索引 |
+| `002-cache-scopes.sql`、`003-hot-filters.sql` | 有界变更日志、细分失效触发器、常用筛选索引 |
+| `004-quark.sql` | 保留为空迁移（网盘接入已下线） |
+| `005-reading.sql`、`006-split-media.sql` | 阅读来源、作品映射、收藏进度；影视/漫画/小说/音乐四类作品分表 |
+| `007-music.sql` | 音乐分区 |
+| `008-drop-quark.sql` | 移除已下线的网盘凭证表 |
+
+配套脚本：
+
+- `scripts/migrate-sqlite.mjs`：停写后的 SQLite 一致性快照导入，逐表数量与 SHA-256 校验，失败整笔回滚。
+- `scripts/export-postgres-sqlite.mjs`：停写后的回滚导出，保留删除状态与密码版本。
+- `scripts/upload-assets.mjs`：把数据库引用的历史图片上传对象存储。
+- `scripts/import-*.mjs`：影片、漫画小说、音乐与元数据导入。
+
+完整步骤、回滚、权限、TLS、备份与容量边界见 [PostgreSQL 实施与部署说明](docs/postgres-migration.md)。
+
+## 缓存与性能
+
+- 服务端公开缓存最多 512 项 / 64 MiB 序列化数据，列表与详情 60 秒、首页 5 分钟；版本与变更日志每 250 ms 合并校验，同实例提交立即失效。按影片、筛选条件、字典、货架与轮播细分失效，反向代理缓存最多延迟 15 秒。
+- 候选集与计数按筛选条件跨排序、页大小及分页模式复用；游标继续绑定排序，保证翻页一致。
+- 前端按筛选与排序复用最近 12 组查询，合计最多缓存 200 批（每批 60 部）/ 32 MiB；虚拟列表复用未变化的卡片 DOM，列数变化时保持可见影片位置。
+- “美国＋科幻”的精选/最新排序走两个部分索引，其余组合沿用通用候选集路径。实测见 [缓存与组合筛选优化](docs/缓存与组合筛选优化.md)。
 
 ## 测试
 
-测试会在 TEST_DATABASE_URL（或 DATABASE_URL）所在 PostgreSQL 实例自动创建、删除独立数据库，需要该测试账号有 CREATEDB 权限。禁止把生产业务账号授予该权限。
-
-~~~powershell
+```powershell
+# 需要 TEST_DATABASE_URL 或 DATABASE_URL，测试账号需有 CREATEDB 权限
 node --env-file=.local-postgres/app.env --test test/*.test.mjs
-~~~
 
-筛选缓存和虚拟列表的 10 项回归测试也可独立运行：`node --test test/virtual-grid.test.mjs`，无需数据库。实现与浏览器验证见 [筛选缓存与虚拟滚动完善](docs/筛选缓存与虚拟滚动完善.md)。
+# 无数据库依赖的回归测试
+node --test test/virtual-grid.test.mjs
+node --test test/reading-pepper-source.test.mjs
+```
 
-筛选与服务端缓存新增 8 项回归测试：`node --env-file=.local-postgres/app.env --test test/catalog-filters.test.mjs`。覆盖多维组合、五种排序、完整翻页、空/2000/2001 条候选、并发复用、独立 TTL 及写入失效；全套共 62 项通过。详情见 [缓存与组合筛选优化](docs/缓存与组合筛选优化.md#跨排序复用与筛选覆盖补充)。
+测试会在目标 PostgreSQL 实例上自动创建并删除独立数据库，**不要给生产业务账号授予 CREATEDB**。用例覆盖目录查询与筛选、公开缓存失效、迁移与回滚、虚拟列表锚定、阅读来源解析与阅读服务。
 
-性能脚本：docs/benchmarks/postgres-catalog.mjs。结果是本机数据库查询基准，不代表一百万用户同时在线的承载能力。
+性能基准：`docs/benchmarks/postgres-catalog.mjs`，结果为本机数据库查询基准，不代表百万级并发承载能力。
 
-## 上游
+## 部署
 
-页面复用 [Abyss](https://github.com/AumGupta/abyss-jellyfin) 的开源样式，许可证保存在 dist/vendor/abyss/LICENSE。影片资料与图片来源链接保留在作品详情中。
+`deploy/` 提供生产配置示例、systemd 单元、Nginx HTTPS 与公开缓存配置、数据库业务权限脚本（`permissions.sql`）。上线顺序：迁移 → 权限收紧 → 启动服务 → 验证缓存与登录。漫画小说来源与换源说明见 [漫画小说接入](docs/漫画小说接入.md)。
+
+## 协作规范
+
+分支模型、提交信息、钩子、评审与发布流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。首次克隆后执行：
+
+```bash
+git config core.hooksPath .githooks
+```
+
+## 上游与许可
+
+页面样式复用 [Abyss](https://github.com/AumGupta/abyss-jellyfin)，许可证保存在 `dist/vendor/abyss/LICENSE`；影片资料与图片来源链接保留在作品详情中。仓库许可见 [LICENSE](LICENSE)。
+
+Next.js 产品线（`frontend/`）的说明保留在 [README.zh-CN.md](README.zh-CN.md) 与 `docs/internal/`，该线冻结维护，仅接受安全与构建修复。
