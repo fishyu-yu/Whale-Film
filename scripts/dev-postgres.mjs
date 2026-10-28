@@ -26,7 +26,7 @@ if(!fs.existsSync(path.join(cluster,'PG_VERSION'))){
  finally{fs.unlinkSync(pwfile);}
 }
 const status=spawnSync(pg_ctl,['status','-D',cluster],{windowsHide:true,stdio:'ignore'});
-if(status.status!==0){const started=spawnSync(pg_ctl,['start','-D',cluster,'-l',path.join(cluster,'postgres.log'),'-o','-h 127.0.0.1 -p '+config.port,'-w'],{windowsHide:true,stdio:'ignore',timeout:20000});if(started.status!==0)throw new Error('Local PostgreSQL start failed; see '+path.join(cluster,'postgres.log'));}
+if(status.status!==0){const log=cluster+'-server.log';const started=spawnSync(pg_ctl,['start','-D',cluster,'-l',log,'-o','-h 127.0.0.1 -p '+config.port,'-t','120','-w'],{windowsHide:true,stdio:'ignore',timeout:130000});if(started.status!==0)throw new Error('Local PostgreSQL start failed; see '+log);}
 const client=new pg.Client({host:'127.0.0.1',port:config.port,user:'yingji_dev',password:config.password,database:'postgres'});await client.connect();
 if(!(await client.query("SELECT 1 FROM pg_database WHERE datname='yingji'")).rowCount)await client.query('CREATE DATABASE yingji');
 await client.end();

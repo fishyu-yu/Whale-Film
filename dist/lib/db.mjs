@@ -9,13 +9,26 @@ export const dataDir=path.resolve(process.env.YINGJI_DATA_DIR || path.join(root,
 export const assetsDir=path.join(root,'assets');
 fs.mkdirSync(dataDir,{recursive:true});
 export const db=createDatabase();
-try { const version=await db.prepare('SELECT max(version) v FROM schema_migrations').get(); if(version?.v!==4)throw new Error('Schema version mismatch'); }
+try { const version=await db.prepare('SELECT max(version) v FROM schema_migrations').get(); if(version?.v!==8)throw new Error('Schema version mismatch'); }
 catch(e){await db.close();throw new Error('PostgreSQL schema unavailable; run npm run db:migrate',{cause:e});}
+/* 影视、漫画、小说、音乐分表存储；写入与查询按作品类型选表。 */
+export const MEDIA_TABLES={movie:'movies',tv:'movies',anime:'movies',comic:'comics',novel:'novels',music:'music'};
+export const tableFor=channel=>MEDIA_TABLES[channel]||'movies';
+/* 全站检索（跨四类作品）使用的统一来源。 */
+export const ALL_MEDIA='(SELECT * FROM movies UNION ALL SELECT * FROM comics UNION ALL SELECT * FROM novels UNION ALL SELECT * FROM music)';
 export async function writeMovie(movie,options={}) {
- const record=movieRecord(movie,options),keys=Object.keys(record);
- await db.query(`INSERT INTO movies(${keys.join(',')}) VALUES(${keys.map((_,i)=>'$'+(i+1)).join(',')}) ON CONFLICT(id) DO UPDATE SET ${keys.filter(k=>k!=='id').map(k=>`${k}=excluded.${k}`).join(',')}`,Object.values(record));
+ const record=movieRecord(movie,options),keys=Object.keys(record),table=tableFor(record.channel);
+ await db.query(`INSERT INTO ${table}(${keys.join(',')}) VALUES(${keys.map((_,i)=>'$'+(i+1)).join(',')}) ON CONFLICT(id) DO UPDATE SET ${keys.filter(k=>k!=='id').map(k=>`${k}=excluded.${k}`).join(',')}`,Object.values(record));
 }
-export const allMovies=async()=>(await db.prepare('SELECT * FROM movies ORDER BY ord,id').all()).map(rowToMovie);
+export const allMovies=async()=>(await db.prepare(`SELECT * FROM ${ALL_MEDIA} m ORDER BY m.ord,m.id`).all()).map(rowToMovie);
+/* 按 id 在三张作品表中定位记录，供后台管理与详情查询使用。 */
+export async function findMedia(id){
+ for(const table of ['movies','comics','novels','music']){
+  const row=await db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(id);
+  if(row)return {table,row};
+ }
+ return null;
+}
 export const rowToUser=r=>({...r,builtin:!!r.builtin,mustChangePassword:!!r.mustChangePassword,tokenVer:r.tokenVer||0});
 export const getUserById=async id=>{const r=await db.prepare('SELECT * FROM users WHERE id=?').get(id);return r?rowToUser(r):null;};
 export const getUserByName=async name=>{const r=await db.prepare('SELECT * FROM users WHERE lower(username)=lower(?)').get(name);return r?rowToUser(r):null;};

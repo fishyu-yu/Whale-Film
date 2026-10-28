@@ -1,4 +1,5 @@
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+import { initMenuWheel } from './user-wheel.js';
 let currentUser = null, toastTimer;
 
 /* Same-origin HttpOnly cookies keep sessions out of browser storage. */
@@ -13,7 +14,7 @@ function toast(msg) {
   t.textContent = msg;
   t.classList.add('visible');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('visible'), 3000);
+  setTimeout(() => t.classList.remove('visible'), 3000);
 }
 
 try {
@@ -60,32 +61,18 @@ function buildPwDialog() {
 }
 
 function buildUserMenu(btn) {
-  btn.textContent = currentUser.username;
-  btn.classList.add('user-chip');
+  btn.classList.add('user-chip','media-picker-btn');
+  btn.dataset.label = escapeHTML(currentUser.username);
   btn.setAttribute('aria-haspopup', 'true');
-  btn.setAttribute('aria-expanded', 'false');
-
-  const menu = document.createElement('div');
-  menu.className = 'user-menu';
-  menu.hidden = true;
-  const items = [`<p class="user-menu-name">${escapeHTML(currentUser.username)}${currentUser.role === 'admin' ? ' · 管理员' : ''}</p>`];
-  if (currentUser.role === 'admin') items.push('<a href="admin.html">后台管理</a>');
-  items.push('<button type="button" id="open-change-pw">修改密码</button>', '<button type="button" id="logout-btn">退出登录</button>');
-  menu.innerHTML = items.join('');
-  btn.after(menu);
 
   const dlg = buildPwDialog();
-  const setExpanded = v => btn.setAttribute('aria-expanded', String(v));
-  btn.addEventListener('click', () => { menu.hidden = !menu.hidden; setExpanded(!menu.hidden); });
-  document.addEventListener('click', e => {
-    if (!menu.hidden && !e.composedPath().includes(menu) && !e.composedPath().includes(btn)) { menu.hidden = true; setExpanded(false); }
-  });
-  menu.querySelector('#open-change-pw').addEventListener('click', () => { menu.hidden = true; setExpanded(false); dlg.showModal(); });
-  menu.querySelector('#logout-btn').addEventListener('click', async () => {
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    clearToken();
-    location.reload();
-  });
+  const items = [];
+  if (currentUser.role === 'admin') items.push({ icon: 'admin_panel_settings', label: '后台管理', run: () => { location.href = 'admin.html'; } });
+  items.push(
+    { icon: 'lock_reset', label: '修改密码', run: () => dlg.showModal() },
+    { icon: 'logout', label: '退出登录', danger: true, run: async () => { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); location.reload(); } }
+  );
+  initMenuWheel({ button: btn, items, clickAction: 'expand' });
 }
 
 /* ---- 登录 / 注册弹窗（未登录时） ---- */
@@ -180,7 +167,14 @@ function buildAuthDialog(btn) {
     finally { btnSubmit.disabled = false; }
   });
 
-  btn.addEventListener('click', () => dlg.showModal());
+  btn.classList.add('media-picker-btn');
+  /* 菜单轮盘会用 dataset.label 重建按钮内容，未登录态必须与登录态一样提供标签，
+     否则按钮只剩内边距、看起来像没有登录入口。 */
+  btn.dataset.label = '登录';
+  initMenuWheel({ button: btn, items: [
+    { icon: 'login', label: '登录', run: () => { dlg.showModal(); switchTab('login'); } },
+    { icon: 'person_add', label: '注册', run: () => { dlg.showModal(); switchTab('register'); } }
+  ], clickAction: () => dlg.showModal() });
   return dlg;
 }
 

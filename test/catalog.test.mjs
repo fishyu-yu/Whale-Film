@@ -92,11 +92,10 @@ test('后台影片与用户均分页，用户响应不含密码字段，轮播�
  const home=await data('/api/home');assert.equal(home.hero[0].id,id(611));assert.ok(home.shelves.length<=4);
 });
 
-test('首页货架分组且每组数据有界，配置写入后缓存失效',async()=>{
+test('首页固定铺开电影/电视剧/动漫三组货架，不再读取旧货架配置',async()=>{
  const shelves=Array.from({length:7},(_,i)=>({id:'s'+i,name:'货架'+i,channel:'movie',limit:100,enabled:true}));
  await data('/api/admin/shelves/save',{method:'POST',token:admin,body:{shelves}});
- const first=await data('/api/home');assert.equal(first.shelves.length,4);assert.equal(first.hasMore,true);assert.ok(first.shelves.every(s=>s.items.length<=60));
- const second=await data('/api/home?offset='+first.nextOffset);assert.equal(second.shelves.length,3);assert.equal(second.hasMore,false);
+ const home=await data('/api/home');assert.ok(home.shelves.length<=3);assert.ok(home.shelves.every(s=>['movie','tv','anime'].includes(s.id)&&!s.name.startsWith('货架')));assert.equal(home.hasMore,false);assert.ok(home.shelves.every(s=>s.items.length<=18));
 });
 
 test('增量历史幂等、隔离、移除与清空，首次导入重试不复活已删除记录',async()=>{

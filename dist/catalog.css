@@ -37,7 +37,7 @@ body{touch-action:auto}
 .sort-tabs button.active{color:#ededf0;font-weight:550}
 .sort-tabs button.active::after{content:"";position:absolute;bottom:8px;left:50%;width:18px;height:2px;background:var(--catalog-accent);transform:translateX(-50%);border-radius:2px}
 .results-bar>.text-button{font-size:11px;color:#80808b}
-.movie-grid{gap:29px 22px}
+.movie-grid{gap:clamp(16px,1.9vw,29px) clamp(10px,1.5vw,22px)}
 .poster-link{border-radius:7px!important}
 .poster-link img{filter:none}
 .poster-link:hover img{filter:brightness(1.08)}
@@ -61,8 +61,7 @@ footer{background:#101013;padding-top:23px;padding-bottom:23px}
  .results-bar{gap:16px;min-height:56px;margin-bottom:17px;padding:0}
  .sort-tabs{gap:22px;height:53px}.sort-tabs button{font-size:11px}.sort-tabs button.active::after{bottom:5px}
  .results-bar p{font-size:10px}.results-bar>.text-button{font-size:10px}
- .movie-grid{gap:25px 16px}.movie-title{font-size:13px}.movie-meta{font-size:10px}
-}
+ .movie-title{font-size:13px}.movie-meta{font-size:10px}}
 @media(max-width:520px){
  .top-nav .emby-tab-button{font-size:10px;padding:6px 9px}.brand>span{font-size:20px}
  .section-heading h2{font-size:19px}
@@ -72,7 +71,7 @@ footer{background:#101013;padding-top:23px;padding-bottom:23px}
  .results-bar{gap:11px;flex-wrap:wrap;position:relative;min-height:54px}
  .sort-tabs{gap:18px;height:52px}.sort-tabs button{font-size:10px}
  .results-bar p{font-size:9px}.results-bar>.text-button{font-size:9px}
- .movie-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:21px 11px}
+ .movie-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
  .movie-title{font-size:11px;margin-top:9px}.movie-meta{font-size:9px;gap:4px}
  .poster-link{border-radius:5px!important}
  .history-actions{margin-left:0}.history-actions .text-button{font-size:9px}

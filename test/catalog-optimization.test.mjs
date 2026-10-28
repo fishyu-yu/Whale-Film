@@ -15,16 +15,22 @@ after(async()=>{await peer?.close();await fixture?.close();});
 
 test('专用索引路径的完整游标遍历与原实现一致，涵盖同值、缺年份、附加筛选和后台隐藏资料',async()=>{
  for(const extra of ['sort=curated','sort=newest','sort=newest&channel=movie&yearBefore=2018','sort=newest&year=2015','sort=newest&language=不存在','sort=oldest','sort=rating','sort=title']){
-  const common='pagination=cursor&pageSize=60&genre=科幻&region=美国&'+extra;let cursor=null,seen=new Set(),page=0;
+  const common='pagination=cursor&pageSize=60&genre=科幻&region=美国&'+extra;let cursor=null,baselineCursor=null,seen=new Set(),page=0;
   do{
    const sp=new URLSearchParams(common);if(cursor)sp.set('cursor',cursor);
-   const actual=await queryMovies(db,sp),expected=await baseline(db,sp);assert.deepEqual(actual,expected,extra+' page '+page++);
+   const bp=new URLSearchParams(common);if(baselineCursor)bp.set('cursor',baselineCursor);
+   const actual=await queryMovies(db,sp),expected=await baseline(db,bp);
+   // Channel scoping added after this benchmark changes the opaque fingerprint,
+   // but must preserve every item, sort key, terminal flag and page boundary.
+   const comparable=result=>({...result,nextCursor:result.nextCursor?JSON.parse(Buffer.from(result.nextCursor,'base64url')).k:null});
+   assert.deepEqual(comparable(actual),comparable(expected),extra+' page '+page++);
    for(const movie of actual.items){assert.equal(seen.has(movie.id),false);seen.add(movie.id);assert.notEqual(movie.poster,'');}
-   cursor=actual.nextCursor;
+   cursor=actual.nextCursor;baselineCursor=expected.nextCursor;
   }while(cursor);
  }
  const sp=new URLSearchParams('pagination=cursor&pageSize=60&genre=科幻&region=美国&sort=newest');
- assert.deepEqual(await queryMovies(db,sp,{includeHidden:true}),await baseline(db,sp,{includeHidden:true}));
+ const hiddenActual=await queryMovies(db,sp,{includeHidden:true}),hiddenExpected=await baseline(db,sp,{includeHidden:true});
+ assert.deepEqual({...hiddenActual,nextCursor:!!hiddenActual.nextCursor},{...hiddenExpected,nextCursor:!!hiddenExpected.nextCursor});
 });
 test('真实触发器细分摘要与字典变更，本实例写入后立即可见',async()=>{
  clearPublicCache(db);const first=await filters(db),id='hot:00001';let builds=0;
@@ -56,7 +62,7 @@ test('大批写入使用有界变更记录，日志只保留最近 512 条；缺
 });
 test('重复和并发迁移不覆盖新版触发器，优化索引及版本保持完整',async()=>{
  await Promise.all([applyMigrations(db),applyMigrations(peer)]);
- assert.equal((await db.prepare('SELECT max(version) v FROM schema_migrations').get()).v,4);
+ assert.equal((await db.prepare('SELECT max(version) v FROM schema_migrations').get()).v,11);
  assert.equal((await db.prepare("SELECT count(*) c FROM pg_indexes WHERE indexname LIKE 'idx_movies_hot_%'").get()).c,2);
  await db.exec("UPDATE movies SET summary='迁移后' WHERE id='hot:00001'");const change=(await db.prepare('SELECT change FROM catalog_changes ORDER BY revision DESC LIMIT 1').get()).change;
  assert.equal(change.kind,'movies');assert.equal(change.items[0].card,false);

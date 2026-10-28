@@ -1,4 +1,3 @@
-import { initQuarkTab } from './quark-admin.js';
 const escapeHTML = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
 let toastTimer;
@@ -33,8 +32,8 @@ let me = null;
   $('admin-chip-name').textContent = me.username;
   $('admin-logout').hidden = false;
   $('admin-tabs').hidden = false;
-  await Promise.all([loadMovies(), loadUsers(), initShelvesTab(), initHeroTab(), initQuarkTab({ api, toast })]);
-  document.querySelector(`#admin-tabs button[data-tab="${['movies','shelves','hero','users','quark'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'movies'}"]`)?.click();
+  await Promise.all([loadMovies(), loadUsers(), loadComicSourcesAdmin()]);
+  document.querySelector(`#admin-tabs button[data-tab="${['movies','comic-sources','users'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'movies'}"]`)?.click();
 })();
 
 $('admin-logout').addEventListener('click', async () => {
@@ -55,15 +54,122 @@ $('admin-tabs').addEventListener('click', e => {
 
 /* ---------- 影片管理 ---------- */
 
-const channelNames = { movie: '电影', tv: '电视剧', anime: '动漫' };
+const channelNames = { movie: '电影', tv: '电视剧', anime: '动漫', comic: '漫画', novel: '小说', music: '音乐' };
+/* 后台按作品类型分别管理，四类作品各自独立存储与排序。 */
+const MEDIA_LABELS = { movie: '影视', comic: '漫画', novel: '小说', music: '音乐' };
+let adminMedia = 'movie';
 let movies = [], moviesPage = 1, moviesPages = 1, movieLoadVersion = 0;
 let usersPage = 1, usersPages = 1, userLoadVersion = 0;
-const heroMovies = new Map();
+let comicSourceList = [];
+
+/* ---------- 源驱动漫画源（本地 JSON，不写数据库） ---------- */
+
+async function loadComicSourcesAdmin() {
+  const { ok, data } = await api('/api/admin/comic/sources');
+  if (!ok) { $('comic-sources-wrap').innerHTML = `<p class="users-empty">${escapeHTML(data.error || '加载失败')}</p>`; return; }
+  comicSourceList = data.items || [];
+  renderComicSources();
+}
+
+function renderComicSources() {
+  if (!comicSourceList.length) {
+    $('comic-sources-wrap').innerHTML = '<p class="users-empty">还没有导入漫画源。点右上角「+ 导入漫画源」，粘贴 VeneraNext 兼容的 .js 脚本或地址。</p>';
+    return;
+  }
+  $('comic-sources-wrap').innerHTML = `<table class="users-table"><thead><tr><th>名称</th><th>版本</th><th>状态</th><th>操作</th></tr></thead><tbody>${
+    comicSourceList.map(source => `<tr>
+      <td><strong>${escapeHTML(source.name)}</strong><small>${escapeHTML(source.key || '')}</small></td>
+      <td>${escapeHTML(source.version || '—')}</td>
+      <td><span class="role-badge ${source.enabled ? 'admin' : ''}">${source.enabled ? '启用' : '停用'}</span></td>
+      <td><div class="row-actions">
+        <button type="button" data-act="cs-test" data-id="${escapeHTML(source.id)}">测试</button>
+        <button type="button" data-act="cs-toggle" data-id="${escapeHTML(source.id)}">${source.enabled ? '停用' : '启用'}</button>
+        <button type="button" class="danger" data-act="cs-delete" data-id="${escapeHTML(source.id)}" data-name="${escapeHTML(source.name)}">删除</button>
+      </div></td></tr>`).join('')
+  }</tbody></table>`;
+}
+
+function openComicSourceDialog() {
+  $('comic-source-form').reset();
+  $('comic-source-error').hidden = true;
+  $('comic-source-dialog').showModal();
+}
+
+$('btn-new-comic-source').addEventListener('click', openComicSourceDialog);
+$('btn-import-comic-repo').addEventListener('click', () => { $('comic-repo-form').reset(); $('comic-repo-error').hidden = true; $('comic-repo-dialog').showModal(); });
+$('comic-repo-dialog').addEventListener('click', event => {
+  if (event.target.closest('[data-comic-repo-close]')) { $('comic-repo-dialog').close(); return; }
+  if (event.target === $('comic-repo-dialog')) $('comic-repo-dialog').close();
+});
+$('comic-repo-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('comic-repo-error').hidden = true;
+  if (!$('cr-trusted').checked) { showErr('comic-repo-error', '请先确认该仓库来源可信'); return; }
+  const url = $('cr-url').value.trim();
+  if (!url) { showErr('comic-repo-error', '请填写仓库地址'); return; }
+  const btn = $('comic-repo-save');
+  btn.disabled = true; btn.textContent = '正在导入…';
+  try {
+    const { ok, data } = await api('/api/admin/comic/repo', { url, trusted: true });
+    if (ok) {
+      const count = data.sources?.length || 0, failed = data.errors?.length || 0, skipped = data.skipped?.length || 0;
+      toast(`已导入 ${count} 个源${skipped ? `，跳过 ${skipped} 个成人源` : ''}${failed ? `，${failed} 个失败` : ''}`);
+      $('comic-repo-dialog').close();
+      loadComicSourcesAdmin();
+    } else showErr('comic-repo-error', data.error || '仓库导入失败');
+  } catch { showErr('comic-repo-error', '网络错误，请重试'); }
+  finally { btn.disabled = false; btn.textContent = '导入全部'; }
+});
+$('comic-source-dialog').addEventListener('click', event => {
+  if (event.target.closest('[data-comic-source-close]')) { $('comic-source-dialog').close(); return; }
+  if (event.target === $('comic-source-dialog')) $('comic-source-dialog').close();
+});
+
+$('comic-source-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('comic-source-error').hidden = true;
+  if (!$('cs-trusted').checked) { showErr('comic-source-error', '请先确认该脚本来自可信来源'); return; }
+  const script = $('cs-script').value.trim();
+  const scriptUrl = $('cs-url').value.trim();
+  if (!script && !scriptUrl) { showErr('comic-source-error', '请粘贴源脚本或填写脚本地址'); return; }
+  const btn = $('comic-source-save');
+  btn.disabled = true; btn.textContent = scriptUrl && !script ? '正在下载…' : '正在导入…';
+  try {
+    const { ok, data } = await api('/api/admin/comic/sources', { source: { name: $('cs-name').value.trim(), script, scriptUrl, trusted: true, enabled: true } });
+    if (ok) { toast(`已导入「${data.source.name}」`); $('comic-source-dialog').close(); loadComicSourcesAdmin(); }
+    else showErr('comic-source-error', data.error || '导入失败');
+  } catch { showErr('comic-source-error', '网络错误，请重试'); }
+  finally { btn.disabled = false; btn.textContent = '导入'; }
+});
+
+async function testComicSource(source) {
+  toast(`正在测试「${source.name}」…`);
+  try {
+    const { ok, data } = await api(`/api/admin/comic/sources/${encodeURIComponent(source.id)}/test`, {});
+    toast(ok ? `「${source.name}」可用${data.version ? ' · ' + data.version : ''}` : (data.error || '测试失败'));
+  } catch { toast('测试失败，请检查脚本与网络'); }
+}
+
+async function toggleComicSource(source) {
+  const { ok, data } = await api(`/api/admin/comic/sources/${encodeURIComponent(source.id)}/enabled`, { enabled: !source.enabled });
+  if (ok) { toast(source.enabled ? '已停用' : '已启用'); loadComicSourcesAdmin(); } else toast(data.error || '操作失败');
+}
+
+async function deleteComicSource(source) {
+  if (!confirm(`确认删除漫画源「${source.name}」？来源配置会从本地文件移除，不影响已有阅读记录。`)) return;
+  const response = await fetch('/api/admin/comic/sources/' + encodeURIComponent(source.id), { method: 'DELETE' });
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) { toast('漫画源已删除'); loadComicSourcesAdmin(); } else toast(data.error || '删除失败');
+}
+
 
 async function loadMovies() {
   const version=++movieLoadVersion;
   const q=$('movies-query').value.trim();
-  const { ok, data } = await api('/api/admin/movies?'+new URLSearchParams({page:String(moviesPage),pageSize:'50',q}));
+  const params=new URLSearchParams({page:String(moviesPage),pageSize:'50',q});
+  /* 影视频道含电影/剧集/动漫三种，其余类型一一对应各自的表。 */
+  if(adminMedia==='movie')params.set('channels','movie,tv,anime');else params.set('channel',adminMedia);
+  const { ok, data } = await api('/api/admin/movies?'+params);
   if(version!==movieLoadVersion)return;
   if (!ok) { $('movies-table-wrap').innerHTML = `<p class="users-empty">${escapeHTML(data.error || '加载失败')}</p>`; return; }
   movies = data.movies || [];
@@ -73,7 +179,6 @@ async function loadMovies() {
   $('movies-page-label').textContent=`第 ${moviesPage} / ${moviesPages} 页`;
   $('movies-prev').disabled=moviesPage<=1;$('movies-next').disabled=moviesPage>=moviesPages;
   renderMovies();
-  if (heroConf.length) renderHeroConf();
 }
 
 function renderMovies() {
@@ -98,7 +203,7 @@ function fillForm(m) {
   $('mv-title').value = m?.title || '';
   $('mv-original').value = m?.originalTitle || '';
   $('mv-year').value = m?.year || '';
-  $('mv-channel').value = m?.channel || 'movie';
+  $('mv-channel').value = m?.channel || (adminMedia === 'movie' ? 'movie' : adminMedia);
   $('mv-genres').value = (m?.genres || []).join('、');
   $('mv-countries').value = (m?.countries || []).join('、');
   $('mv-language').value = m?.language || '';
@@ -107,7 +212,7 @@ function fillForm(m) {
   $('mv-summary').value = m?.summary || '';
   $('mv-source').value = m?.source || '';
   $('mv-sourceurl').value = m?.sourceUrl || '';
-  for (const key of ['poster', 'backdrop', 'logo']) {
+  for (const key of ['poster', 'backdrop']) {
     $(`mv-${key}`).value = m?.[key] || '';
     const img = $(`mv-${key}-preview`);
     if (m?.[key]) { img.src = m[key]; img.hidden = false; } else img.hidden = true;
@@ -116,7 +221,8 @@ function fillForm(m) {
 }
 
 function openEditor(m) {
-  $('movie-editor-title').textContent = m ? `编辑影片 · ${m.title}` : '新增影片';
+  const kindLabel = MEDIA_LABELS[m?.channel] || MEDIA_LABELS[adminMedia];
+  $('movie-editor-title').textContent = m ? `编辑${kindLabel} · ${m.title}` : '新增' + kindLabel;
   fillForm(m);
   $('movie-error').hidden = true;
   $('mf-results').innerHTML = '';
@@ -125,6 +231,25 @@ function openEditor(m) {
 }
 
 $('btn-new-movie').addEventListener('click', () => openEditor(null));
+
+/* 作品类型切换：影视 / 漫画 / 小说 / 音乐各自独立列表与排序。 */
+$('media-switch').addEventListener('click', event => {
+  const button = event.target.closest('[data-media]');
+  if (!button) return;
+  adminMedia = button.dataset.media;
+  moviesPage = 1;
+  $('media-switch').querySelectorAll('[data-media]').forEach(node => {
+    const active = node.dataset.media === adminMedia;
+    node.classList.toggle('active', active);
+    node.setAttribute('aria-pressed', String(active));
+  });
+  const label = MEDIA_LABELS[adminMedia];
+  $('movies-heading').textContent = label + '列表';
+  $('btn-new-movie').textContent = '+ 新增' + label;
+  $('movies-query').placeholder = adminMedia === 'movie' ? '按片名、导演或拼音搜索'
+    : adminMedia === 'music' ? '按专辑、艺人或拼音搜索' : '按书名、作者或拼音搜索';
+  loadMovies();
+});
 
 // 点 × 或「取消」关闭；点遮罩关闭；点内容不关闭
 $('movie-dialog').addEventListener('click', e => {
@@ -174,7 +299,7 @@ document.querySelectorAll('#image-dialog .img-slot').forEach(slot => {
       img.src = data.path;
       img.parentElement.classList.remove('empty');
       slot.querySelector('.ok-mark').hidden = false;
-      toast(field === 'poster' ? '海报已更新' : field === 'backdrop' ? '背景图已更新' : '片名图已更新');
+      toast(field === 'poster' ? '海报已更新' : '背景图已更新');
       loadMovies();
     } catch { showErr('image-error', '上传失败，请重试'); }
     finally { slot.classList.remove('busy'); input.value = ''; }
@@ -266,8 +391,7 @@ $('movie-form').addEventListener('submit', async e => {
     source: $('mv-source').value.trim(),
     sourceUrl: $('mv-sourceurl').value.trim(),
     poster: $('mv-poster').value.trim(),
-    backdrop: $('mv-backdrop').value.trim(),
-    logo: $('mv-logo').value.trim()
+    backdrop: $('mv-backdrop').value.trim()
   };
   const btn = $('movie-save');
   btn.disabled = true;
@@ -279,290 +403,8 @@ $('movie-form').addEventListener('submit', async e => {
   finally { btn.disabled = false; }
 });
 
-/* ---------- 首页货架配置 ---------- */
 
-const SORT_LABELS = { curated: '精选排序', newest: '最新优先', rating: '评分最高', title: '片名排序' };
-const CH_LABELS = { movie: '电影', tv: '电视剧', anime: '动漫' };
-let shelfConf = [], editingShelf = -1;
 
-async function initShelvesTab() {
-  // 下拉选项取自片库
-  try {
-    const c = await (await fetch('/api/filters')).json();
-    const regions = c.regions;
-    const genres = c.genres;
-    $('sh-region').innerHTML = '<option value="">全部地区</option>' + regions.map(r => `<option>${escapeHTML(r)}</option>`).join('');
-    $('sh-genre').innerHTML = '<option value="">全部类型</option>' + genres.map(g => `<option>${escapeHTML(g)}</option>`).join('');
-  } catch {}
-  const { ok, data } = await api('/api/admin/shelves');
-  shelfConf = ok && Array.isArray(data.shelves) ? data.shelves : [];
-  renderShelfConf();
-}
-
-function shelfCondText(s) {
-  const parts = [];
-  if (s.channel) parts.push(CH_LABELS[s.channel] || s.channel);
-  if (s.region) parts.push(s.region);
-  if (s.genre) parts.push(s.genre);
-  if (s.year) parts.push(s.year + ' 年之前');
-  return parts.length ? parts.join(' · ') : '全部影片';
-}
-
-function renderShelfConf() {
-  $('sh-count').textContent = `共 ${shelfConf.length} 个`;
-  if (!shelfConf.length) { $('shelves-table-wrap').innerHTML = '<p class="users-empty">还没有配置货架，首页将展示自动频道货架。点上方「+ 新建货架」开始添加。</p>'; return; }
-  $('shelves-table-wrap').innerHTML = `<table class="users-table shelves-table"><thead><tr><th></th><th>顺序</th><th>名称</th><th>筛选条件</th><th>排序</th><th>数量</th><th>状态</th><th>操作</th></tr></thead><tbody>${
-    shelfConf.map((s, i) => `<tr data-shelf-index="${i}">
-      <td class="drag-handle" title="按住拖拽调整顺序">≡</td>
-      <td>${i + 1}</td>
-      <td><strong>${escapeHTML(s.name)}</strong></td>
-      <td>${escapeHTML(shelfCondText(s))}</td>
-      <td>${SORT_LABELS[s.sort] || s.sort}</td>
-      <td>${s.limit}</td>
-      <td><span class="role-badge ${s.enabled !== false ? 'admin' : ''}">${s.enabled !== false ? '启用' : '停用'}</span></td>
-      <td><div class="row-actions">
-        <button type="button" data-act="sh-edit" data-i="${i}">编辑</button>
-        <button type="button" data-act="sh-toggle" data-i="${i}">${s.enabled !== false ? '停用' : '启用'}</button>
-        <button type="button" class="danger" data-act="sh-delete" data-i="${i}">删除</button>
-      </div></td></tr>`).join('')
-  }</tbody></table>`;
-}
-
-function fillShelfForm(s) {
-  $('sh-name').value = s?.name || '';
-  $('sh-channel').value = s?.channel || '';
-  $('sh-region').value = s?.region || '';
-  $('sh-genre').value = s?.genre || '';
-  $('sh-year').value = s?.year || '';
-  $('sh-sort').value = s?.sort || 'curated';
-  $('sh-limit').value = s?.limit ?? 20;
-}
-
-/* 货架编辑浮窗 */
-function openShelfDialog(index) {
-  editingShelf = index;
-  fillShelfForm(index >= 0 ? shelfConf[index] : null);
-  $('shelf-dialog-title').textContent = index >= 0 ? `编辑货架「${shelfConf[index].name}」` : '新建货架';
-  $('shelf-add').textContent = index >= 0 ? '更新该货架' : '保存到列表';
-  $('shelf-error').hidden = true;
-  $('shelf-dialog').showModal();
-  setTimeout(() => $('sh-name').focus(), 50);
-}
-
-$('sh-new').addEventListener('click', () => openShelfDialog(-1));
-
-// 点 × 或「取消」关闭；点遮罩关闭；点内容不关闭
-$('shelf-dialog').addEventListener('click', e => {
-  if (e.target.closest('[data-shelf-close]')) { $('shelf-dialog').close(); return; }
-  if (e.target === $('shelf-dialog')) $('shelf-dialog').close();
-});
-
-$('shelf-form').addEventListener('submit', e => {
-  e.preventDefault();
-  $('shelf-error').hidden = true;
-  const name = $('sh-name').value.trim();
-  if (!name) return showErr('shelf-error', '请输入货架名称');
-  const shelf = {
-    id: editingShelf >= 0 ? shelfConf[editingShelf].id : undefined,
-    name,
-    channel: $('sh-channel').value,
-    region: $('sh-region').value,
-    genre: $('sh-genre').value,
-    year: $('sh-year').value,
-    sort: $('sh-sort').value,
-    limit: Number($('sh-limit').value) || 20,
-    enabled: editingShelf >= 0 ? shelfConf[editingShelf].enabled : true
-  };
-  if (editingShelf >= 0) shelfConf[editingShelf] = shelf; else shelfConf.push(shelf);
-  editingShelf = -1;
-  renderShelfConf();
-  $('shelf-dialog').close();
-  toast('已加入列表，点「保存并生效」后首页更新');
-});
-
-$('sh-save').addEventListener('click', async () => {
-  const btn = $('sh-save');
-  btn.disabled = true;
-  try {
-    const { ok, data } = await api('/api/admin/shelves/save', { shelves: shelfConf });
-    if (ok) { shelfConf = data.shelves; editingShelf = -1; renderShelfConf(); toast('货架配置已保存，刷新首页即可看到'); }
-    else toast(data.error || '保存失败');
-  } catch { toast('网络错误，请重试'); }
-  finally { btn.disabled = false; }
-});
-
-/* 货架拖拽排序（指针实时拖动，行随手指/鼠标即时换位） */
-{
-  const wrap = $('shelves-table-wrap');
-  let dragTr = null, dragHandle = null;
-
-  wrap.addEventListener('pointerdown', e => {
-    const handle = e.target.closest('.drag-handle');
-    if (!handle) return;
-    const tr = handle.closest('tr[data-shelf-index]');
-    if (!tr) return;
-    e.preventDefault(); // 防止选中文字
-    dragTr = tr;
-    dragHandle = handle;
-    tr.classList.add('dragging');
-    document.body.classList.add('shelf-dragging');
-    try { handle.setPointerCapture(e.pointerId); } catch {}
-  });
-
-  wrap.addEventListener('pointermove', e => {
-    if (!dragTr) return;
-    const tbody = wrap.querySelector('tbody');
-    if (!tbody) return;
-    const rows = [...tbody.querySelectorAll('tr[data-shelf-index]')].filter(r => r !== dragTr);
-    let placed = false;
-    for (const row of rows) {
-      const rect = row.getBoundingClientRect();
-      if (e.clientY < rect.top + rect.height / 2) {
-        if (row !== dragTr.nextSibling) tbody.insertBefore(dragTr, row);
-        placed = true;
-        break;
-      }
-    }
-    if (!placed && tbody.lastElementChild !== dragTr) tbody.appendChild(dragTr);
-  });
-
-  const endDrag = e => {
-    if (!dragTr) return;
-    dragTr.classList.remove('dragging');
-    document.body.classList.remove('shelf-dragging');
-    try { dragHandle.releasePointerCapture(e.pointerId); } catch {}
-    // 按 DOM 当前顺序重建数组
-    const order = [...wrap.querySelectorAll('tr[data-shelf-index]')].map(r => Number(r.dataset.shelfIndex));
-    const changed = order.some((v, i) => v !== i);
-    shelfConf = order.map(i => shelfConf[i]);
-    dragTr = null; dragHandle = null;
-    if (changed) { renderShelfConf(); toast('顺序已调整，点「保存并生效」后首页更新'); }
-  };
-  wrap.addEventListener('pointerup', endDrag);
-  wrap.addEventListener('pointercancel', endDrag);
-}
-
-/* ---------- 首页轮播配置 ---------- */
-
-let heroConf = [];
-
-async function initHeroTab() {
-  const { ok, data } = await api('/api/hero');
-  heroConf = ok && Array.isArray(data.ids) ? data.ids.slice() : [];
-  await Promise.all(heroConf.map(async id=>{try{const r=await api('/api/movies/'+encodeURIComponent(id));if(r.ok)heroMovies.set(id,r.data.movie);}catch{}}));
-  renderHeroConf();
-}
-
-function renderHeroConf() {
-  $('hero-count').textContent = `共 ${heroConf.length} 部`;
-  if (!heroConf.length) { $('hero-table-wrap').innerHTML = '<p class="users-empty">还没有配置轮播，首页将使用内置的精选片单。用上方搜索添加影片。</p>'; return; }
-  $('hero-table-wrap').innerHTML = `<table class="users-table"><thead><tr><th></th><th>顺序</th><th>影片</th><th>操作</th></tr></thead><tbody>${
-    heroConf.map((id, i) => {
-      const m = heroMovies.get(id);
-      if (!m) return '';
-      return `<tr data-hero-index="${i}">
-      <td class="drag-handle" title="按住拖拽调整顺序">≡</td>
-      <td>${i + 1}</td>
-      <td><strong>${escapeHTML(m.title)}</strong></td>
-      <td><div class="row-actions">
-        <button type="button" class="danger" data-act="hero-del" data-i="${i}">移除</button>
-      </div></td></tr>`;
-    }).join('')
-  }</tbody></table>`;
-}
-
-/* 搜索添加影片：服务端索引搜索，取消旧请求，轮播缓存不依赖当前管理页。 */
-const heroSearchWrap = document.querySelector('.hero-search');
-let heroSearchTimer,heroSearchController;
-$('hero-search').addEventListener('input', () => {
- clearTimeout(heroSearchTimer);heroSearchController?.abort();
- const q=$('hero-search').value.trim();const box=$('hero-search-results');box.hidden=true;
- if(!q){box.innerHTML='';return;}
- heroSearchTimer=setTimeout(async()=>{
-  heroSearchController=new AbortController();
-  try{
-   const r=await fetch('/api/movies?'+new URLSearchParams({q,pagination:'cursor',pageSize:'24'}),{headers:authHeaders(),signal:heroSearchController.signal});
-   const data=await r.json();if(!r.ok)throw new Error(data.error||'搜索失败');
-   if(q!==$('hero-search').value.trim())return;
-   const hits=data.items.filter(m=>!heroConf.includes(m.id)).slice(0,8);
-   for(const m of hits)heroMovies.set(m.id,m);
-   for(const id of heroMovies.keys())if(heroMovies.size>200&&!heroConf.includes(id))heroMovies.delete(id);
-   box.innerHTML=hits.length?hits.map(m=>`<button type="button" class="hero-search-item" data-id="${escapeHTML(m.id)}"><strong>${escapeHTML(m.title)}</strong><small>${m.year||''} · ${escapeHTML(channelNames[m.channel]||'')}</small></button>`).join(''):'<p class="users-empty">没有匹配的影片</p>';
-   box.hidden=false;
-  }catch(error){if(error.name!=='AbortError'){box.innerHTML='<p class="users-empty">搜索失败，请重试</p>';box.hidden=false;}}
- },220);
-});
-$('hero-search-results').addEventListener('click', e => {
-  const item = e.target.closest('.hero-search-item');
-  if (!item) return;
-  if (heroConf.length >= 12) { toast('轮播最多 12 部'); return; }
-  heroConf.push(item.dataset.id);
-  $('hero-search').value = '';
-  $('hero-search-results').hidden = true;
-  $('hero-search-results').innerHTML = '';
-  renderHeroConf();
-  toast('已加入列表，点「保存并生效」后首页更新');
-  $('hero-search').focus();
-});
-document.addEventListener('click', e => {
-  if (!e.composedPath().includes(heroSearchWrap)) { $('hero-search-results').hidden = true; }
-});
-
-/* 轮播拖拽排序（指针实时拖动） */
-{
-  const wrap = $('hero-table-wrap');
-  let dragTr = null, dragHandle = null;
-  wrap.addEventListener('pointerdown', e => {
-    const handle = e.target.closest('.drag-handle');
-    if (!handle) return;
-    const tr = handle.closest('tr[data-hero-index]');
-    if (!tr) return;
-    e.preventDefault();
-    dragTr = tr; dragHandle = handle;
-    tr.classList.add('dragging');
-    document.body.classList.add('shelf-dragging');
-    try { handle.setPointerCapture(e.pointerId); } catch {}
-  });
-  wrap.addEventListener('pointermove', e => {
-    if (!dragTr) return;
-    const tbody = wrap.querySelector('tbody');
-    if (!tbody) return;
-    const rows = [...tbody.querySelectorAll('tr[data-hero-index]')].filter(r => r !== dragTr);
-    let placed = false;
-    for (const row of rows) {
-      const rect = row.getBoundingClientRect();
-      if (e.clientY < rect.top + rect.height / 2) {
-        if (row !== dragTr.nextSibling) tbody.insertBefore(dragTr, row);
-        placed = true; break;
-      }
-    }
-    if (!placed && tbody.lastElementChild !== dragTr) tbody.appendChild(dragTr);
-  });
-  const endDrag = e => {
-    if (!dragTr) return;
-    dragTr.classList.remove('dragging');
-    document.body.classList.remove('shelf-dragging');
-    try { dragHandle.releasePointerCapture(e.pointerId); } catch {}
-    const order = [...wrap.querySelectorAll('tr[data-hero-index]')].map(r => Number(r.dataset.heroIndex));
-    const changed = order.some((v, i) => v !== i);
-    heroConf = order.map(i => heroConf[i]);
-    dragTr = null; dragHandle = null;
-    if (changed) { renderHeroConf(); toast('顺序已调整，点「保存并生效」后首页更新'); }
-  };
-  wrap.addEventListener('pointerup', endDrag);
-  wrap.addEventListener('pointercancel', endDrag);
-}
-
-$('hero-save').addEventListener('click', async () => {
-  const btn = $('hero-save');
-  btn.disabled = true;
-  try {
-    const { ok, data } = await api('/api/admin/hero/save', { ids: heroConf });
-    if (ok) { heroConf = data.ids; renderHeroConf(); toast('轮播配置已保存，刷新首页即可看到'); }
-    else toast(data.error || '保存失败');
-  } catch { toast('网络错误，请重试'); }
-  finally { btn.disabled = false; }
-});
 
 /* ---------- 用户管理 ---------- */
 
@@ -625,18 +467,15 @@ document.addEventListener('click', async e => {
     if (!confirm(`确认删除影片《${name}》？此操作不可恢复。`)) return;
     const { ok, data } = await api('/api/admin/movies/delete', { id });
     if (ok) { toast('影片已删除'); loadMovies(); } else toast(data.error || '操作失败');
-  } else   if (act === 'sh-edit') {
-    openShelfDialog(Number(btn.dataset.i));
-  } else if (act === 'hero-del') {
-    heroConf.splice(Number(btn.dataset.i), 1);
-    renderHeroConf();
-  } else if (act === 'sh-toggle') {
-    const i = Number(btn.dataset.i);
-    shelfConf[i].enabled = shelfConf[i].enabled === false;
-    renderShelfConf();
-  } else if (act === 'sh-delete') {
-    shelfConf.splice(Number(btn.dataset.i), 1);
-    renderShelfConf();
+  } else if (act === 'cs-test') {
+    const source = comicSourceList.find(item => item.id === id);
+    if (source) testComicSource(source);
+  } else if (act === 'cs-toggle') {
+    const source = comicSourceList.find(item => item.id === id);
+    if (source) toggleComicSource(source);
+  } else if (act === 'cs-delete') {
+    const source = comicSourceList.find(item => item.id === id);
+    if (source) deleteComicSource(source);
   } else if (act === 'u-reset') {
     const newPassword = prompt(`为「${name}」设置新密码（至少 12 位）：`);
     if (newPassword === null) return;

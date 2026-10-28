@@ -2,9 +2,9 @@
 import crypto from 'node:crypto';
 import {imagePath,saveImage,downloadPoster} from './images.mjs';
 import { handleCatalogRoutes } from './catalog-routes.mjs';
-import { handleQuarkRoutes } from './quark-routes.mjs';
+import { handleReadingRoutes, handleReadingAdminRoutes } from './reading-routes.mjs';
 import { queryMovies, InputError } from './catalog.mjs';
-import { db, writeMovie, rowToMovie, rowToUser, getUserByName, getUserById, insertUser, replaceShelves, allShelves, allHero, replaceHero } from './db.mjs';
+import { db, writeMovie, rowToMovie, rowToUser, getUserByName, getUserById, insertUser, replaceShelves, allShelves, allHero, replaceHero, tableFor, findMedia } from './db.mjs';
 import { currentUser, makeToken, verifyPassword, makePasswordRecord, sessionCookie, clearedCookie, USERNAME_RE, publicUser, allowLogin, rateLimit, registerAttempts } from './auth.mjs';
 
 /* ---------- 请求体与校验小工具 ---------- */
@@ -81,9 +81,9 @@ function sanitizeMovie(input, existing) {
     m.runtime = 0;
   }
   const channel = input.channel ?? m.channel;
-  if (!['movie', 'tv', 'anime'].includes(channel)) return { error: '频道无效' };
+  if (!['movie', 'tv', 'anime', 'comic', 'novel', 'music'].includes(channel)) return { error: '频道无效' };
   m.channel = channel;
-  m.type = channel === 'tv' ? 'tv' : channel === 'anime' ? 'anime' : 'movie';
+  m.type = channel === 'tv' ? 'tv' : ['anime', 'comic', 'novel', 'music'].includes(channel) ? channel : 'movie';
   if (input.genres !== undefined || !('genres' in m)) m.genres = toStrArray(input.genres ?? m.genres);
   if (input.countries !== undefined || !('countries' in m)) m.countries = toStrArray(input.countries ?? m.countries);
   for (const key of ['poster', 'backdrop', 'logo']) {
@@ -127,6 +127,11 @@ async function fetchJson(url, timeoutMs = 12000) {
 /* ---------- 路由 ---------- */
 
 export async function handleApi(req, res, pathname) {
+  /* 播放功能未启用：明确返回 404，避免前台误以为只是未授权。 */
+  if (pathname === '/api/playback' || pathname === '/api/progress' || pathname.startsWith('/api/playback/')) {
+    return json(res, 404, { error: '本站只提供资料展示，不提供播放' });
+  }
+  if (await handleReadingRoutes(req, res, pathname, { json, readBody })) return;
   if (await handleCatalogRoutes(req, res, pathname, { json, readBody })) return;
   const route = req.method + ' ' + pathname;
 
@@ -204,7 +209,7 @@ export async function handleApi(req, res, pathname) {
   /* 服务端强制：未修改默认密码前，禁止一切管理操作 */
   if (admin.mustChangePassword) return json(res, 403, { error: '请先修改默认密码，再进行管理操作' });
 
-  if (await handleQuarkRoutes(req, res, pathname, { admin, json, readBody })) return;
+  if (await handleReadingAdminRoutes(req, res, pathname, { admin, json, readBody })) return;
 
   if (route === 'GET /api/admin/users') {
     const sp = new URL(req.url, 'http://localhost').searchParams;
@@ -307,7 +312,7 @@ export async function handleApi(req, res, pathname) {
     for (const raw of body.ids) {
       const id = String(raw || '').trim();
       if (!id) return json(res, 400, { error: '影片 ID 不能为空' });
-      if (!(await db.prepare('SELECT 1 FROM movies WHERE id = ?').get(id))) return json(res, 400, { error: `影片不存在: ${id}` });
+      if (!(await findMedia(id))) return json(res, 400, { error: `影片不存在: ${id}` });
       if (ids.includes(id)) return json(res, 400, { error: '同一影片不能重复添加' });
       ids.push(id);
     }
@@ -328,22 +333,28 @@ export async function handleApi(req, res, pathname) {
     const body = await readBody(req);
     const saved=await db.transaction(async()=>{
       await db.lock('movie-order');
-      const existing=body.movie?.id?await db.prepare('SELECT * FROM movies WHERE id=?').get(body.movie.id):null;
+      const hit=body.movie?.id?await findMedia(body.movie.id):null;
+      const existing=hit?.row;
       if(!existing&&body.movie?.id&&!/^[A-Za-z0-9:_-]{1,60}$/.test(String(body.movie.id)))throw new InputError('影片 ID 格式无效');
       const result=sanitizeMovie(body.movie||{},existing?rowToMovie(existing):null);
       if(result.error)throw new InputError(result.error);
       const movie=result.movie;
       movie.id=existing?.id||String(body.movie?.id||'admin:'+crypto.randomUUID());
-      movie.order=existing?.ord??movie.order??((await db.prepare('SELECT max(ord) m FROM movies').get()).m??-1)+1;
+      const table=tableFor(movie.channel);
+      /* 类型变更意味着换表：先清掉原表记录，避免同一作品同时留在两张表里。 */
+      if(existing&&existing.channel!==movie.channel)await db.prepare(`DELETE FROM ${tableFor(existing.channel)} WHERE id=?`).run(existing.id);
+      movie.order=existing?.ord??movie.order??((await db.prepare(`SELECT max(ord) m FROM ${table}`).get()).m??-1)+1;
       await writeMovie(movie);
-      return {movie:rowToMovie(await db.prepare('SELECT * FROM movies WHERE id=?').get(movie.id)),created:!existing};
+      return {movie:rowToMovie(await db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(movie.id)),created:!existing};
     })();
     return json(res,200,saved);
   }
 
   if (route === 'POST /api/admin/movies/delete') {
     const body = await readBody(req);
-    const info=await db.transaction(async()=>{await db.lock('movie-order');return db.prepare('DELETE FROM movies WHERE id=?').run(body.id);})();
+    const hit=await findMedia(body.id);
+    if(!hit) return json(res, 404, { error: '影片不存在' });
+    const info=await db.transaction(async()=>{await db.lock('movie-order');return db.prepare(`DELETE FROM ${hit.table} WHERE id=?`).run(body.id);})();
     if (!info.changes) return json(res, 404, { error: '影片不存在' });
     /* Foreign keys atomically remove hero and watched references. */
     catalogVersion++;
@@ -356,7 +367,9 @@ export async function handleApi(req, res, pathname) {
     if (!field) return json(res, 400, { error: '字段无效' });
     const p = assetPath(body.path);
     if (!p) return json(res, 400, { error: '图片路径无效' });
-    const info=await db.transaction(async()=>{await db.lock('movie-order');return db.prepare(`UPDATE movies SET ${field}=? WHERE id=?`).run(p,body.id);})();
+    const hit=await findMedia(body.id);
+    if(!hit) return json(res, 404, { error: '影片不存在' });
+    const info=await db.transaction(async()=>{await db.lock('movie-order');return db.prepare(`UPDATE ${hit.table} SET ${field}=? WHERE id=?`).run(p,body.id);})();
     if (!info.changes) return json(res, 404, { error: '影片不存在' });
     catalogVersion++;
     return json(res, 200, { ok: true, path: p, field });
@@ -364,20 +377,23 @@ export async function handleApi(req, res, pathname) {
 
   if (route === 'POST /api/admin/movies/move') {
     const body = await readBody(req);
+    const hit=await findMedia(body.id);
+    if(!hit) throw new InputError('影片不存在',404);
+    const table=hit.table;
     await db.transaction(async()=>{
       await db.lock('movie-order');
-      let current=await db.prepare('SELECT id,ord FROM movies WHERE id=?').get(body.id);
+      let current=await db.prepare(`SELECT id,ord FROM ${table} WHERE id=?`).get(body.id);
       if(!current)throw new InputError('影片不存在',404);
       const previous=body.direction==='up';
-      let neighbor=await db.prepare('SELECT id,ord FROM movies WHERE (ord,id) '+(previous?'<':'>')+' (?,?) ORDER BY ord '+(previous?'DESC':'ASC')+',id '+(previous?'DESC':'ASC')+' LIMIT 1').get(current.ord,current.id);
+      let neighbor=await db.prepare(`SELECT id,ord FROM ${table} WHERE (ord,id) `+(previous?'<':'>')+' (?,?) ORDER BY ord '+(previous?'DESC':'ASC')+',id '+(previous?'DESC':'ASC')+' LIMIT 1').get(current.ord,current.id);
       if(!neighbor)return;
       if(neighbor.ord===current.ord){
-        await db.exec('WITH ranks AS MATERIALIZED (SELECT id,ROW_NUMBER() OVER(ORDER BY ord,id)-1 n FROM movies) UPDATE movies SET ord=ranks.n FROM ranks WHERE ranks.id=movies.id');
-        current=await db.prepare('SELECT id,ord FROM movies WHERE id=?').get(current.id);
-        neighbor=await db.prepare('SELECT id,ord FROM movies WHERE id=?').get(neighbor.id);
+        await db.exec(`WITH ranks AS MATERIALIZED (SELECT id,ROW_NUMBER() OVER(ORDER BY ord,id)-1 n FROM ${table}) UPDATE ${table} SET ord=ranks.n FROM ranks WHERE ranks.id=${table}.id`);
+        current=await db.prepare(`SELECT id,ord FROM ${table} WHERE id=?`).get(current.id);
+        neighbor=await db.prepare(`SELECT id,ord FROM ${table} WHERE id=?`).get(neighbor.id);
       }
-      await db.prepare('UPDATE movies SET ord=? WHERE id=?').run(neighbor.ord,current.id);
-      await db.prepare('UPDATE movies SET ord=? WHERE id=?').run(current.ord,neighbor.id);
+      await db.prepare(`UPDATE ${table} SET ord=? WHERE id=?`).run(neighbor.ord,current.id);
+      await db.prepare(`UPDATE ${table} SET ord=? WHERE id=?`).run(current.ord,neighbor.id);
     })();
     catalogVersion++;
     return json(res, 200, { ok: true });
