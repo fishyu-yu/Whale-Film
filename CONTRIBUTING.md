@@ -6,13 +6,13 @@
 
 ## 仓库构成
 
-| 目录 | 内容 | 主开发线 |
-| --- | --- | --- |
-| `dist/` | 映集：静态前端 + Node.js 24 服务端（`dist/server.js`） | 是 |
-| `scripts/`、`test/` | 数据导入、迁移、基准与测试 | 是 |
-| `deploy/` | 生产配置示例、systemd、Nginx、数据库权限 | 是 |
-| `docs/` | 映集设计与验证文档 | 是 |
-| `frontend/`、`prisma/` | Next.js 版 Whale-Film（另一条产品线） | 否，冻结维护 |
+| 目录                   | 内容                                                   | 主开发线     |
+| ---------------------- | ------------------------------------------------------ | ------------ |
+| `dist/`                | 映集：静态前端 + Node.js 24 服务端（`dist/server.js`） | 是           |
+| `scripts/`、`test/`    | 数据导入、迁移、基准与测试                             | 是           |
+| `deploy/`              | 生产配置示例、systemd、Nginx、数据库权限               | 是           |
+| `docs/`                | 映集设计与验证文档                                     | 是           |
+| `frontend/`、`prisma/` | Next.js 版 Whale-Film（另一条产品线）                  | 否，冻结维护 |
 
 两个产品线的代码不要混在同一个提交里：提交信息用 scope 区分（`web` 与 `next`）。
 
@@ -22,15 +22,15 @@
 - `beta`：预发验证线，用于上线前联调。
 - 工作分支：从 `main` 切出，命名 `<type>/<简短主题>`，小写英文与连字符。
 
-| 前缀 | 用途 | 示例 |
-| --- | --- | --- |
-| `feat/` | 新功能 | `feat/reading-manga-sources` |
-| `fix/` | 缺陷修复 | `fix/virtual-grid-scroll-restore` |
-| `refactor/` | 不改变行为的重构 | `refactor/catalog-routes` |
-| `perf/` | 性能优化 | `perf/candidate-set-reuse` |
-| `docs/` | 文档 | `docs/git-workflow` |
-| `chore/` | 构建、依赖、配置、忽略规则 | `chore/git-ignore-rules` |
-| `test/` | 仅测试 | `test/reading-service` |
+| 前缀        | 用途                       | 示例                              |
+| ----------- | -------------------------- | --------------------------------- |
+| `feat/`     | 新功能                     | `feat/reading-manga-sources`      |
+| `fix/`      | 缺陷修复                   | `fix/virtual-grid-scroll-restore` |
+| `refactor/` | 不改变行为的重构           | `refactor/catalog-routes`         |
+| `perf/`     | 性能优化                   | `perf/candidate-set-reuse`        |
+| `docs/`     | 文档                       | `docs/git-workflow`               |
+| `chore/`    | 构建、依赖、配置、忽略规则 | `chore/git-ignore-rules`          |
+| `test/`     | 仅测试                     | `test/reading-service`            |
 
 规则：
 
@@ -60,20 +60,20 @@
 - 破坏性变更必须在 footer 写 `BREAKING CHANGE: 说明`，并同步迁移说明。
 - 一次提交只做一件事：格式化、重命名与逻辑改动分开提交。做不到拆分时，在正文里说明原因。
 
-| scope | 覆盖范围 |
-| --- | --- |
-| `web` | 前台页面与交互（`dist/app.js`、`index.html`、样式） |
-| `admin` | 管理后台 |
-| `catalog` | 片库、筛选、分页、服务端缓存 |
-| `reading` | 漫画、小说来源与阅读器 |
-| `music` | 音乐分区 |
-| `auth` | 注册登录、会话、限流 |
-| `db` | 迁移脚本、索引、数据导入 |
-| `assets` | 图片与静态素材 |
-| `deploy` | 部署配置、运维脚本 |
-| `git` | 忽略规则、钩子、仓库配置 |
-| `docs` | 文档 |
-| `next` | Next.js 产品线 |
+| scope     | 覆盖范围                                            |
+| --------- | --------------------------------------------------- |
+| `web`     | 前台页面与交互（`dist/app.js`、`index.html`、样式） |
+| `admin`   | 管理后台                                            |
+| `catalog` | 片库、筛选、分页、服务端缓存                        |
+| `reading` | 漫画、小说来源与阅读器                              |
+| `music`   | 音乐分区                                            |
+| `auth`    | 注册登录、会话、限流                                |
+| `db`      | 迁移脚本、索引、数据导入                            |
+| `assets`  | 图片与静态素材                                      |
+| `deploy`  | 部署配置、运维脚本                                  |
+| `git`     | 忽略规则、钩子、仓库配置                            |
+| `docs`    | 文档                                                |
+| `next`    | Next.js 产品线                                      |
 
 示例：
 
