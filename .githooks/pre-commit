@@ -3,7 +3,12 @@
 # 大文件只提示不拦截（规范允许 >5 MB 素材入库，但需在说明中交代来源）。
 
 # 1. 空白、冲突标记与损坏的补丁
-if ! git diff --cached --check; then
+#    第三方 vendor 代码不参与校验（不修改上游文件）；Markdown 行尾双空格是换行语法。
+if ! git diff --cached --check -- . \
+  ':(exclude)dist/lib/vendor/**' \
+  ':(exclude)dist/vendor/**' \
+  ':(exclude)dist/assets/**' \
+  ':(exclude)*.md'; then
   echo "以上文件存在空白错误或冲突标记，修正后再提交。" >&2
   exit 1
 fi
