@@ -1,8 +1,28 @@
+# 统一换行：入库为 LF，检出按平台，避免 Windows/Linux 混提交
 * text=auto eol=lf
+
+# 脚本按目标平台保留 CRLF，否则 Windows 下双击运行会出错
 *.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# 二进制素材，禁止文本 diff 与换行转换
 *.png binary
 *.jpg binary
 *.jpeg binary
 *.webp binary
+*.gif binary
 *.ico binary
+*.woff binary
 *.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.mp4 binary
+
+# SVG 为文本，保留 diff 能力
+*.svg text eol=lf
+
+# 文档与素材的统计归类
+docs/** linguist-documentation
+dist/assets/** linguist-vendored
