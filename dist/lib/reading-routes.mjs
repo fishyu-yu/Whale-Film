@@ -5,7 +5,7 @@ import { db, rowToMovie, tableFor } from './db.mjs';
 import { currentUser } from './auth.mjs';
 import { alignChapter } from './reading-identity.mjs';
 import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent, fetchSourceImage, SourceError } from './reading-providers.mjs';
-import { listComicSources, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, getVirtualSources, getVirtualState, saveVirtualState, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled } from './comic-sources.mjs';
+import { listComicSources, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, getVirtualSources, getVirtualState, saveVirtualState, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck } from './comic-sources.mjs';
 
 const KINDS = new Set(['comic', 'novel']);
 
@@ -103,10 +103,26 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
   if (req.method === 'GET' && pathname === '/api/comic/search') {
     const q = String(url.searchParams.get('q') || '').trim().slice(0, 100);
     if (!q) return done(400, { error: '请输入搜索词' });
-    return done(200, await searchComicSources(q, String(url.searchParams.get('source') || '')));
+    try {
+      return done(200, await searchComicSources(q, String(url.searchParams.get('source') || ''), {
+        progressive: url.searchParams.get('progressive') === '1',
+      }));
+    } catch (error) {
+      return done(503, { error: error?.message || '搜索暂不可用' });
+    }
   }
   if (req.method === 'GET' && pathname === '/api/comic/browse') {
-    return done(200, await browseComicSources(String(url.searchParams.get('source') || '')));
+    try {
+      return done(200, await browseComicSources(String(url.searchParams.get('source') || ''), {
+        cursor: url.searchParams.get('cursor'),
+        pageSize: url.searchParams.get('pageSize') ?? 24,
+        progressive: url.searchParams.get('progressive') === '1',
+      }));
+    } catch (error) {
+      return done([400, 410, 503].includes(error?.status) ? error.status : 503, {
+        error: error?.message || '推荐暂不可用', errors: error?.errors || [],
+      });
+    }
   }
 
   /* ---- 目录 ---- */
@@ -402,6 +418,21 @@ export async function handleReadingAdminRoutes(req, res, pathname, { json, readB
       return done(200, result);
     } catch (error) {
       return done(400, { error: error.message || '仓库导入失败' });
+    }
+  }
+  if (pathname === '/api/admin/comic/sources/check' && req.method === 'POST') {
+    try { return done(200, await startComicSourceCheck()); }
+    catch (error) { return done([400, 404, 409, 410].includes(error?.status) ? error.status : 503, { error: error?.message || '无法启动漫画源检测' }); }
+  }
+  const comicCheck = pathname.match(/^\/api\/admin\/comic\/sources\/check\/([^/]+)(\/apply)?$/);
+  if (comicCheck && ((req.method === 'GET' && !comicCheck[2]) || (req.method === 'POST' && comicCheck[2]))) {
+    try {
+      const id = decodeURIComponent(comicCheck[1]);
+      if (!comicCheck[2]) return done(200, await getComicSourceCheck(id));
+      const body = await readBody(req);
+      return done(200, await applyComicSourceCheck(id, body.action));
+    } catch (error) {
+      return done([400, 404, 409, 410].includes(error?.status) ? error.status : 503, { error: error?.message || '漫画源检测操作失败' });
     }
   }
   const comicTest = pathname.match(/^\/api\/admin\/comic\/sources\/([^/]+)\/test$/);

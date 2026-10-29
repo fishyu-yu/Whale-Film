@@ -49,8 +49,10 @@
    <div class="users-card">
     <div class="movies-toolbar">
      <div><h2>漫画源</h2><p class="users-sub" style="margin:4px 0 0">导入 VeneraNext 兼容的 .js 漫画源；作品与章节按需从源读取，不写入数据库。</p></div>
-     <div class="row-actions" style="gap:8px"><button type="button" class="ghost-btn" id="btn-import-comic-repo">+ 导入仓库</button><button type="button" class="primary-btn" id="btn-new-comic-source">+ 导入漫画源</button></div>
+     <div class="row-actions" style="gap:8px"><button type="button" class="ghost-btn" id="btn-check-comic-sources">一键测试全部源</button><button type="button" class="ghost-btn" id="btn-import-comic-repo">+ 导入仓库</button><button type="button" class="primary-btn" id="btn-new-comic-source">+ 导入漫画源</button></div>
     </div>
+    <p id="comic-check-progress" class="comic-check-progress" role="status" aria-live="polite">测试包含已停用的源；检测不会自动修改配置。</p>
+    <button type="button" class="ghost-btn" id="btn-comic-check-results" hidden>查看检测结果</button>
     <div id="comic-sources-wrap"><p class="users-empty">正在加载…</p></div>
    </div>
   </section>
@@ -111,6 +113,27 @@
     <p class="form-error" id="create-error" hidden></p>
     <div class="form-actions full"><button type="button" class="ghost-btn" data-user-close>取消</button><button type="submit" class="primary-btn">创建</button></div>
    </form>
+  </div>
+ </dialog>
+
+ <dialog id="comic-check-dialog" aria-labelledby="comic-check-title" aria-describedby="comic-check-summary">
+  <div class="auth-body">
+   <button type="button" class="auth-close" data-comic-check-close aria-label="关闭检测结果">×</button>
+   <h2 id="comic-check-title" class="auth-title">漫画源检测结果</h2>
+   <p id="comic-check-summary" class="comic-check-progress" aria-live="polite"></p>
+   <p class="users-sub">检测实际读取推荐与搜索列表；只要一项可用就不会列为不可用，但不保证所有章节及图片正常。仅点击对应按钮才修改配置，关闭弹窗不执行操作。</p>
+   <p id="comic-check-error" class="form-error" role="alert" hidden></p>
+   <section class="comic-check-section" aria-labelledby="comic-check-unavailable-title">
+    <h3 id="comic-check-unavailable-title">不可用的源</h3>
+    <div id="comic-check-unavailable"></div>
+    <div class="comic-check-actions"><span id="comic-check-disable-status" role="status" aria-live="polite"></span><button type="button" class="ghost-btn" id="btn-comic-check-disable" disabled>不启用</button></div>
+   </section>
+   <section class="comic-check-section" aria-labelledby="comic-check-duplicates-title">
+    <h3 id="comic-check-duplicates-title">重复的源</h3>
+    <div id="comic-check-duplicates"></div>
+    <div class="comic-check-actions"><span id="comic-check-remove-status" role="status" aria-live="polite"></span><button type="button" class="ghost-btn" id="btn-comic-check-remove" disabled>去掉重复源</button></div>
+   </section>
+   <div class="form-actions"><button type="button" class="primary-btn" data-comic-check-close>关闭</button></div>
   </div>
  </dialog>
 

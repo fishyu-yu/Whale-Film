@@ -1,4 +1,5 @@
 import './drag-scroll.js';
+import {readPageRoute,pageURL,detailURL,localAsset,isPagePath,PAGE_KEYS} from './page-router.js';
 import {VirtualGrid} from './virtual-grid.js';
 import {libraryQuery} from './query-cache.js';
 import { initAuthUI, getUser, authHeaders } from './auth-ui.js';
@@ -15,9 +16,11 @@ let watched=localRead(KEY), historyMovies=[],historyLoadedKey='',historyVersion=
 const MEDIA_KEYS=['movie','comic','novel','music'];
 const MEDIA_LIBS={movie:{name:'影视',icon:'movie',count:'54 部作品',accent:'#4c7dd0',tagline:'光影之间，总有一个属于你的故事。'},comic:{name:'漫画',icon:'auto_stories',count:'100 部作品',accent:'#a06ad8',tagline:'每一话，都值得追更。'},novel:{name:'小说',icon:'menu_book',count:'100 部作品',accent:'#d09a4c',tagline:'文字的世界，比想象更深。'},music:{name:'音乐',icon:'library_music',count:'暂未收录',accent:'#4cbf9a',tagline:'旋律与节奏，即将上线。',square:true}};
 const MEDIA_SHELVES={comic:[['继续阅读','history_edu'],['最近更新','update'],['全部漫画','collections_bookmark']],novel:[['继续阅读','history_edu'],['最近加入','fiber_new'],['全部小说','local_library']],music:[['最近加入','fiber_new'],['专辑','album'],['艺人','mic']]};
-const params=new URLSearchParams(location.search);
-const initialState=()=>({view:['discover','categories','history','favorites'].includes(params.get('view'))?params.get('view'):'discover',media:MEDIA_KEYS.includes(params.get('media'))?params.get('media'):MEDIA_KEYS.includes(localStorage.getItem('yingji.media'))?localStorage.getItem('yingji.media'):'movie',q:params.get('q')?.slice(0,100)||'',channel:params.get('channel')||'',genre:params.get('genre')||'',region:params.get('region')||'',year:params.get('year')||'',language:params.get('language')||'',sort:params.get('sort')||'curated'});
-const state=initialState();
+const initialRoute=readPageRoute(location.href);
+const state={...initialRoute.state};
+let routeReady=false,restoringRoute=false,searchRouteEditing=false;
+// 旧地址只在启动时规范化，不用本地频道偏好覆盖明确的页面地址。
+history.replaceState({...history.state,yingjiPage:true},'',pageURL(state,{detailId:initialRoute.detailId}));
 const channelNames={movie:'电影',anime:'动漫',tv:'电视剧',comic:'漫画',novel:'小说'};
 /* 漫画/小说/音乐各自独立的筛选词表 */
 const MEDIA_FILTERS={
@@ -40,7 +43,21 @@ async function request(url,{method='GET',body,signal,keepalive=false}={}){
  const response=await fetch(url,{method,signal,keepalive,headers:authHeaders(body===undefined?{'Accept':'application/json'}:{'Content-Type':'application/json'}),body:body===undefined?undefined:JSON.stringify(body)});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(new Error(data.error||'加载失败，请稍后重试'),{status:response.status,data});return data;
 }
-function syncURL(){const p=new URLSearchParams();for(const [key,value]of Object.entries(state))if(value&&(key!=='sort'||value!=='curated')&&(key!=='view'||value!=='discover')&&(key!=='media'||value!=='movie'))p.set(key,value);history.replaceState(null,'',location.pathname+(p.size?'?'+p:'')+location.hash)}
+function syncURL({replace=false}={}){
+ if(restoringRoute)return;
+ const current=readPageRoute(location.href),url=pageURL(state,{detailId:current.detailId});
+ if(url===location.pathname+location.search)return;
+ const method=!routeReady||replace?'replaceState':'pushState';
+ history[method]({...history.state,yingjiPage:true},'',url);
+}
+function navigatePage(next,{replace=false}={}){
+ clearTimeout(searchTimer);searchRouteEditing=false;
+ if($('detail-dialog').open)closeDetail();
+ rememberComicPage();cancelComicSearch();
+ Object.assign(state,next);comicSourceId=state.source||'';$('search').value=state.q;
+ const url=pageURL(state);if(url!==location.pathname+location.search)history[replace?'replaceState':'pushState']({yingjiPage:true},'',url);
+ window.scrollTo({top:0,behavior:'instant'});render();
+}
 function saveMirror(items){
  const changed=JSON.stringify(watched)!==JSON.stringify(items);watched=items;localWrite(KEY,items);
  if(changed){historyVersion++;historyLoadedKey='';grid?.cache.invalidate('history:');grid?.refresh();}
@@ -101,9 +118,97 @@ function renderFilterState(){
  $('sort-tabs').hidden=state.view==='history';$('active-filters').textContent=[channelNames[state.channel],state.region,state.genre,state.year?state.year+' 年之前':'',state.language].filter(Boolean).join(' / ')||'不设限制，发现更多可能。';
  if(document.activeElement!==$('custom-year'))$('custom-year').value=state.year;
 }
-let comicSources=null,comicSourceId='',comicSearchVersion=0,comicSearchTimer=null;
+let comicSources=null,comicSourceId=state.source||'',comicSearchVersion=0,comicSearchTimer=null,comicSearchController=null,comicBrowseSession=null;
+let comicSourcesPromise=null,comicPanelKey='',comicLastPage=null;
+const comicBrowseCache=new Map(),COMIC_CACHE_TTL=30*60*1000,COMIC_CURSOR_TTL=4*60*1000;
+function rememberComicPage(){
+ if(state.media==='comic'&&!['history','favorites'].includes(state.view))comicLastPage={...state};
+}
+function comicChannelPage(){return comicLastPage?{...comicLastPage}:readPageRoute('/comic').state;}
+function cancelComicSearch(){
+ clearTimeout(comicSearchTimer);comicSearchVersion++;comicSearchController?.abort();comicSearchController=null;
+ if(comicBrowseSession){const session=comicBrowseSession;session.entry.scrollY=window.scrollY||0;session.observer?.disconnect();session.cleanup?.();comicBrowseSession=null;}
+}
+function comicBrowseEntry(source,{fresh=false}={}){
+ const key=source,now=Date.now();
+ for(const [id,cached] of comicBrowseCache)if(now-cached.touched>COMIC_CACHE_TTL){cached.controller?.abort();comicBrowseCache.delete(id);}
+ let entry=!fresh&&comicBrowseCache.get(key);
+ if(!entry){
+  comicBrowseCache.get(key)?.controller?.abort();
+  entry={source,items:[],ids:new Set(),cursors:new Set(),warnings:new Set(),cursor:null,pollCursor:null,pending:false,hasMore:true,error:null,restart:false,completed:0,total:0,scrollY:0,started:now,touched:now,promise:null,controller:null,box:null,rendered:0};
+ }
+ entry.touched=now;comicBrowseCache.delete(key);comicBrowseCache.set(key,entry);
+ while(comicBrowseCache.size>8){const oldest=comicBrowseCache.keys().next().value;comicBrowseCache.get(oldest).controller?.abort();comicBrowseCache.delete(oldest);}
+ return entry;
+}
+function resetComicBrowseCursor(entry){
+ entry.cursor=null;entry.pollCursor=null;entry.pending=false;entry.hasMore=true;entry.cursors.clear();entry.warnings.clear();entry.error=null;entry.restart=false;entry.started=Date.now();
+}
+function fetchComicBrowsePage(entry){
+ if(entry.promise)return entry.promise;
+ const controller=entry.controller=new AbortController();
+ const cursor=entry.pollCursor||entry.cursor;
+ const params=new URLSearchParams({pageSize:'24',progressive:'1',...(entry.source?{source:entry.source}:{}),...(cursor?{cursor}:{})});
+ const operation=(async()=>{
+  try{
+   const data=await request('/api/comic/browse?'+params,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+   const pending=data.pending===true;
+   if(!Array.isArray(data.items)||typeof data.hasMore!=='boolean'||(pending?(typeof data.pollCursor!=='string'||!data.pollCursor):(data.hasMore&&(typeof data.nextCursor!=='string'||!data.nextCursor||entry.cursors.has(data.nextCursor)))))throw new Error('推荐分页信息无效，请重试。');
+   for(const item of data.items){if(!item?.id||entry.ids.has(item.id))continue;entry.ids.add(item.id);entry.items.push(item);}
+   entry.pending=pending;entry.completed=data.completed||0;entry.total=data.total||0;
+   if(pending){entry.pollCursor=data.pollCursor;entry.hasMore=true;}
+   else{entry.pollCursor=null;entry.hasMore=data.hasMore;entry.cursor=data.nextCursor||null;if(entry.cursor)entry.cursors.add(entry.cursor);}
+   for(const warning of data.errors||[])entry.warnings.add(warning);
+   entry.error=null;entry.restart=false;entry.touched=Date.now();
+  }catch(error){
+   if(controller.signal.aborted)return;
+   // 后端重启或游标过期时保留已显示内容，恢复游标后再续载，不用清屏等待。
+   if((error.status===400||error.status===410)&&entry.items.length&&cursor){resetComicBrowseCursor(entry);entry.pending=true;}
+   else{entry.error=(entry.items.length?'已保留当前漫画。':'')+(error.name==='TimeoutError'?'加载超时，请重试。':error.message||'读取推荐失败，请重试。');entry.restart=error.status===400||error.status===410;}
+  }
+ })();
+ entry.promise=operation.finally(()=>{entry.promise=null;entry.controller=null;});return entry.promise;
+}
+const comicHeroCache=new Map();
+function comicLoadingCards(){return Array.from({length:24},()=>'<div class="comic-loading-card" aria-hidden="true"><div></div><span></span><small></small></div>').join('');}
+function comicSourceMarkup(){
+ const sources=comicSources===null?'<span class="reading-muted">正在读取源…</span>':comicSources.length?comicSources.map(source=>`<button type="button" class="filter-chip ${comicSourceId===source.id?'selected':''}" data-comic-source="${escapeHTML(source.id)}" aria-pressed="${comicSourceId===source.id}">${escapeHTML(source.name)}</button>`).join(''):'<p class="reading-home-empty">还没有导入漫画源。管理员可在后台「漫画源」导入 Venera 兼容脚本。</p>';
+ return `<button type="button" class="filter-chip ${comicSourceId?'':'selected'}" data-comic-source="" aria-pressed="${!comicSourceId}">全部源</button>${sources}`;
+}
+function paintComicHero(items=[],{loading=false,shuffle=false}={}){
+ const host=$('comic-hero');if(!host)return;
+ const key=JSON.stringify([comicSourceId,state.q.trim()]);
+ let entry=comicHeroCache.get(key);
+ if(!entry){entry={work:null,items:[],failed:new Set()};comicHeroCache.set(key,entry);}
+ comicHeroCache.delete(key);comicHeroCache.set(key,entry);
+ while(comicHeroCache.size>16)comicHeroCache.delete(comicHeroCache.keys().next().value);
+ if(items.length&&entry.provisional){entry.work=null;entry.provisional=false;}
+ const pool=items.length?items:entry.items.length?entry.items:comicBrowseCache.get(comicSourceId)?.items||[];
+ const candidates=pool.filter(work=>work?.id&&work.title&&/^(?:https?:\/\/|\/(?!\/)|assets\/)/i.test(work.poster||'')&&!/(?:^|\/)reading-cover\.svg(?:[?#]|$)/.test(work.poster)&&!entry.failed.has(work.id));
+ entry.items=pool;
+ if(shuffle||!entry.work||entry.failed.has(entry.work.id)){
+  const choices=candidates.filter(work=>work.id!==entry.work?.id);
+  entry.work=(choices.length?choices:candidates)[Math.floor(Math.random()*(choices.length||candidates.length))]||null;
+  entry.provisional=!items.length;
+ }
+ const work=entry.work,signature=JSON.stringify([key,work?.id||'',work?.poster||'',!work&&loading]);
+ if(host.comicHeroSignature===signature){const next=$('comic-hero-next');if(next)next.disabled=candidates.length<2;return;}
+ host.comicHeroSignature=signature;
+ host.setAttribute('aria-busy',String(!work&&loading));
+ if(!work){
+  host.className='comic-featured'+(loading?' is-loading':' is-empty');
+  host.innerHTML=`<div class="comic-featured-copy"><span class="comic-featured-kicker">随手翻开一部</span>${loading?'<div class="comic-featured-skeleton-title" aria-hidden="true"></div><p role="status">正在挑选漫画…</p>':'<h1>暂时没有可展示的海报</h1><p>可以在下方搜索漫画，或选择其他漫画源。</p>'}</div><div class="comic-featured-poster-placeholder" aria-hidden="true"></div>`;
+  return;
+ }
+ host.className='comic-featured';
+ const image=escapeHTML(localAsset(work.poster)),title=escapeHTML(work.title),href=escapeHTML(detailURL(work,state));
+ host.innerHTML=`<img id="comic-hero-backdrop" class="comic-featured-backdrop" src="${image}" alt="" decoding="async"><div class="comic-featured-copy"><span class="comic-featured-kicker">随手翻开一部</span><h1><a href="${href}" data-movie="${escapeHTML(work.id)}">${title}</a></h1><p>${escapeHTML([work.author||work.director,work.sourceName].filter(Boolean).join(' · ')||'从这一页，走进新的故事。')}</p><div class="comic-featured-actions"><a class="btn btn-play" href="${href}" data-movie="${escapeHTML(work.id)}">查看漫画</a><button id="comic-hero-next" class="btn btn-info" type="button" ${candidates.length<2?'disabled':''}>换一部</button></div></div><a class="comic-featured-poster" href="${href}" data-movie="${escapeHTML(work.id)}" aria-label="查看${title}详情"><img id="comic-hero-poster" src="${image}" alt="${title}海报" width="240" height="360" decoding="async" fetchpriority="high"></a>`;
+ const next=$('comic-hero-next');if(next){next.disabled=candidates.length<2;next.onclick=()=>paintComicHero(entry.items,{shuffle:true});}
+ const backdrop=$('comic-hero-backdrop');if(backdrop)backdrop.onerror=()=>{backdrop.hidden=true;};
+ const poster=$('comic-hero-poster');if(poster)poster.onerror=()=>{if(host.comicHeroSignature!==signature)return;entry.failed.add(work.id);paintComicHero(entry.items,{loading});};
+}
 function renderComic(){
- const lib=MEDIA_LIBS.comic;
+ rememberComicPage();cancelComicSearch();
  $('spotlight').hidden=true;$('home-shelves').hidden=true;$('library').hidden=true;$('media-home').hidden=false;
  $('reading-navigation').hidden=true;
  const mediaPanel=document.getElementById('media-filters');if(mediaPanel)mediaPanel.hidden=true;
@@ -113,53 +218,109 @@ function renderComic(){
  document.body.classList.remove('cinema-home');document.body.classList.add('media-page','subpage');
  const skip=document.querySelector('.skip-link');if(skip)skip.href='#media-home';
  document.title=state.q?`搜索 ${state.q} · 漫画 · 映集`:'漫画 · 映集';
- const sources=comicSources===null?'<span class="reading-muted">正在读取源…</span>':comicSources.length?comicSources.map(source=>`<button type="button" class="filter-chip ${comicSourceId===source.id?'selected':''}" data-comic-source="${escapeHTML(source.id)}" aria-pressed="${comicSourceId===source.id}">${escapeHTML(source.name)}</button>`).join(''):'<p class="reading-home-empty">还没有导入漫画源。管理员可在后台「漫画源」导入 Venera 兼容脚本。</p>';
- const chips=`<button type="button" class="filter-chip ${comicSourceId?'':'selected'}" data-comic-source="" aria-pressed="${!comicSourceId}">全部源</button>${sources}`;
- const admin=getUser()?.role==='admin'?'<a class="reading-text-link" href="admin.html#comic-sources">管理漫画源 →</a>':'';
- $('media-home').innerHTML=`<div class="media-hero" style="--tile-accent:${lib.accent}"><div class="media-hero-inner"><span class="media-hero-icon" aria-hidden="true"><span class="material-icons-round">${lib.icon}</span></span><div><h1>${lib.name}</h1><p>${lib.tagline}</p></div></div></div>
-  <section class="shelf-section" aria-label="漫画源"><div class="shelf-heading"><div><h2>漫画源</h2></div><span class="shelf-view-all">${admin}</span></div><div class="comic-source-chips">${chips}</div></section>
-  <section class="shelf-section" aria-label="搜索结果"><div class="shelf-heading"><h2 id="comic-result-title">${state.q?'搜索结果':'输入关键词开始'}</h2><span id="comic-search-note" class="shelf-view-all"></span></div><div id="comic-results" class="comic-result-grid"></div></section>`;
+ const chips=comicSourceMarkup();
+ const admin=getUser()?.role==='admin'?'<a class="reading-text-link" href="/admin.html#comic-sources">管理漫画源 →</a>':'';
+ const panelKey=JSON.stringify([comicSourceId,state.q.trim()]);
+ if(comicPanelKey!==panelKey||!$('comic-results')){
+ comicPanelKey=panelKey;
+ $('media-home').innerHTML=`<section id="comic-hero" class="comic-featured is-loading" aria-label="随机漫画推荐" aria-busy="true"></section>
+  <section class="shelf-section" aria-label="漫画源"><div class="shelf-heading"><div><h2>漫画源</h2></div><span class="shelf-view-all">${admin}</span></div><div id="comic-source-chips" class="comic-source-chips">${chips}</div></section>
+  <section class="shelf-section" aria-labelledby="comic-result-title"><div class="shelf-heading"><h2 id="comic-result-title">${state.q?'搜索结果':'推荐'}</h2><span id="comic-search-note" class="shelf-view-all"></span></div><div id="comic-results" class="comic-result-grid" aria-busy="false"></div><div id="comic-browse-sentinel" class="comic-browse-status" hidden><span id="comic-browse-message" role="status" aria-live="polite" aria-atomic="true"></span><button id="comic-browse-more" type="button" class="filter-chip" hidden>加载更多</button></div></section>`;
+ }
+ paintComicHero([],{loading:true});
  if(comicSources===null)loadComicSources();
  if(state.q.trim())scheduleComicSearch();else scheduleComicBrowse();
 }
-async function loadComicSources(){
- try{const data=await request('/api/comic/sources');comicSources=data.items||[];}catch{comicSources=[];}
- if(state.media==='comic')renderComic();
+function loadComicSources(){
+ if(comicSourcesPromise)return comicSourcesPromise;
+ comicSourcesPromise=(async()=>{
+  try{const data=await request('/api/comic/sources');comicSources=data.items||[];}catch{comicSources=[];}
+  finally{comicSourcesPromise=null;}
+  if(state.media==='comic'&&!['history','favorites'].includes(state.view)){
+   const chips=$('comic-source-chips');if(chips)chips.innerHTML=comicSourceMarkup();
+  }
+ })();return comicSourcesPromise;
 }
 function scheduleComicSearch(){
- clearTimeout(comicSearchTimer);const q=state.q.trim(),source=comicSourceId,version=++comicSearchVersion;
- const box=$('comic-results');if(!box)return;box.innerHTML='<p class="reading-loading">正在搜索…</p>';
+ cancelComicSearch();const q=state.q.trim(),source=comicSourceId,version=comicSearchVersion;
+ const controller=comicSearchController=new AbortController();
+ const box=$('comic-results');if(!box)return;box.innerHTML=comicLoadingCards();box.setAttribute('aria-live','polite');box.setAttribute('aria-busy','true');
+ const sentinel=$('comic-browse-sentinel');if(sentinel)sentinel.hidden=true;
  const title=$('comic-result-title');if(title)title.textContent='搜索结果';
- comicSearchTimer=setTimeout(async()=>{
+ let renderedIds='',hasResults=false;
+ const current=()=>version===comicSearchVersion&&state.media==='comic'&&!controller.signal.aborted;
+ const poll=async()=>{
   try{
-   const data=await request('/api/comic/search?'+new URLSearchParams({q,...(source?{source}:{})}));
-   if(version!==comicSearchVersion||state.media!=='comic')return;
+   const data=await request('/api/comic/search?'+new URLSearchParams({q,progressive:'1',...(source?{source}:{})}),{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])});
+   if(!current())return;
    const items=data.items||[],note=$('comic-search-note');
-   if(note)note.textContent=items.length?`${items.length} 部`:'';
-   if(!items.length){box.innerHTML=`<p class="reading-home-empty">没有搜到结果${data.errors?.length?'：'+escapeHTML(data.errors.join('；')):'，换个关键词或源再试。'}</p>`;return;}
-   box.innerHTML=items.map((m,i)=>movieCard(m,i)).join('');
-  }catch(error){if(version===comicSearchVersion)box.innerHTML=`<p class="reading-home-empty">${escapeHTML(error.message||'搜索失败')}</p>`;}
- },350);
+   box.setAttribute('aria-busy',String(data.pending===true));paintComicHero(items,{loading:data.pending===true});
+   if(note){note.textContent=[items.length?`${items.length} 部`:'',data.pending?`已搜索 ${data.completed||0}/${data.total||0} 个源，继续搜索…`:data.errors?.length?`${data.errors.length} 个源暂不可用`:''].filter(Boolean).join(' · ');note.title=data.errors?.join('；')||'';}
+   if(items.length){
+    const ids=items.map(m=>m.id).join(',');
+    if(ids!==renderedIds){box.innerHTML=items.map((m,i)=>movieCard(m,i)).join('');renderedIds=ids;}
+    hasResults=true;
+   }else if(!data.pending){box.innerHTML=`<p class="reading-home-empty">没有搜到结果${data.errors?.length?'：'+escapeHTML(data.errors.join('；')):'，换个关键词或源再试。'}</p>`;}
+   if(data.pending)comicSearchTimer=setTimeout(poll,500);
+  }catch(error){
+   if(!current())return;
+   box.setAttribute('aria-busy','false');paintComicHero([]);
+   if(!hasResults)box.innerHTML=`<p class="reading-home-empty">${escapeHTML(error.name==='TimeoutError'?'搜索请求超时，请重试或选择单个源。':error.message||'搜索失败')}</p>`;
+   else{const note=$('comic-search-note');if(note)note.textContent='已保留当前结果，其余来源加载失败，请重试。';}
+  }
+ };
+ poll();
 }
-function scheduleComicBrowse(){
- clearTimeout(comicSearchTimer);const source=comicSourceId,version=++comicSearchVersion;
- const box=$('comic-results');if(!box)return;box.innerHTML='<p class="reading-loading">正在读取源推荐…</p>';
- const title=$('comic-result-title');if(title)title.textContent='推荐';
- comicSearchTimer=setTimeout(async()=>{
-  try{
-   const data=await request('/api/comic/browse?'+new URLSearchParams(source?{source}:{}));
-   if(version!==comicSearchVersion||state.media!=='comic')return;
-   const items=data.items||[],note=$('comic-search-note');
-   if(note)note.textContent=items.length?`${items.length} 部`:'';
-   if(!items.length){box.innerHTML='<p class="reading-home-empty">这个源没有提供推荐页，直接搜索漫画名或作者即可。</p>';return;}
-   box.innerHTML=items.map((m,i)=>movieCard(m,i)).join('');
-  }catch(error){if(version===comicSearchVersion)box.innerHTML=`<p class="reading-home-empty">${escapeHTML(error.message||'读取推荐失败')}</p>`;}
- },100);
+function scheduleComicBrowse({fresh=false}={}){
+ cancelComicSearch();const source=comicSourceId,version=comicSearchVersion;
+ const box=$('comic-results'),sentinel=$('comic-browse-sentinel'),message=$('comic-browse-message'),more=$('comic-browse-more');if(!box||!sentinel||!message||!more)return;
+ const entry=comicBrowseEntry(source,{fresh});
+ if(!entry.promise&&entry.hasMore&&Date.now()-entry.started>COMIC_CURSOR_TTL)resetComicBrowseCursor(entry);
+ const session=comicBrowseSession={entry,loading:false,observer:null};
+ const current=()=>comicBrowseSession===session&&version===comicSearchVersion&&state.media==='comic';
+ const title=$('comic-result-title');if(title)title.textContent='推荐';sentinel.hidden=false;
+ const paint=()=>{
+  if(!current())return;
+  if(entry.box!==box||box.comicBrowseEntry!==entry){box.innerHTML=entry.items.map((m,i)=>movieCard(m,i)).join('');entry.box=box;box.comicBrowseEntry=entry;entry.rendered=entry.items.length;}
+  else if(entry.items.length>entry.rendered){if(!entry.rendered)box.innerHTML='';box.insertAdjacentHTML('beforeend',entry.items.slice(entry.rendered).map((m,i)=>movieCard(m,entry.rendered+i)).join(''));entry.rendered=entry.items.length;}
+  if(!entry.items.length)box.innerHTML=entry.error?'<p class="reading-home-empty">推荐暂时无法加载，请重试。</p>':!entry.hasMore?`<p class="reading-home-empty">${entry.warnings.size?'暂时没有可用的源推荐，请重试或选择其他源。':'这个源没有提供推荐页，直接搜索漫画名或作者即可。'}</p>`:comicLoadingCards();
+  const waiting=session.loading||entry.pending;box.setAttribute('aria-busy',String(waiting));more.hidden=waiting;more.disabled=waiting;
+  paintComicHero(entry.items,{loading:!entry.items.length&&entry.hasMore&&!entry.error});
+  const note=$('comic-search-note');if(note){note.textContent=[entry.items.length?`已加载 ${entry.items.length} 部`:'',entry.pending?`其余来源加载中 ${entry.completed}/${entry.total}`:'',entry.warnings.size?`${entry.warnings.size} 个源暂不可用`:''].filter(Boolean).join(' · ');note.title=[...entry.warnings].join('；');}
+  if(entry.error){message.textContent=entry.error;more.hidden=false;more.disabled=false;more.textContent=entry.restart?'重新加载':'重试加载';return;}
+  if(waiting){message.textContent=entry.items.length?'已显示可用漫画，其余来源正在后台加载…':'正在读取源推荐…';return;}
+  if(entry.hasMore){message.textContent='下拉继续加载漫画';more.textContent='加载更多';}
+  else{message.textContent=entry.items.length?(entry.warnings.size?'当前可用推荐已加载完，部分漫画源暂不可用。':'已经到底了，全部推荐已加载完。'):'';more.hidden=!entry.warnings.size;more.textContent='重新加载';}
+ };
+ const load=async()=>{
+  if(!current()||session.loading||!entry.hasMore||entry.error)return;
+  session.loading=true;session.observer?.disconnect();paint();
+  await fetchComicBrowsePage(entry);
+  if(!current())return;
+  session.loading=false;paint();
+  if(entry.error)return;
+  if(entry.pending)comicSearchTimer=setTimeout(load,400);
+  else if(entry.hasMore)session.observer?.observe(sentinel);
+ };
+ more.onclick=()=>{if(!current())return;if(entry.restart||!entry.hasMore){scheduleComicBrowse({fresh:true});return;}entry.error=null;load();};
+ if(typeof IntersectionObserver!=='undefined'){
+  session.observer=new IntersectionObserver(entries=>{if(!entry.pending&&entries.some(item=>item.isIntersecting))load();},{rootMargin:'0px 0px 240px 0px'});
+ }else{
+  const check=()=>{if(!entry.pending&&sentinel.getBoundingClientRect().top<=window.innerHeight+240)load();};
+  window.addEventListener('scroll',check,{passive:true});window.addEventListener('resize',check);
+  session.cleanup=()=>{window.removeEventListener('scroll',check);window.removeEventListener('resize',check);};
+ }
+ paint();
+ if(entry.items.length&&entry.scrollY>0)window.scrollTo({top:entry.scrollY,behavior:'instant'});
+ if(entry.promise||entry.pending||(!entry.items.length&&entry.hasMore))comicSearchTimer=setTimeout(load,0);
+ else if(!entry.error&&entry.hasMore)session.observer?.observe(sentinel);
 }
 function render(){
+ syncURL();
  try{localStorage.setItem('yingji.media',state.media)}catch{}
  mediaWheel?.label();
- if(state.media==='comic'){renderComic();return;}
+ if(state.media==='comic'&&!['history','favorites'].includes(state.view)){if(grid?.active)grid.suspend();renderComic();return;}
+ cancelComicSearch();
  if(state.media!=='movie'){renderMedia();return;}
  $('reading-navigation').hidden=true;$('search').placeholder='搜索电影、英文名、导演';$('search').setAttribute('aria-label','搜索电影、英文名或导演');
  const isHistory=state.view==='history',isDiscover=state.view==='discover'&&!state.q.trim();
@@ -183,7 +344,7 @@ function render(){
  $('reset-filters').textContent='重置筛选 ↺';renderFilterState();syncURL();scheduleHero();
  document.querySelector('.skip-link').href=isDiscover?'#home-shelves':'#library';
  if(!detailId)document.title=isHistory?'观影历史 · 映集':state.q?`搜索 ${state.q} · 映集`:'映集 · 电影，值得相遇';
- if(isDiscover)renderShelves();else loadLibrary();
+ if(isDiscover){renderShelves();if(!homeData&&!homeLoading&&!homeError)loadHome().catch(()=>{});}else loadLibrary();
 }
 let mediaHomeData=null,mediaHomeLoading=false,mediaHomeError=null;
 /* 走阅读接口的频道（有来源、收藏与阅读进度）；音乐只走作品库接口。 */
@@ -227,7 +388,7 @@ function renderMediaHome(){
  const fresh=mediaHomeData&&mediaHomeData.media===media;
  const shelves=fresh?mediaHomeData.shelves:[];
  const hero=`<div class="media-hero" style="--tile-accent:${lib.accent}"><div class="media-hero-inner"><span class="media-hero-icon" aria-hidden="true"><span class="material-icons-round">${lib.icon}</span></span><div><h1>${lib.name}</h1><p>${lib.tagline}</p></div></div></div>`;
- const sections=shelves.map(([name,items,view])=>`<section class="shelf-section" aria-label="${escapeHTML(name)}"><div class="shelf-heading"><a class="shelf-title-link" href="?media=${media}&view=${view}" data-reading-view="${view}"><h2>${escapeHTML(name)}</h2></a><a class="shelf-view-all" href="?media=${media}&view=${view}" data-reading-view="${view}" aria-label="查看全部${escapeHTML(name)}">查看全部</a></div><div class="poster-row" data-drag-scroll tabindex="0" role="group" aria-label="${escapeHTML(name)}">${items.length?items.map((m,i)=>movieCard(m,i,view==='history')).join(''):`<p class="reading-home-empty">${state.media==='music'?'还没有收录音乐，收录后会出现在这里。':'在上方搜索'+lib.name+'，找到作品后可选择来源开始阅读。'}</p>`}</div></section>`).join('');
+ const sections=shelves.map(([name,items,view])=>`<section class="shelf-section" aria-label="${escapeHTML(name)}"><div class="shelf-heading"><a class="shelf-title-link" href="${pageURL({...state,media,view,q:''})}" data-reading-view="${view}"><h2>${escapeHTML(name)}</h2></a><a class="shelf-view-all" href="${pageURL({...state,media,view,q:''})}" data-reading-view="${view}" aria-label="查看全部${escapeHTML(name)}">查看全部</a></div><div class="poster-row" data-drag-scroll tabindex="0" role="group" aria-label="${escapeHTML(name)}">${items.length?items.map((m,i)=>movieCard(m,i,view==='history')).join(''):`<p class="reading-home-empty">${state.media==='music'?'还没有收录音乐，收录后会出现在这里。':'在上方搜索'+lib.name+'，找到作品后可选择来源开始阅读。'}</p>`}</div></section>`).join('');
  const status=mediaHomeError?'<div class="scroll-status" role="status"><button class="text-button" data-media-retry>重试加载</button></div>':!fresh?'<div class="scroll-status" role="status">正在加载…</div>':'';
  return hero+sections+status;
 }
@@ -290,7 +451,7 @@ function renderMedia(){
  if(!detailId)document.title=isDiscover?`${lib.name} · 映集`:state.q?`搜索 ${state.q} · ${lib.name} · 映集`:`${lib.name}库 · 映集`;
 }
 function renderResults(error){
- if(state.media!=='movie'&&state.media!=='comic'&&state.media!=='novel')return;
+ if(!MEDIA_KEYS.includes(state.media))return;
  const status=grid?.status()||{count:0,loading:false,done:false};error=error||status.error;loading=status.loading;
  const isMedia=state.media!=='movie',lib=MEDIA_LIBS[state.media];
  $('movie-grid').setAttribute('aria-busy',String(loading));
@@ -341,7 +502,7 @@ function renderShelves(){
   const id='shelf-page-'+i,p=new URLSearchParams({view:s.history?'history':'categories'});
   if(s.media)p.set('media',s.media);
   for(const key of ['channel','genre','region','year'])if(s[key])p.set(key,s[key]);
-  return `<section class="shelf-section" aria-labelledby="${id}-title"><div class="shelf-heading"><a class="shelf-title-link" href="?${p}" ${s.history?'data-view="history"':''}><h2 id="${id}-title">${escapeHTML(s.name)}</h2></a><a class="shelf-view-all" href="?${p}" ${s.history?'data-view="history"':''} aria-label="查看全部${escapeHTML(s.name)}">查看全部</a></div><div class="poster-row" id="${id}" data-drag-scroll tabindex="0">${s.items.length?s.items.map((m,j)=>movieCard(m,j,s.history)).join(''):'<p class="shelf-empty">还没有观影记录。</p>'}</div></section>`;
+  return `<section class="shelf-section" aria-labelledby="${id}-title"><div class="shelf-heading"><a class="shelf-title-link" href="${pageURL(readPageRoute('/?'+p).state)}" ${s.history?'data-view="history"':''}><h2 id="${id}-title">${escapeHTML(s.name)}</h2></a><a class="shelf-view-all" href="${pageURL(readPageRoute('/?'+p).state)}" ${s.history?'data-view="history"':''} aria-label="查看全部${escapeHTML(s.name)}">查看全部</a></div><div class="poster-row" id="${id}" data-drag-scroll tabindex="0">${s.items.length?s.items.map((m,j)=>movieCard(m,j,s.history)).join(''):'<p class="shelf-empty">还没有观影记录。</p>'}</div></section>`;
  }).join('')+'<div id="home-sentinel" class="scroll-status" role="status">'+(homeError?'<button class="text-button" data-home-retry>重试加载</button>':homeLoading?'正在加载更多…':homeData.hasMore?'':'已经到底了')+'</div>';
  homeObserver.disconnect();homeObserver.observe($('home-sentinel'));
 }
@@ -354,13 +515,13 @@ async function loadHome(offset=0){
 }
 function related(m){return relatedLists.get(m.id)||[]}
 
-function movieCard(m,i,showHistory=state.view==='history'){if(readingUI.isReading(m))return readingUI.card(m,i,showHistory);const w=watchedMap().get(m.id);return `<article class="movie-card" style="--delay:${Math.min(i,11)*22}ms"><a class="poster-link cardImageContainer" href="#movie=${encodeURIComponent(m.id)}" data-movie="${escapeHTML(m.id)}" aria-label="查看${escapeHTML(m.title)}详情"><img src="${escapeHTML(m.poster)}" alt="${escapeHTML(m.title)}海报" loading="lazy" width="400" height="600"><span class="poster-index">${String(m.order+1).padStart(2,'0')}</span>${w?'<span class="watched-badge" title="已看过"><span class="material-icons-round" aria-hidden="true">done</span></span>':''}<span class="poster-overlay"><span><span class="material-icons-round" aria-hidden="true">info_outline</span>查看作品详情</span></span></a><a class="movie-title" href="#movie=${encodeURIComponent(m.id)}" data-movie="${escapeHTML(m.id)}" title="${escapeHTML(m.title)}">${escapeHTML(m.title)}</a><p class="movie-meta"><span>${m.year}</span><i></i><span>${escapeHTML(channelNames[m.channel]||'电影')} · ${escapeHTML(m.genres[0]||'')}</span></p>${showHistory&&w?`<p class="movie-time">${new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(w.at)} · 已观看</p><button class="text-button remove-record" data-remove="${escapeHTML(m.id)}" aria-label="移除${escapeHTML(m.title)}的观影记录">移除记录 ×</button>`:''}</article>`}
+function movieCard(m,i,showHistory=state.view==='history'){if(readingUI.isReading(m))return readingUI.card(m,i,showHistory);const w=watchedMap().get(m.id);return `<article class="movie-card" style="--delay:${Math.min(i,11)*22}ms"><a class="poster-link cardImageContainer" href="${escapeHTML(detailURL(m,state))}" data-movie="${escapeHTML(m.id)}" aria-label="查看${escapeHTML(m.title)}详情"><img src="${escapeHTML(localAsset(m.poster))}" alt="${escapeHTML(m.title)}海报" loading="lazy" width="400" height="600"><span class="poster-index">${String(m.order+1).padStart(2,'0')}</span>${w?'<span class="watched-badge" title="已看过"><span class="material-icons-round" aria-hidden="true">done</span></span>':''}<span class="poster-overlay"><span><span class="material-icons-round" aria-hidden="true">info_outline</span>查看作品详情</span></span></a><a class="movie-title" href="${escapeHTML(detailURL(m,state))}" data-movie="${escapeHTML(m.id)}" title="${escapeHTML(m.title)}">${escapeHTML(m.title)}</a><p class="movie-meta"><span>${m.year}</span><i></i><span>${escapeHTML(channelNames[m.channel]||'电影')} · ${escapeHTML(m.genres[0]||'')}</span></p>${showHistory&&w?`<p class="movie-time">${new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(w.at)} · 已观看</p><button class="text-button remove-record" data-remove="${escapeHTML(m.id)}" aria-label="移除${escapeHTML(m.title)}的观影记录">移除记录 ×</button>`:''}</article>`}
 const backdropImg=$('backdrop-img');
 /* 背景图加载失败先退到同片海报，再退到本地兜底图；轮播标题统一用文字，不再使用片名图。 */
-backdropImg.addEventListener('error',()=>{const m=heroList[heroIndex],current=backdropImg.getAttribute('src'),fallback='assets/hero-interstellar.jpg';if(m?.poster&&current!==m.poster){backdropImg.src=m.poster;return}if(current!==fallback)backdropImg.src=fallback});
+backdropImg.addEventListener('error',()=>{const m=heroList[heroIndex],current=backdropImg.getAttribute('src'),fallback='/assets/hero-interstellar.jpg';if(m?.poster&&current!==localAsset(m.poster)){backdropImg.src=localAsset(m.poster);return}if(current!==fallback)backdropImg.src=fallback});
 let heroImages=[];
-function preloadHeroes(){heroImages=heroList.map(m=>{const img=new Image();img.decoding='async';img.src=m.backdrop||m.poster||'';return img})}
-function renderHero(){const m=heroList[heroIndex];if(!m)return;backdropImg.src=m.backdrop||m.poster||'assets/hero-interstellar.jpg';$('title').textContent=m.title;$('meta').innerHTML=[m.year,...m.genres.slice(0,2),`${m.runtime} 分钟`].map(x=>`<span class="meta-pill">${escapeHTML(x)}</span>`).join('');$('plot').textContent=m.summary;$('hero-detail').dataset.movie=m.id;$('slide-number').textContent=`${heroIndex+1} / ${heroList.length}`;$('carousel-dots').innerHTML=heroList.map((hm,i)=>`<button class="hero-dot ${i===heroIndex?'active':''}" data-slide="${i}" aria-label="精选电影：${escapeHTML(hm.title)}" aria-pressed="${i===heroIndex}"></button>`).join('');scheduleHero()}
+function preloadHeroes(){heroImages=heroList.map(m=>{const img=new Image();img.decoding='async';img.src=localAsset(m.backdrop||m.poster||'');return img})}
+function renderHero(){const m=heroList[heroIndex];if(!m)return;backdropImg.src=localAsset(m.backdrop||m.poster||'/assets/hero-interstellar.jpg');$('title').textContent=m.title;$('meta').innerHTML=[m.year,...m.genres.slice(0,2),`${m.runtime} 分钟`].map(x=>`<span class="meta-pill">${escapeHTML(x)}</span>`).join('');$('plot').textContent=m.summary;$('hero-detail').dataset.movie=m.id;$('slide-number').textContent=`${heroIndex+1} / ${heroList.length}`;$('carousel-dots').innerHTML=heroList.map((hm,i)=>`<button class="hero-dot ${i===heroIndex?'active':''}" data-slide="${i}" aria-label="精选电影：${escapeHTML(hm.title)}" aria-pressed="${i===heroIndex}"></button>`).join('');scheduleHero()}
 function scheduleHero(){clearTimeout(heroTimer);$('hero-pause').setAttribute('aria-pressed',String(heroPaused));$('hero-pause').setAttribute('aria-label',heroPaused?'播放精选轮播':'暂停精选轮播');$('hero-pause').firstElementChild.textContent=heroPaused?'play_arrow':'pause';if(!heroPaused&&!document.hidden&&!$('spotlight').hidden&&!$('detail-dialog').open)heroTimer=setTimeout(()=>{heroIndex=(heroIndex+1)%heroList.length;renderHero()},8000)}
 function renderDetail(m){
  if(readingUI.isReading(m)){readingUI.mountDetail(m);return;}
@@ -369,9 +530,9 @@ function renderDetail(m){
  const duration=runtime?`${Math.floor(runtime/60)?Math.floor(runtime/60)+'小时':''}${runtime%60?runtime%60+'分钟':''}`:'时长暂未收录';
  const directors=String(m.director||'').split(/[、，,]/).map(name=>name.trim()).filter(Boolean);
  $('detail-body').innerHTML=`
-  <div class="detail-backdrop ${m.backdrop?'':'detail-backdrop-poster'}"><picture><source media="(max-width: 640px)" srcset="${escapeHTML(m.poster)}"><img src="${escapeHTML(m.backdrop||m.poster)}" alt=""></picture></div>
+  <div class="detail-backdrop ${m.backdrop?'':'detail-backdrop-poster'}"><picture><source media="(max-width: 640px)" srcset="${escapeHTML(localAsset(m.poster))}"><img src="${escapeHTML(localAsset(m.backdrop||m.poster))}" alt=""></picture></div>
   <div class="detail-layout">
-   <img class="detail-poster" src="${escapeHTML(m.poster)}" alt="${escapeHTML(m.title)}海报" width="400" height="600">
+   <img class="detail-poster" src="${escapeHTML(localAsset(m.poster))}" alt="${escapeHTML(m.title)}海报" width="400" height="600">
    <div class="detail-copy">
     <div class="detail-heading">
      <p class="detail-kicker">${reading?(m.channel==='comic'?'THE COMIC COLLECTION':'THE NOVEL COLLECTION'):'THE FILM COLLECTION'} · ${String(m.order+1).padStart(2,'0')}</p>
@@ -385,7 +546,7 @@ function renderDetail(m){
     ${reading?`<div class="watch-actions"><button class="btn btn-play" id="play-btn" data-play="${escapeHTML(m.id)}"><span class="material-icons-round" aria-hidden="true">menu_book</span>加入阅读记录</button></div>`:''}
    </div>
   </div>
-  <section class="related-section"><h3>你可能也会喜欢</h3><div class="related-grid">${related(m).map(x=>`<a class="related-card" href="#movie=${encodeURIComponent(x.id)}" data-movie="${escapeHTML(x.id)}"><img src="${escapeHTML(x.poster)}" alt="${escapeHTML(x.title)}海报" loading="lazy" width="44" height="66"><span><strong>${escapeHTML(x.title)}</strong><small>${x.year} · ${escapeHTML(x.genres[0])}</small></span></a>`).join('')}</div></section>`;
+  <section class="related-section"><h3>你可能也会喜欢</h3><div class="related-grid">${related(m).map(x=>`<a class="related-card" href="${escapeHTML(detailURL(x,state))}" data-movie="${escapeHTML(x.id)}"><img src="${escapeHTML(localAsset(x.poster))}" alt="${escapeHTML(x.title)}海报" loading="lazy" width="44" height="66"><span><strong>${escapeHTML(x.title)}</strong><small>${x.year} · ${escapeHTML(x.genres[0])}</small></span></a>`).join('')}</div></section>`;
 /* 本站只做资料展示，不提供播放；阅读作品保留"加入阅读记录"入口。 */
 const readingButton=$('play-btn');
 if(readingButton)readingButton.addEventListener('click',async event=>{
@@ -405,20 +566,41 @@ async function openDetail(id){
   if(version!==detailVersion||detailId!==id)return;detailMovie=data.movie;relatedLists.clear();relatedLists.set(id,recommendations.items);renderDetail(data.movie);dialog.scrollTop=0;document.title=`${data.movie.title} · 映集`;
  }catch(error){if(version!==detailVersion)return;$('detail-body').innerHTML=`<div class="empty-state"><h3>影片详情加载失败</h3><p>${escapeHTML(error.message)}</p><button class="btn btn-info" data-detail-retry>重试</button></div>`;}
 }
-function closeDetail(){const wasReading=readingUI.isReading(detailMovie);readingUI.unmountDetail();detailVersion++;if($('detail-dialog').open)$('detail-dialog').close();detailId=null;detailMovie=null;scheduleHero();document.body.style.overflow='';history.replaceState(null,'',location.pathname+location.search);lastFocus?.focus?.({preventScroll:true});document.title='映集 · 电影，值得相遇';if(wasReading)render();}
-function handleHash(){const id=new URLSearchParams(location.hash.slice(1)).get('movie');if(id)openDetail(id);else if($('detail-dialog').open)closeDetail()}
+function closeDetail(){readingUI.unmountDetail();detailVersion++;if($('detail-dialog').open)$('detail-dialog').close();detailId=null;detailMovie=null;scheduleHero();document.body.style.overflow='';lastFocus?.focus?.({preventScroll:true});document.title=state.q?`搜索 ${state.q} · ${MEDIA_LIBS[state.media].name} · 映集`:`${MEDIA_LIBS[state.media].name} · 映集`;}
+function returnFromDetail(){
+ if(history.state?.yingjiDetail){history.back();return;}
+ closeDetail();history.replaceState({yingjiPage:true},'',pageURL(state));render();
+}
+function handleHash(){
+ const id=readPageRoute(location.href).detailId;
+ if(id){if(id!==detailId)openDetail(id);}else if($('detail-dialog').open)closeDetail();
+}
+function restorePageRoute(){
+ clearTimeout(searchTimer);searchRouteEditing=false;
+ const route=readPageRoute(location.href),changed=PAGE_KEYS.some(key=>state[key]!==route.state[key]);
+ if(changed){rememberComicPage();cancelComicSearch();}
+ restoringRoute=true;
+ try{Object.assign(state,route.state);comicSourceId=state.source||'';if(changed){$('search').value=state.q;render();}handleHash();}
+ finally{restoringRoute=false;}
+}
 function reset(){clearTimeout(searchTimer);Object.assign(state,{q:'',channel:'',genre:'',region:'',year:'',language:'',sort:'curated'});render()}
-function switchView(view){clearTimeout(searchTimer);state.view=view;Object.assign(state,{q:'',channel:'',genre:'',region:'',year:'',language:'',sort:'curated'});render();window.scrollTo({top:0,behavior:'instant'})}
+function switchView(view){navigatePage({...state,view,q:'',channel:'',genre:'',region:'',year:'',language:'',sort:'curated'});}
+// 真实 href 可复制/新标签打开；普通站内点击走同一套页面状态。
+document.addEventListener('click',event=>{
+ const anchor=event.target.closest('a[href]');if(!anchor||event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||anchor.target||anchor.hasAttribute('download')||anchor.matches('[data-movie],[data-view],[data-reading-view]'))return;
+ const url=new URL(anchor.href,location.href);if(url.origin!==location.origin||!isPagePath(url.pathname)||url.hash)return;
+ event.preventDefault();const route=readPageRoute(url);navigatePage(route.state);if(route.detailId){history.replaceState({...history.state,yingjiDetail:true},'',pageURL(route.state,{detailId:route.detailId}));handleHash();}
+});
 $('hero-pause').addEventListener('click',()=>{heroPaused=!heroPaused;scheduleHero()});document.addEventListener('visibilitychange',scheduleHero);
-document.addEventListener('click',event=>{const target=event.target.closest('[data-reading-view]');if(!target)return;event.preventDefault();switchView(target.dataset.readingView);});
-document.addEventListener('click',event=>{const chip=event.target.closest('[data-comic-source]');if(!chip)return;comicSourceId=chip.dataset.comicSource||'';renderComic();});
+document.addEventListener('click',event=>{const target=event.target.closest('[data-reading-view]');if(!target||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();switchView(target.dataset.readingView);});
+document.addEventListener('click',event=>{const chip=event.target.closest('[data-comic-source]');if(!chip)return;comicSourceId=chip.dataset.comicSource||'';state.source=comicSourceId;syncURL();renderComic();});
 document.addEventListener('click',event=>{
  const target=event.target.closest('[data-view],[data-movie],[data-media-back],[data-media-retry],[data-mfilter],[data-channel],[data-region],[data-genre],[data-year],[data-language],[data-sort],[data-slide],[data-remove],[data-empty-action],[data-home-retry],[data-retry],[data-detail-retry]');if(!target)return;
- if(target.dataset.view){event.preventDefault();switchView(target.dataset.view)}
+ if(target.dataset.view){if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();switchView(target.dataset.view)}
  else if('mediaBack' in target.dataset){state.q='';$('search').value='';render();window.scrollTo({top:0,behavior:'instant'})}
  else if('mediaRetry' in target.dataset){mediaHomeError=null;mediaHomeData=null;renderMedia()}
  else if('mfilter' in target.dataset){state[target.dataset.mfilter]=target.dataset.value;filtersOpen=true;render()}
- else if(target.dataset.movie){if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();const id=target.dataset.movie;if(new URLSearchParams(location.hash.slice(1)).get('movie')===id)openDetail(id);else location.hash='movie='+encodeURIComponent(id)}
+ else if(target.dataset.movie){if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;event.preventDefault();clearTimeout(searchTimer);searchRouteEditing=false;const id=target.dataset.movie;if(readPageRoute(location.href).detailId===id)openDetail(id);else{history.pushState({yingjiPage:true,yingjiDetail:true},'',pageURL(state,{detailId:id}));handleHash();}}
  else if('homeRetry'in target.dataset){homeError=null;loadHome(homeData?.nextOffset||0)}
  else if('retry'in target.dataset){grid.retry();renderResults()}
  else if('detailRetry'in target.dataset){openDetail(detailId)}
@@ -436,27 +618,27 @@ document.addEventListener('click',e=>{
  filtersOpen=false;render()
 });
 initAuthUI();
-mediaWheel=initMediaWheel({button:$('media-picker-btn'),libs:MEDIA_LIBS,getMedia:()=>state.media,onOpen:()=>{/* 长按展开频道选择时立即收起筛选下拉 */filtersOpen=false;const mp=document.getElementById('media-filters');if(mp)mp.hidden=true;const f=$('filters');if(f)f.hidden=true;const t=$('filter-toggle');t.setAttribute('aria-expanded','false');t.classList.remove('open');},setMedia:key=>{state.media=key;state.genre='';state.region='';filtersOpen=false;render();window.scrollTo({top:0,behavior:'instant'})},goHome:()=>{clearTimeout(searchTimer);state.view='discover';filtersOpen=false;Object.assign(state,{q:'',channel:'',genre:'',region:'',year:'',language:'',sort:'curated'});render();window.scrollTo({top:0,behavior:'instant'})}});
+mediaWheel=initMediaWheel({button:$('media-picker-btn'),libs:MEDIA_LIBS,getMedia:()=>state.media,onOpen:()=>{/* 长按展开频道选择时立即收起筛选下拉 */filtersOpen=false;const mp=document.getElementById('media-filters');if(mp)mp.hidden=true;const f=$('filters');if(f)f.hidden=true;const t=$('filter-toggle');t.setAttribute('aria-expanded','false');t.classList.remove('open');},setMedia:key=>{filtersOpen=false;navigatePage(key==='comic'?comicChannelPage():readPageRoute('/'+key).state)},goHome:()=>{filtersOpen=false;navigatePage(readPageRoute('/'+state.media).state)}});
 /* 首页点击搜索框跳转到片库浏览，但不弹出筛选面板 */
 $('search-form').addEventListener('click',e=>{
  if(e.target.closest('#clear-search')||e.target.closest('#filter-toggle'))return;
  if(state.view==='discover'&&!state.q.trim()){state.view='categories';filtersOpen=false;render()}
 });
 let searchTimer;
-$('search').addEventListener('input',()=>{clearTimeout(searchTimer);const value=$('search').value;searchTimer=setTimeout(()=>{state.q=value.slice(0,100);render()},220)});
+$('search').addEventListener('input',()=>{clearTimeout(searchTimer);if(state.media==='comic')cancelComicSearch();const value=$('search').value;searchTimer=setTimeout(()=>{state.q=value.slice(0,100);syncURL({replace:searchRouteEditing});searchRouteEditing=true;render()},220)});
 $('search-form').addEventListener('submit',e=>{e.preventDefault();clearTimeout(searchTimer);state.q=$('search').value.trim().slice(0,100);render()});
 $('clear-search').addEventListener('click',()=>{clearTimeout(searchTimer);state.q='';$('search').value='';render();$('search').focus()});
 for(const id of ['region','year','language','sort'])$(id).addEventListener('change',()=>{state[id]=$(id).value;render()});
 $('custom-year').addEventListener('input',()=>{const v=$('custom-year').value;if(!v||/^\d{4}$/.test(v)&&Number(v)>=1889&&Number(v)<=2100){state.year=v;render()}});
 $('custom-year').addEventListener('change',()=>{if(!$('custom-year').checkValidity()){$('custom-year').value=state.year;toast('请输入1889至2100之间的年份')}});
 $('reset-filters').addEventListener('click',reset);$('hero-next').addEventListener('click',()=>{if(heroList.length){heroIndex=(heroIndex+1)%heroList.length;renderHero()}});
-$('close-detail').addEventListener('click',closeDetail);$('detail-dialog').addEventListener('cancel',e=>{e.preventDefault();closeDetail()});
-$('detail-dialog').addEventListener('click',e=>{if(e.target===$('detail-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDetail()}});
+$('close-detail').addEventListener('click',returnFromDetail);$('detail-dialog').addEventListener('cancel',e=>{e.preventDefault();returnFromDetail()});
+$('detail-dialog').addEventListener('click',e=>{if(e.target===$('detail-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)returnFromDetail()}});
 $('clear-history').addEventListener('click',()=>$('confirm-dialog').showModal());$('cancel-clear').addEventListener('click',()=>$('confirm-dialog').close());
 $('confirm-clear').addEventListener('click',async()=>{const button=$('confirm-clear');button.disabled=true;const result=await changeHistory('clear');button.disabled=false;if(result!==false)$('confirm-dialog').close()});
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)&&!$('detail-dialog').open&&!$('confirm-dialog').open){e.preventDefault();$('search').focus()}if(e.key==='Escape'&&document.activeElement===$('search'))$('search').blur()});
 window.addEventListener('hashchange',handleHash);
-window.addEventListener('popstate',()=>{const p=new URLSearchParams(location.search);for(const key of ['view','q','channel','genre','region','year','language','sort','media'])state[key]=p.get(key)||(key==='view'?'discover':key==='sort'?'curated':key==='media'?'movie':'');render();handleHash()});
+window.addEventListener('popstate',restorePageRoute);
 function refreshHistory(){watchQueue=watchQueue.then(async()=>{await loadHistory();await loadHistoryCards();render();if(detailMovie&&!readingUI.isReading(detailMovie))renderDetail(detailMovie)}).catch(error=>toast('历史同步失败：'+error.message))}
 window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null){if(!account)saveMirror(localRead(KEY));refreshHistory()}});
 window.addEventListener('focus',()=>{if(account)refreshHistory()});
@@ -464,7 +646,7 @@ async function start(){
  try{
   const [data]=await Promise.all([request('/api/filters'),loadHistory(true).then(loadHistoryCards).catch(error=>toast('历史同步失败：'+error.message))]);
   filterData=data;buildFilters();if(!channelNames[state.channel])state.channel='';if(!['curated','newest','oldest','rating','title'].includes(state.sort))state.sort='curated';
-  await loadHome();handleHash();
+  routeReady=true;render();handleHash();if(state.media==='movie')await loadHome();
  }catch(error){$('spotlight').hidden=true;$('library').hidden=false;$('home-shelves').hidden=true;loading=false;renderResults(error);$('empty-state').querySelector('[data-retry]')?.addEventListener('click',start,{once:true});}
 }
 start();

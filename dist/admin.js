@@ -89,6 +89,122 @@ function renderComicSources() {
   }</tbody></table>`;
 }
 
+/* 批量检测只读；两个配置操作必须分别由用户确认触发。 */
+let comicCheckReport = null, comicCheckTimer = null, comicCheckBusy = false, comicCheckApplying = false;
+
+function comicCheckDisableCandidates() {
+  return (comicCheckReport?.unavailable || []).filter(source => comicSourceList.some(item => item.id === source.id && item.enabled !== false));
+}
+
+function renderComicCheckReport() {
+  const report = comicCheckReport;
+  if (!report) return;
+  const unavailable = report.unavailable || [], duplicates = report.duplicates || [];
+  $('comic-check-summary').textContent = report.total === 0 ? '暂无漫画源可检测，请先导入漫画源。' : `已完成 ${report.completed} / ${report.total}：${unavailable.length} 个不可用，${duplicates.length} 组重复。`;
+  $('comic-check-unavailable').innerHTML = unavailable.length ? `<ul class="comic-check-list">${unavailable.map(source => `<li><strong>${escapeHTML(source.name)}</strong><small>源 key：${escapeHTML(source.key || '—')}</small><p>${escapeHTML(source.reason || '检测失败')}</p></li>`).join('')}</ul>` : '<p class="comic-check-empty">没有检测到不可用的源。</p>';
+  const sourceLabel = source => `<strong>${escapeHTML(source.name)}</strong><small>源 key：${escapeHTML(source.key || '—')}</small>`;
+  $('comic-check-duplicates').innerHTML = duplicates.length ? `<ul class="comic-check-list">${duplicates.map(group => `<li><p class="comic-check-keep">保留：${sourceLabel(group.keep)}</p><p>将去掉：</p><ul>${group.remove.map(source => `<li>${sourceLabel(source)}</li>`).join('')}</ul><p>${escapeHTML(group.reason || '相同的源配置')}</p></li>`).join('')}</ul>` : '<p class="comic-check-empty">没有检测到重复的源。</p>';
+  const disabled = !!report.applied?.disabled, deduplicated = !!report.applied?.deduplicated;
+  $('btn-comic-check-disable').disabled = comicCheckApplying || report.pending || disabled || !comicCheckDisableCandidates().length;
+  $('btn-comic-check-remove').disabled = comicCheckApplying || report.pending || deduplicated || !duplicates.some(group => group.remove.length);
+  $('comic-check-disable-status').textContent = disabled ? '已不启用不可用的源。' : unavailable.length && !comicCheckDisableCandidates().length ? '不可用的源均已停用或移除。' : '只停用失败且当前启用的源。';
+  $('comic-check-remove-status').textContent = deduplicated ? '已去掉重复源，保留项不变。' : '只移除重复配置，不删除作品或阅读记录。';
+}
+
+function openComicCheckResults() {
+  if (!comicCheckReport || comicCheckReport.pending) return;
+  renderComicCheckReport();
+  if (!$('comic-check-dialog').open) $('comic-check-dialog').showModal();
+}
+
+function updateComicCheckProgress() {
+  const report = comicCheckReport;
+  $('comic-check-progress').textContent = report.pending ? `正在测试全部源（包含已停用）：${report.completed} / ${report.total}，配置尚未改变。` : report.total === 0 ? '暂无漫画源可检测，请先导入漫画源。' : `检测完成：${report.completed} / ${report.total}。请在结果弹窗中选择是否处理。`;
+  if (!report.pending) {
+    comicCheckBusy = false;
+    $('btn-check-comic-sources').disabled = false;
+    $('btn-check-comic-sources').textContent = '一键测试全部源';
+    $('btn-comic-check-results').hidden = false;
+    openComicCheckResults();
+  }
+}
+
+function comicCheckFailed(error) {
+  clearTimeout(comicCheckTimer);
+  comicCheckTimer = null;
+  comicCheckBusy = false;
+  $('btn-check-comic-sources').disabled = false;
+  $('btn-check-comic-sources').textContent = '重试检测';
+  $('comic-check-progress').textContent = `检测中断：${error.message || '网络错误'}。点击“重试检测”可继续；没有修改源配置。`;
+}
+
+async function pollComicSourceCheck() {
+  comicCheckTimer = null;
+  try {
+    const { ok, data } = await api(`/api/admin/comic/sources/check/${encodeURIComponent(comicCheckReport.id)}`);
+    if (!ok) throw new Error(data.error || '获取检测进度失败');
+    comicCheckReport = data;
+    updateComicCheckProgress();
+    if (data.pending) comicCheckTimer = setTimeout(pollComicSourceCheck, 800);
+  } catch (error) { comicCheckFailed(error); }
+}
+
+async function startComicSourceCheck() {
+  if (comicCheckBusy || comicCheckApplying) return;
+  comicCheckBusy = true;
+  clearTimeout(comicCheckTimer);
+  $('btn-check-comic-sources').disabled = true;
+  $('btn-check-comic-sources').textContent = '检测中…';
+  $('comic-check-error').hidden = true;
+  if (comicCheckReport?.pending) { await pollComicSourceCheck(); return; }
+  $('btn-comic-check-results').hidden = true;
+  $('comic-check-progress').textContent = '正在启动全部源检测（包含已停用），不会自动修改配置…';
+  try {
+    const { ok, data } = await api('/api/admin/comic/sources/check', {});
+    if (!ok) throw new Error(data.error || '启动检测失败');
+    comicCheckReport = data;
+    updateComicCheckProgress();
+    if (data.pending) comicCheckTimer = setTimeout(pollComicSourceCheck, 800);
+  } catch (error) { comicCheckFailed(error); }
+}
+
+async function applyComicSourceCheck(action) {
+  const report = comicCheckReport;
+  if (!report || report.pending || comicCheckApplying || comicCheckBusy) return;
+  if (action === 'disable-unavailable') {
+    if (report.applied?.disabled || !comicCheckDisableCandidates().length) return;
+  } else if (action === 'remove-duplicates') {
+    if (report.applied?.deduplicated || !(report.duplicates || []).some(group => group.remove.length)) return;
+    if (!confirm('确认去掉结果中列出的重复源配置？每组保留标注的源，不删除作品或阅读记录。')) return;
+  } else return;
+  comicCheckApplying = true;
+  $('btn-check-comic-sources').disabled = true;
+  $('comic-check-error').hidden = true;
+  renderComicCheckReport();
+  try {
+    const { ok, data } = await api(`/api/admin/comic/sources/check/${encodeURIComponent(report.id)}/apply`, { action });
+    if (!ok) throw new Error(data.error || '操作失败，请重试');
+    comicSourceList = data.items;
+    comicCheckReport = data.report;
+    renderComicSources();
+    toast(action === 'disable-unavailable' ? '已不启用不可用的源' : '已去掉重复源');
+  } catch (error) { showErr('comic-check-error', error.message || '网络错误，请重试'); }
+  finally {
+    comicCheckApplying = false;
+    $('btn-check-comic-sources').disabled = false;
+    renderComicCheckReport();
+  }
+}
+
+$('btn-check-comic-sources').addEventListener('click', startComicSourceCheck);
+$('btn-comic-check-results').addEventListener('click', openComicCheckResults);
+$('btn-comic-check-disable').addEventListener('click', () => applyComicSourceCheck('disable-unavailable'));
+$('btn-comic-check-remove').addEventListener('click', () => applyComicSourceCheck('remove-duplicates'));
+$('comic-check-dialog').addEventListener('click', event => {
+  if (event.target === $('comic-check-dialog') || event.target.closest('[data-comic-check-close]')) $('comic-check-dialog').close();
+});
+window.addEventListener('pagehide', () => { clearTimeout(comicCheckTimer); comicCheckTimer = null; });
+
 function openComicSourceDialog() {
   $('comic-source-form').reset();
   $('comic-source-error').hidden = true;
@@ -146,7 +262,7 @@ async function testComicSource(source) {
   toast(`正在测试「${source.name}」…`);
   try {
     const { ok, data } = await api(`/api/admin/comic/sources/${encodeURIComponent(source.id)}/test`, {});
-    toast(ok ? `「${source.name}」可用${data.version ? ' · ' + data.version : ''}` : (data.error || '测试失败'));
+    toast(ok && data.ok !== false ? `「${source.name}」${data.partial ? '部分可用' : '可用'}${data.partial && data.reason ? ' · ' + data.reason : data.version ? ' · ' + data.version : ''}` : (data.reason || data.error || '测试失败'));
   } catch { toast('测试失败，请检查脚本与网络'); }
 }
 

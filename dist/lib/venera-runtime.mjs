@@ -450,33 +450,95 @@ export async function createVeneraRuntime(source) {
       const result = await entry.search.load(String(query || ''), [], 1);
       return { comics: sanitize(result?.comics || []), maxPage: Number(result?.maxPage || 1) };
     },
-    async explore() {
+    async explore({ cursor = null } = {}) {
       const sections = Array.isArray(entry.explore) ? entry.explore : [];
-      for (const section of sections) {
+      const supported = section => typeof section?.load === 'function'
+        && ['multiPageComicList', 'multiPartPage', 'mixed', 'singlePageWithMultiPart'].includes(section.type);
+      const initialPage = section => section.type === 'multiPageComicList' ? 1 : section.type === 'mixed' ? 0 : null;
+      const validMixedPage = page => (typeof page === 'string' && page.length > 0 && page.length <= 2048)
+        || (Number.isSafeInteger(page) && page >= 0);
+      const invalidCursor = () => new VeneraError('探索分页游标无效或已过期', 'VENERA_CURSOR');
+      let position = null;
+      if (cursor !== null && cursor !== undefined && cursor !== '') {
         try {
-          if (section?.type === 'multiPageComicList' && typeof section.load === 'function') {
-            const result = await section.load(1);
-            if (result?.comics?.length) return { title: String(section.title || ''), comics: sanitize(result.comics) };
-          } else if (section?.type === 'multiPartPage' && typeof section.load === 'function') {
+          if (typeof cursor !== 'string' || cursor.length > 8192 || !/^[\w-]+$/.test(cursor)) throw invalidCursor();
+          position = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+          if (!position || position.version !== 2 || position.source !== String(source.id) || position.script !== key
+            || !Number.isSafeInteger(position.section) || position.section < 0 || position.section >= sections.length
+            || !supported(sections[position.section])
+            || !(position.fingerprint === null || (typeof position.fingerprint === 'string' && /^[a-f0-9]{64}$/.test(position.fingerprint)))) throw invalidCursor();
+          const section = sections[position.section];
+          if (section.type === 'multiPageComicList') {
+            if (!Number.isSafeInteger(position.page) || position.page < 1) throw invalidCursor();
+          } else if (section.type === 'mixed') {
+            if (!validMixedPage(position.page)) throw invalidCursor();
+          } else if (position.page !== null || position.fingerprint !== null) throw invalidCursor();
+        } catch { throw invalidCursor(); }
+      }
+      const encodeCursor = (section, page, fingerprint = null) => Buffer.from(JSON.stringify({
+        version: 2, source: String(source.id), script: key, section, page, fingerprint,
+      })).toString('base64url');
+      for (let index = position?.section ?? 0; index < sections.length; index++) {
+        const section = sections[index];
+        try {
+          if (!supported(section)) {
+            if (position) throw invalidCursor();
+            continue;
+          }
+          let title = String(section.title || '');
+          let comics = [];
+          let nextPage = null;
+          if (section.type === 'multiPageComicList') {
+            const page = position?.page ?? 1;
+            const result = await section.load(page);
+            comics = Array.isArray(result?.comics) ? result.comics : [];
+            const maxPage = result?.maxPage == null ? NaN : Number(result.maxPage);
+            if (comics.length && (Number.isFinite(maxPage) && maxPage >= 0 ? page < maxPage : true)) nextPage = page + 1;
+          } else if (section.type === 'multiPartPage') {
             const result = await section.load();
             for (const part of Array.isArray(result) ? result : []) {
-              if (part?.comics?.length) return { title: String(part.title || section.title || ''), comics: sanitize(part.comics) };
+              if (!Array.isArray(part?.comics) || !part.comics.length) continue;
+              if (!comics.length) title = String(part.title || section.title || '');
+              comics.push(...part.comics);
             }
-          } else if (section?.type === 'mixed' && typeof section.load === 'function') {
-            const result = await section.load(0);
+          } else if (section.type === 'mixed') {
+            const page = position?.page ?? 0;
+            const result = await section.load(page);
             for (const part of Array.isArray(result?.data) ? result.data : []) {
-              if (Array.isArray(part) && part.length) return { title: String(section.title || ''), comics: sanitize(part) };
-              if (part?.comics?.length) return { title: String(part.title || section.title || ''), comics: sanitize(part.comics) };
+              const items = Array.isArray(part) ? part : part?.comics;
+              if (!Array.isArray(items) || !items.length) continue;
+              if (!comics.length) title = String(part.title || section.title || '');
+              comics.push(...items);
             }
-          } else if (section?.type === 'singlePageWithMultiPart' && typeof section.load === 'function') {
+            const next = result?.next;
+            if (comics.length && next !== page && validMixedPage(next)) nextPage = next;
+          } else if (section.type === 'singlePageWithMultiPart') {
             const result = await section.load();
-            for (const [title, comics] of Object.entries(result || {})) {
-              if (Array.isArray(comics) && comics.length) return { title: String(title), comics: sanitize(comics) };
+            for (const [partTitle, items] of Object.entries(result || {})) {
+              if (!Array.isArray(items) || !items.length) continue;
+              if (!comics.length) title = String(partTitle);
+              comics.push(...items);
             }
+          } else continue;
+          // 只比较作品身份，避免动态封面、标题等字段掩盖上游重复页。
+          const fingerprint = hash(JSON.stringify(comics.map(comic => String(comic?.id ?? comic?.url ?? JSON.stringify(sanitize(comic))))));
+          if (position?.fingerprint === fingerprint) {
+            comics = [];
+            nextPage = null;
           }
-        } catch {}
+          if (comics.length || position) {
+            let nextCursor = nextPage === null ? null : encodeCursor(index, nextPage, fingerprint);
+            if (nextCursor === null) {
+              const nextSection = sections.findIndex((candidate, candidateIndex) => candidateIndex > index && supported(candidate));
+              if (nextSection !== -1) nextCursor = encodeCursor(nextSection, initialPage(sections[nextSection]));
+            }
+            return { title, comics: sanitize(comics), hasMore: nextCursor !== null, nextCursor };
+          }
+        } catch (error) {
+          if (position) throw error;
+        }
       }
-      return null;
+      return { title: '', comics: [], hasMore: false, nextCursor: null };
     },
     async loadInfo(comicId) {
       if (!entry.comic?.loadInfo) throw new VeneraError('该源不支持作品详情', 'VENERA_INFO');

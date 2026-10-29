@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { isPagePath } from '../page-router.js';
 
 /* dist 为站点根（lib 的上一级） */
 const root = path.resolve(import.meta.dirname, '..');
@@ -25,9 +26,10 @@ const mime = {
 const gzipCache = new Map(); // path+mtime -> gzipped Buffer，片库变大后节省传输
 
 export function serveStatic(req, res, pathname) {
-  const name = pathname === '/' ? '/index.html' : pathname;
-  /* 禁止通过静态服务读取数据目录与敏感文件（secret.key / 数据库 / 备份） */
-  if (name.startsWith('/data/') || /\.(key|db|bak)$/i.test(name)) { res.writeHead(403).end(); return; }
+  /* 先检查原始路径，页面回退不能绕过敏感文件封禁。 */
+  if (pathname.startsWith('/data/') || /\.(key|db|bak)\/?$/i.test(pathname)) { res.writeHead(403).end(); return; }
+  const isPageRequest = (req.method === 'GET' || req.method === 'HEAD') && isPagePath(pathname);
+  const name = isPageRequest ? '/index.html' : pathname;
   const allowed = /^\/(?:[A-Za-z0-9_-]+\.(?:html|css|js|ico|svg)|assets\/[A-Za-z0-9._-]+\.(?:jpg|jpeg|png|webp|svg|woff2|ico)|fonts\/[A-Za-z0-9._-]+\.woff2)$/i.test(name);
   const vendor=/^\/vendor\/abyss\/[A-Za-z0-9._-]+\.(?:css|js|woff2)$/.test(name);
   if((!allowed&&!vendor&&name!=='/vendor/abyss/LICENSE')||name==='/server.js'){res.writeHead(404).end();return;}
@@ -44,6 +46,7 @@ export function serveStatic(req, res, pathname) {
     const canGzip = ['.html', '.json', '.js', '.css', '.svg'].includes(ext) && (req.headers['accept-encoding'] || '').includes('gzip');
     if (!canGzip) {
       res.writeHead(200, { 'Content-Type': mime[ext] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl });
+      if (req.method === 'HEAD') { res.end(); return; }
       /* 监听错误：文件被删/权限变化/客户端中断时不至于让未捕获异常击穿进程 */
       const stream = fs.createReadStream(file);
       stream.on('error', () => { if (!res.headersSent) res.writeHead(500); res.end(); });
@@ -59,6 +62,6 @@ export function serveStatic(req, res, pathname) {
       if (gzipCache.size > 30) { const first = gzipCache.keys().next().value; gzipCache.delete(first); }
     }
     res.writeHead(200, { 'Content-Type': mime[ext] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl, 'Content-Encoding': 'gzip' });
-    res.end(gz);
+    res.end(req.method === 'HEAD' ? undefined : gz);
   });
 }

@@ -5,6 +5,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createVeneraRuntime, fetchVeneraScript } from './venera-runtime.mjs';
+import { createComicSearchJobs } from './comic-search-jobs.mjs';
+import { createComicBrowsePages } from './comic-browse-pages.mjs';
+import { createComicSourceChecks, probeComicSource } from './comic-source-checks.mjs';
 
 const DATA_DIR = path.join(import.meta.dirname, '..', 'data');
 const FILE = path.join(DATA_DIR, 'comic-sources.json');
@@ -18,10 +21,15 @@ const DEFAULT_DISABLED = new Set(['manga_dex', 'lanraragi', 'komga', 'kavita']);
 
 const hash = value => crypto.createHash('sha256').update(String(value)).digest('hex');
 const now = () => Date.now();
-const withTimeout = (promise, ms, message) => Promise.race([
-  promise,
-  new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms)),
-]);
+const withTimeout = async (promise, ms, message) => {
+  let timer;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); }),
+    ]);
+  } finally { clearTimeout(timer); }
+};
 
 let cache = null;
 let writeQueue = Promise.resolve();
@@ -35,15 +43,21 @@ async function readFile() {
   return cache;
 }
 
-function persist(list) {
-  cache = list;
-  writeQueue = writeQueue.then(async () => {
+function persist(list, { expected } = {}) {
+  const operation = writeQueue.then(async () => {
+    if (expected !== undefined && hash(JSON.stringify(await readFile())) !== expected) {
+      throw Object.assign(new Error('源配置已变化，请重新检测后确认'), { status: 409, statusCode: 409 });
+    }
     await fs.mkdir(DATA_DIR, { recursive: true });
     const tmp = FILE + '.tmp';
     await fs.writeFile(tmp, JSON.stringify({ version: 1, sources: list }, null, 2), 'utf8');
     await fs.rename(tmp, FILE);
-  }).catch(error => { console.error('[comic-sources] 保存失败:', error.message); });
-  return writeQueue;
+    cache = list;
+    browsePages.clear();
+    searchJobs.clear();
+  });
+  writeQueue = operation.catch(error => { console.error('[comic-sources] 保存失败:', error.message); });
+  return operation;
 }
 
 const publicSource = source => ({ id: source.id, name: source.name, key: source.key, version: source.version, enabled: source.enabled !== false });
@@ -81,7 +95,6 @@ export async function importComicSource({ name, script, scriptUrl, enabled = tru
     updatedAt: now(),
   };
   await persist(existing ? list.map(source => source.id === id ? record : source) : [...list, record]);
-  browseCache.delete(id);
   return publicSource(record);
 }
 
@@ -127,7 +140,6 @@ export async function importComicRepo(indexUrl) {
   await Promise.all(Array.from({ length: 5 }, worker));
   for (const [id, source] of map) if (BLOCKED_KEYS.has(String(source.key || '').toLowerCase())) map.delete(id);
   await persist([...map.values()]);
-  for (const source of imported) browseCache.delete(source.id);
   return { sources: imported, errors, skipped };
 }
 
@@ -135,26 +147,38 @@ export async function setComicSourceEnabled(id, enabled) {
   const list = await readFile();
   const source = list.find(item => item.id === id);
   if (!source) return null;
-  source.enabled = !!enabled;
-  source.updatedAt = now();
-  await persist(list);
-  return publicSource(source);
+  const updated = { ...source, enabled: !!enabled, updatedAt: now() };
+  await persist(list.map(item => item.id === id ? updated : item));
+  return publicSource(updated);
 }
 
 export async function deleteComicSource(id) {
   const list = await readFile();
   await persist(list.filter(source => source.id !== id));
-  browseCache.delete(id);
   for (const [workId, work] of works) if (work.sourceId === id) works.delete(workId);
   for (const [entryId, entry] of entries) if (entry.sourceId === id) entries.delete(entryId);
   return true;
 }
 
+const probeSource = source => probeComicSource(source, {
+  createRuntime: record => createVeneraRuntime({ id: record.id, name: record.name, config: { script: record.script } }),
+});
+const sourceChecks = createComicSourceChecks({
+  listSources: async () => (await readFile()).map(source => ({ ...source })),
+  runSource: probeSource,
+  saveSources: persist,
+});
+
+export function startComicSourceCheck() { return sourceChecks.start(); }
+export function getComicSourceCheck(id) { return sourceChecks.get(id); }
+export function applyComicSourceCheck(id, action) { return sourceChecks.apply(id, action); }
+
 export async function testComicSource(id) {
   const source = await getComicSource(id);
   if (!source) throw new Error('来源不存在');
-  const runtime = await createVeneraRuntime({ id: source.id, name: source.name, config: { script: source.script } });
-  return { name: runtime.name, key: runtime.key, version: runtime.version };
+  const result = await probeSource(source);
+  if (!result.ok) throw new Error(result.reason);
+  return result;
 }
 
 /* ---------- 进程内虚拟作品与来源条目 ---------- */
@@ -162,7 +186,14 @@ export async function testComicSource(id) {
 const works = new Map();
 const entries = new Map();
 const states = new Map();
-const browseCache = new Map();
+const browsePages = createComicBrowsePages({
+  listSources: async () => (await readFile()).map(source => ({ ...source })),
+  runSource: (record, options) => withTimeout((async () => {
+    const runtime = await createVeneraRuntime({ id: record.id, name: record.name, config: { script: record.script } });
+    return runtime.explore(options);
+  })(), 9000, '读取推荐超时'),
+  makeWork: makeVirtualWork,
+});
 
 function prune() {
   const deadline = now();
@@ -206,58 +237,27 @@ function makeVirtualWork(source, comic) {
   return work;
 }
 
-export async function searchComicSources(query, sourceId = '') {
+const searchJobs = createComicSearchJobs({
+  runSource: async ({ record, query }) => {
+    const result = await withTimeout((async () => {
+      const runtime = await createVeneraRuntime({ id: record.id, name: record.name, config: { script: record.script } });
+      return runtime.search(query);
+    })(), 15000, '搜索超时');
+    return result.comics.slice(0, 20).map(comic => makeVirtualWork(record, comic)).filter(Boolean);
+  },
+});
+
+export async function searchComicSources(query, sourceId = '', { progressive = false } = {}) {
   const text = String(query || '').trim().slice(0, 100);
-  if (!text) return { items: [], errors: [] };
-  const sources = (await listComicSources({ enabledOnly: true })).filter(source => !sourceId || source.id === sourceId);
-  const items = [];
-  const errors = [];
-  await Promise.all(sources.map(async source => {
-    try {
-      const work = await withTimeout((async () => {
-        const record = await getComicSource(source.id);
-        const runtime = await createVeneraRuntime({ id: record.id, name: record.name, config: { script: record.script } });
-        const result = await runtime.search(text);
-        return { record, result };
-      })(), 15000, '搜索超时');
-      for (const comic of work.result.comics.slice(0, 20)) {
-        const item = makeVirtualWork(work.record, comic);
-        if (item) items.push(item);
-      }
-    } catch (error) {
-      errors.push(source.name + '：' + (error?.message || '搜索失败'));
-    }
-  }));
-  return { items: items.slice(0, 60), errors };
+  if (!text) return { items: [], errors: [], pending: false, completed: 0, total: 0 };
+  await readFile();
+  const sources = cache.filter(source => source.enabled !== false && (!sourceId || source.id === sourceId))
+    .map(source => ({ name: source.name, record: { ...source }, query: text }));
+  return searchJobs.search(JSON.stringify([text, sourceId]), sources, { progressive });
 }
 
-export async function browseComicSources(sourceId = '') {
-  const sources = (await listComicSources({ enabledOnly: true })).filter(source => !sourceId || source.id === sourceId);
-  const items = [];
-  const errors = [];
-  await Promise.all(sources.map(async source => {
-    try {
-      const payload = await withTimeout((async () => {
-        let cached = browseCache.get(source.id);
-        if (!cached || now() - cached.at > 5 * 60 * 1000) {
-          const record = await getComicSource(source.id);
-          const runtime = await createVeneraRuntime({ id: record.id, name: record.name, config: { script: record.script } });
-          const result = await runtime.explore();
-          cached = { at: now(), title: result?.title || '', comics: result?.comics || [] };
-          browseCache.set(source.id, cached);
-        }
-        const record = await getComicSource(source.id);
-        return { record, cached };
-      })(), 9000, '读取推荐超时');
-      for (const comic of payload.cached.comics.slice(0, 20)) {
-        const work = makeVirtualWork(payload.record, comic);
-        if (work) { work.browseTitle = payload.cached.title || '推荐'; items.push(work); }
-      }
-    } catch (error) {
-      errors.push(source.name + '：' + (error?.message || '读取推荐失败'));
-    }
-  }));
-  return { items: items.slice(0, 60), errors };
+export async function browseComicSources(sourceId = '', { cursor = null, pageSize = 24, progressive = false } = {}) {
+  return browsePages.browse(sourceId, { cursor, pageSize, progressive });
 }
 
 export function isVirtualWork(id) { return String(id || '').startsWith('vw-'); }

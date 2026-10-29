@@ -1,8 +1,9 @@
 /* 漫画与小说共用作品详情、收藏、选源和阅读进度。内容按章节请求。 */
+import {detailURL,readPageRoute,localAsset} from './page-router.js';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isReading = work => ['comic', 'novel'].includes(work?.channel);
 const descriptionOf = work => work?.summarySource === 'builtin-collection' ? '' : work?.summary || '';
-const safeImage = value => /^(?:https?:\/\/|\/(?!\/)|assets\/)/i.test(String(value || '')) ? String(value) : '';
+const safeImage = value => /^(?:https?:\/\/|\/(?!\/)|assets\/)/i.test(String(value || '')) ? String(localAsset(value)) : '';
 const normalizeTitle = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
 const icon = name => `<span class="material-icons-round" aria-hidden="true">${name}</span>`;
 const chapterKey = chapter => String(chapter?.id ?? '');
@@ -96,7 +97,7 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     const image = safeImage(work.poster);
     const author = work.author || work.director || '作者待补充';
     const type = work.channel === 'comic' ? '漫画' : '小说';
-    return `<article class="movie-card reading-card" style="--delay:${Math.min(index,11)*22}ms;--reading-accent:${work.channel === 'comic' ? '#ac83d8' : '#d9ad70'}"><a class="poster-link cardImageContainer reading-cover" href="#movie=${encodeURIComponent(work.id)}" data-movie="${esc(work.id)}" aria-label="查看${esc(work.title)}详情"><span class="reading-cover-fallback">${icon(work.channel === 'comic' ? 'auto_stories' : 'menu_book')}<span>${esc(work.title)}</span></span>${image ? `<img src="${esc(image)}" alt="${esc(work.title)}封面" loading="lazy" width="400" height="600">` : ''}${state?.favorite ? `<span class="reading-favorite-badge" title="已收藏">${icon('bookmark')}</span>` : ''}${work.sourceCount ? `<span class="reading-source-badge">${Number(work.sourceCount)} 个来源</span>` : ''}<span class="poster-overlay"><span>${icon('auto_stories')}查看作品详情</span></span></a><a class="movie-title" href="#movie=${encodeURIComponent(work.id)}" data-movie="${esc(work.id)}" title="${esc(work.title)}">${esc(work.title)}</a><p class="movie-meta"><span>${esc(author)}</span><i></i><span>${type}</span></p>${showHistory && state?.chapterTitle ? `<p class="movie-time reading-card-progress">${esc(state.chapterTitle)}${state.updatedAt ? ' · ' + esc(timeLabel(state.updatedAt)) : ''}</p>` : ''}</article>`;
+    return `<article class="movie-card reading-card" style="--delay:${Math.min(index,11)*22}ms;--reading-accent:${work.channel === 'comic' ? '#ac83d8' : '#d9ad70'}"><a class="poster-link cardImageContainer reading-cover" href="${esc(detailURL(work,readPageRoute(location.href).state))}" data-movie="${esc(work.id)}" aria-label="查看${esc(work.title)}详情"><span class="reading-cover-fallback">${icon(work.channel === 'comic' ? 'auto_stories' : 'menu_book')}<span>${esc(work.title)}</span></span>${image ? `<img src="${esc(image)}" alt="${esc(work.title)}封面" loading="lazy" width="400" height="600">` : ''}${state?.favorite ? `<span class="reading-favorite-badge" title="已收藏">${icon('bookmark')}</span>` : ''}${work.sourceCount ? `<span class="reading-source-badge">${Number(work.sourceCount)} 个来源</span>` : ''}<span class="poster-overlay"><span>${icon('auto_stories')}查看作品详情</span></span></a><a class="movie-title" href="${esc(detailURL(work,readPageRoute(location.href).state))}" data-movie="${esc(work.id)}" title="${esc(work.title)}">${esc(work.title)}</a><p class="movie-meta"><span>${esc(author)}</span><i></i><span>${type}</span></p>${showHistory && state?.chapterTitle ? `<p class="movie-time reading-card-progress">${esc(state.chapterTitle)}${state.updatedAt ? ' · ' + esc(timeLabel(state.updatedAt)) : ''}</p>` : ''}</article>`;
   }
 
   async function getLibrary(kind, {favorite = false} = {}) {
