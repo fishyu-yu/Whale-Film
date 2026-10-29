@@ -93,7 +93,8 @@ test('静态服务通过真实 HTTP 支持页面深链且不扩大资源访问�
     for (const [, value] of index.matchAll(/\b(?:src|href)="([^"]+)"/g)) {
       assert.ok(value.startsWith('/') || value.startsWith('#') || /^https?:\/\//.test(value), value);
     }
-    assert.match(index, /src="\/app\.js\?v=20261028routes"/);
+    // Cache-busting versions change with releases; keep validating the root asset path.
+    assert.match(index, /src="\/app\.js\?v=[A-Za-z0-9._-]+"/);
     assert.match(index, /href="\/movie\/history"/);
     for (const channel of ['movie', 'tv', 'anime']) {
       assert.ok(index.includes(`href="/movie/categories?channel=${channel}"`));

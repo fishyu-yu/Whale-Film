@@ -75,7 +75,9 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
         .filter(({ source, position }) => !source.buffer.length && !source.done && !fetched.has(position));
       if (!eligible.length) break;
       await Promise.all(eligible.map(async ({ source, position }) => {
-        if ((attempts.get(position) || 0) >= 8) {
+        const bindings = session.genre && Array.isArray(session.records[position].category) ? session.records[position].category.length : 0;
+        const attemptLimit = 8 + bindings;
+        if ((attempts.get(position) || 0) >= attemptLimit) {
           source.done = true;
           errors.push(`${session.records[position].name}：连续空页或重复分组过多，已暂停该源；请重新读取首页重试`);
           return;
@@ -84,7 +86,7 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
         fetched.add(position);
         try {
           const previous = JSON.stringify(source.cursor);
-          const result = await runSource(session.records[position], { cursor: structuredClone(source.cursor) });
+          const result = await runSource(session.records[position], { cursor: structuredClone(source.cursor), genre: session.genre });
           const next = result?.nextCursor ?? null;
           // 仅验证可序列化性和进度，不解释运行时游标的内部结构。
           const serialized = JSON.stringify(next);
@@ -138,7 +140,8 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
     if (errors.length) for (const [key, id] of firstPages) if (id === session.id) firstPages.delete(key);
     return structuredClone(result);
   }
-  async function browse(scope = '', { cursor = null, pageSize = 24, progressive = false } = {}) {
+  async function browse(sourceId = '', { cursor = null, pageSize = 24, progressive = false, genre = '' } = {}) {
+    const scope = genre ? JSON.stringify([sourceId, genre]) : sourceId;
     const rawSize = Number(pageSize);
     if (!Number.isSafeInteger(rawSize) || rawSize < 1) throw fail(400, 'pageSize 必须是正整数');
     const size = Math.min(rawSize, 60);
@@ -152,7 +155,7 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
       index = Number(match[2]);
       if (!session) throw fail(410, '推荐分页已过期，请重新读取首页');
     }
-    const records = (await listSources()).filter(source => source.enabled !== false)
+    const records = (await listSources({ genre })).filter(source => source.enabled !== false)
       .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
     const fingerprint = JSON.stringify(records);
     if (session && session.fingerprint !== fingerprint) {
@@ -164,9 +167,9 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
       session = sessions.get(firstPages.get(key));
       if (!session) {
         while (sessions.size >= maxSessions) remove(sessions.keys().next().value);
-        const selected = records.filter(source => !scope || source.id === scope);
+        const selected = records.filter(source => !sourceId || source.id === sourceId);
         if (Buffer.byteLength(JSON.stringify(selected)) > maxBytes) throw fail(503, '来源配置超过分页缓存容量');
-        session = { id: randomBytes(16).toString('hex'), scope, size, fingerprint, records: structuredClone(selected),
+        session = { id: randomBytes(16).toString('hex'), scope, genre, size, fingerprint, records: structuredClone(selected),
           expires: now() + ttl, generation, pages: new Map(), pending: new Map(), seen: new Set(), bytes: 0,
           state: { turn: 0, sources: selected.map(() => ({ cursor: null, buffer: [], done: false })) } };
         sessions.set(session.id, session);

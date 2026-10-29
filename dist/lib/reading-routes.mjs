@@ -5,7 +5,7 @@ import { db, rowToMovie, tableFor } from './db.mjs';
 import { currentUser } from './auth.mjs';
 import { alignChapter } from './reading-identity.mjs';
 import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent, fetchSourceImage, SourceError } from './reading-providers.mjs';
-import { listComicSources, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, getVirtualSources, getVirtualState, saveVirtualState, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck } from './comic-sources.mjs';
+import { listComicSources, listComicCategories, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, getVirtualSources, getVirtualState, saveVirtualState, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck } from './comic-sources.mjs';
 
 const KINDS = new Set(['comic', 'novel']);
 
@@ -100,12 +100,16 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
   if (req.method === 'GET' && pathname === '/api/comic/sources') {
     return done(200, { items: await listComicSources({ enabledOnly: true }) });
   }
+  if (req.method === 'GET' && pathname === '/api/comic/categories') {
+    return done(200, await listComicCategories());
+  }
   if (req.method === 'GET' && pathname === '/api/comic/search') {
     const q = String(url.searchParams.get('q') || '').trim().slice(0, 100);
     if (!q) return done(400, { error: '请输入搜索词' });
     try {
       return done(200, await searchComicSources(q, String(url.searchParams.get('source') || ''), {
         progressive: url.searchParams.get('progressive') === '1',
+        genre: String(url.searchParams.get('genre') || '').trim().slice(0, 200),
       }));
     } catch (error) {
       return done(503, { error: error?.message || '搜索暂不可用' });
@@ -117,6 +121,7 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
         cursor: url.searchParams.get('cursor'),
         pageSize: url.searchParams.get('pageSize') ?? 24,
         progressive: url.searchParams.get('progressive') === '1',
+        genre: String(url.searchParams.get('genre') || '').trim().slice(0, 200),
       }));
     } catch (error) {
       return done([400, 410, 503].includes(error?.status) ? error.status : 503, {

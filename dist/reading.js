@@ -153,6 +153,7 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
 
   function updateDetailMetadata(work) {
     const title = document.getElementById('detail-title'); if (title) title.textContent = work.title;
+    const tags = document.querySelector('.reading-tags'); if (tags) tags.innerHTML = [work.year, ...(work.genres || []).slice(0,5)].filter(Boolean).map(tag => `<span>${esc(tag)}</span>`).join('');
     const author = document.querySelector('.reading-author'); if (author) author.textContent = work.author || work.director || '作者资料暂未收录';
     const description = document.querySelector('.reading-description'); if (description) description.textContent = descriptionOf(work) || '暂无作品简介，选择来源后可查看该来源的资料。';
     const image = document.querySelector('.reading-detail-cover img'), url = safeImage(work.poster);

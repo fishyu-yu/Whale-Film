@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { createVeneraRuntime, fetchVeneraScript } from './venera-runtime.mjs';
 import { createComicSearchJobs } from './comic-search-jobs.mjs';
 import { createComicBrowsePages } from './comic-browse-pages.mjs';
+import { createComicCategories, comicGenres } from './comic-categories.mjs';
 import { createComicSourceChecks, probeComicSource } from './comic-source-checks.mjs';
 
 const DATA_DIR = path.join(import.meta.dirname, '..', 'data');
@@ -55,6 +56,7 @@ function persist(list, { expected } = {}) {
     cache = list;
     browsePages.clear();
     searchJobs.clear();
+    categories.clear();
   });
   writeQueue = operation.catch(error => { console.error('[comic-sources] 保存失败:', error.message); });
   return operation;
@@ -186,11 +188,26 @@ export async function testComicSource(id) {
 const works = new Map();
 const entries = new Map();
 const states = new Map();
+const categories = createComicCategories({
+  listSources: readFile,
+  loadCategories: record => withTimeout((async () => {
+    const runtime = await createVeneraRuntime({ id: record.id, name: record.name, config: { script: record.script } });
+    return runtime.categories();
+  })(), 9000, '读取分类超时'),
+});
+export async function listComicCategories() {
+  const { items, errors } = await categories.get();
+  return { items, errors };
+}
 const browsePages = createComicBrowsePages({
-  listSources: async () => (await readFile()).map(source => ({ ...source })),
+  listSources: async ({ genre = '' } = {}) => {
+    const bySource = genre ? (await categories.get()).bySource : null;
+    return (await readFile()).filter(source => !genre || bySource[source.id]?.some(category => category.name === genre))
+      .map(source => ({ ...source, ...(genre ? { category: bySource[source.id].filter(category => category.name === genre) } : {}) }));
+  },
   runSource: (record, options) => withTimeout((async () => {
     const runtime = await createVeneraRuntime({ id: record.id, name: record.name, config: { script: record.script } });
-    return runtime.explore(options);
+    return options.genre ? runtime.category(record.category, options) : runtime.explore(options);
   })(), 9000, '读取推荐超时'),
   makeWork: makeVirtualWork,
 });
@@ -207,7 +224,8 @@ function makeVirtualWork(source, comic) {
   const suffix = hash(source.id + '\n' + comicId).slice(0, 20);
   const workId = 'vw-' + suffix;
   const entryId = 've-' + suffix;
-  const author = String(comic.subtitle || comic.author || '').trim();
+  const previous = works.get(workId);
+  const author = String(comic.subtitle || comic.subTitle || comic.author || '').trim();
   const title = String(comic.title || '').trim() || comicId;
   const work = {
     id: workId,
@@ -220,7 +238,7 @@ function makeVirtualWork(source, comic) {
     backdrop: '',
     director: author,
     author,
-    genres: [],
+    genres: comicGenres(comic),
     countries: [],
     language: '',
     runtime: 0,
@@ -231,33 +249,37 @@ function makeVirtualWork(source, comic) {
     order: 0,
   };
   const expires = now() + WORK_TTL;
-  works.set(workId, { workId, entryId, sourceId: source.id, sourceName: source.name, comicId, work, enriched: false, expires });
+  if (previous?.enriched) Object.assign(work, previous.work);
+  work.genres = [...new Set([...(previous?.work.genres || []), ...comicGenres(comic)])];
+  works.set(workId, { workId, entryId, sourceId: source.id, sourceName: source.name, comicId, work, enriched: previous?.enriched || false, expires });
   entries.set(entryId, { workId, entryId, sourceId: source.id, sourceName: source.name, comicId, title, author, expires });
   prune();
   return work;
 }
 
 const searchJobs = createComicSearchJobs({
-  runSource: async ({ record, query }) => {
+  runSource: async ({ record, query, genre = '' }) => {
     const result = await withTimeout((async () => {
       const runtime = await createVeneraRuntime({ id: record.id, name: record.name, config: { script: record.script } });
-      return runtime.search(query);
+      return runtime.search(query, { genre });
     })(), 15000, '搜索超时');
     return result.comics.slice(0, 20).map(comic => makeVirtualWork(record, comic)).filter(Boolean);
   },
 });
 
-export async function searchComicSources(query, sourceId = '', { progressive = false } = {}) {
+export async function searchComicSources(query, sourceId = '', { progressive = false, genre = '' } = {}) {
   const text = String(query || '').trim().slice(0, 100);
   if (!text) return { items: [], errors: [], pending: false, completed: 0, total: 0 };
   await readFile();
   const sources = cache.filter(source => source.enabled !== false && (!sourceId || source.id === sourceId))
-    .map(source => ({ name: source.name, record: { ...source }, query: text }));
-  return searchJobs.search(JSON.stringify([text, sourceId]), sources, { progressive });
+    .map(source => ({ name: source.name, record: { ...source }, query: text, genre }));
+  const result = await searchJobs.search(JSON.stringify([text, sourceId, genre]), sources, { progressive });
+  return { ...result, warnings: genre ? ['分类搜索优先使用源原生题材选项；否则仅保留搜索列表明确标有该题材的作品，未预取详情，结果可能不完整。'] : [] };
 }
 
-export async function browseComicSources(sourceId = '', { cursor = null, pageSize = 24, progressive = false } = {}) {
-  return browsePages.browse(sourceId, { cursor, pageSize, progressive });
+export async function browseComicSources(sourceId = '', { cursor = null, pageSize = 24, progressive = false, genre = '' } = {}) {
+  const result = await browsePages.browse(sourceId, { cursor, pageSize, progressive, genre });
+  return genre ? { ...result, errors: [...result.errors, ...(await categories.get()).errors] } : result;
 }
 
 export function isVirtualWork(id) { return String(id || '').startsWith('vw-'); }
@@ -277,6 +299,7 @@ export async function getVirtualWork(id) {
           if (info.title) record.work.title = String(info.title);
           if (info.cover) record.work.poster = String(info.cover);
           if (info.description) record.work.summary = String(info.description);
+          record.work.genres = [...new Set([...record.work.genres, ...comicGenres(info)])];
           const author = info.tags?.author?.[0] || info.tags?.artists?.[0] || '';
           if (author) { record.work.director = String(author); record.work.author = String(author); }
         }

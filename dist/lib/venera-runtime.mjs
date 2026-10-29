@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import * as cheerio from 'cheerio';
+import { comicGenres, optionDefaults, optionValue } from './comic-categories.mjs';
 
 const INIT_PATH = path.join(import.meta.dirname, 'vendor', 'venera-init.js');
 const INIT_CODE = fs.readFileSync(INIT_PATH, 'utf8');
@@ -333,7 +334,7 @@ function sanitize(value, depth = 0) {
   if (depth > 8) return null;
   if (value === null || value === undefined) return null;
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;
-  if (Array.isArray(value)) return value.map(item => sanitize(item, depth + 1));
+  if (Array.isArray(value)) return Array.from(value, item => sanitize(item, depth + 1));
   if (typeof value === 'object') {
     const tag = Object.prototype.toString.call(value);
     if (tag === '[object Map]') {
@@ -441,14 +442,115 @@ export async function createVeneraRuntime(source) {
     await Promise.race([Promise.resolve(entry.init()), new Promise((_, reject) => setTimeout(() => reject(new VeneraError('源初始化超时')), 15000))]);
   }
 
+  const normalizeComics = comics => {
+    const result = sanitize(comics);
+    // CCC 的扁平标签同时包含作者，只保留其题材选项能确认的名称。
+    if (entry.key === 'ccc') {
+      const themes = new Set((entry.categoryComics?.optionList || []).filter(group => /^(分类|分類|题材|題材)$/.test(group.label || ''))
+        .flatMap(group => (group.options || []).map(option => String(option).slice(String(option).indexOf('-') + 1))));
+      for (const comic of result) if (Array.isArray(comic.tags)) comic.tags = comic.tags.filter(tag => themes.has(tag));
+    }
+    return result;
+  };
   const runtime = {
     name: String(entry.name || source.name || ''),
     key: String(entry.key || source.id),
     version: String(entry.version || ''),
-    async search(query) {
+    async categories() {
+      if (typeof entry.categoryComics?.load !== 'function') return [];
+      const items = [];
+      const add = async (name, category, param, dimension = '') => {
+        if (!name || category === undefined) return;
+        const groups = entry.categoryComics.optionList ?? (typeof entry.categoryComics.loadOptions === 'function'
+          ? await entry.categoryComics.loadOptions(category, param) : []);
+        const options = optionDefaults(groups, category);
+        items.push({ name: String(name), category: sanitize(category), param: param === undefined ? undefined : sanitize(param), options: sanitize(options), dimension });
+        const visible = (Array.isArray(groups) ? groups : []).filter(group => (!Array.isArray(group.showWhen) || group.showWhen.includes(category))
+          && (!Array.isArray(group.notShowWhen) || !group.notShowWhen.includes(category)));
+        for (const [index, group] of visible.entries()) {
+          if (!/^(分类|分類|题材|題材|类型|類型|genres?|themes?)$/i.test(String(group.label || ''))) continue;
+          for (const option of group.options || []) {
+            const value = optionValue(option), label = String(option).slice(String(option).indexOf('-') + 1);
+            if (!value || /^(全部|所有|all)$/i.test(label)) continue;
+            const selected = [...options]; selected[index] = value;
+            items.push({ name: label, category: sanitize(category), param: param === undefined ? undefined : sanitize(param), options: sanitize(selected), dimension: String(group.label) });
+          }
+        }
+      };
+      const errors = [];
+      for (const part of entry.category?.parts || []) {
+        try {
+          if (part.type === 'dynamic' && typeof part.loader === 'function') {
+            for (const item of await part.loader() || []) {
+              const target = item?.target;
+              if (target?.action === 'category') await add(item.label, target.keyword, target.param, String(part.name || ''));
+              else if (target?.page === 'category') await add(item.label, target.attributes?.category, target.attributes?.param, String(part.name || ''));
+            }
+          } else if (part.itemType === 'category') {
+            for (const [index, category] of (part.categories || []).entries()) await add(category, category, part.categoryParams?.[index], String(part.name || ''));
+          }
+        } catch { errors.push('部分动态分类暂不可用'); }
+      }
+      items.errors = errors;
+      return items;
+    },
+    async category(category, { cursor = null, genre = Array.isArray(category) ? category[0]?.name : category.name } = {}) {
+      if (Array.isArray(category)) {
+        const unique = [...new Map(category.map(item => [JSON.stringify([item.category, item.param, item.options]), item])).values()];
+        const binding = hash(JSON.stringify(unique));
+        let index = 0, inner = null;
+        if (cursor !== null) {
+          try {
+            if (typeof cursor !== 'string' || cursor.length > 16384) throw new Error();
+            const value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+            if (value.source !== String(source.id) || value.script !== key || value.genre !== genre || value.binding !== binding
+              || !Number.isSafeInteger(value.index) || value.index < 0 || value.index >= unique.length
+              || !(value.inner === null || typeof value.inner === 'string')) throw new Error();
+            index = value.index; inner = value.inner;
+          } catch { throw new VeneraError('分类分页游标无效或已过期', 'VENERA_CURSOR'); }
+        }
+        if (!unique.length) return { title: genre, comics: [], hasMore: false, nextCursor: null };
+        // 每次仅读取一个绑定的一页；跨绑定重复作品由浏览会话的 seen 集合过滤。
+        const result = await this.category(unique[index], { cursor: inner, genre });
+        if (result.hasMore) inner = result.nextCursor;
+        else { index++; inner = null; }
+        const hasMore = index < unique.length;
+        const nextCursor = hasMore ? Buffer.from(JSON.stringify({ source: String(source.id), script: key, genre, binding, index, inner })).toString('base64url') : null;
+        return { ...result, hasMore, nextCursor };
+      }
+      const binding = hash(JSON.stringify(category));
+      let page = 1, previous = null;
+      if (cursor !== null) {
+        try {
+          const value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+          if (value.source !== String(source.id) || value.script !== key || value.genre !== genre || value.binding !== binding
+            || !Number.isSafeInteger(value.page) || value.page < 1) throw new Error();
+          page = value.page; previous = value.fingerprint;
+        } catch { throw new VeneraError('分类分页游标无效或已过期', 'VENERA_CURSOR'); }
+      }
+      const result = await entry.categoryComics.load(category.category, category.param, [...category.options], page);
+      let comics = normalizeComics(Array.isArray(result?.comics) ? result.comics : []);
+      const fingerprint = hash(JSON.stringify(comics.map(comic => String(comic.id ?? comic.url ?? ''))));
+      if (previous === fingerprint) comics = [];
+      const maxPage = result?.maxPage == null ? NaN : Number(result.maxPage);
+      const hasMore = comics.length > 0 && (!Number.isFinite(maxPage) || page < maxPage);
+      const nextCursor = hasMore ? Buffer.from(JSON.stringify({ source: String(source.id), script: key, genre, binding, page: page + 1, fingerprint })).toString('base64url') : null;
+      return { title: genre, comics, hasMore, nextCursor };
+    },
+    async search(query, { genre = '' } = {}) {
       if (!entry.search?.load) throw new VeneraError('该源不支持关键词搜索', 'VENERA_SEARCH');
-      const result = await entry.search.load(String(query || ''), [], 1);
-      return { comics: sanitize(result?.comics || []), maxPage: Number(result?.maxPage || 1) };
+      const groups = entry.search.optionList ?? (typeof entry.search.loadOptions === 'function' ? await entry.search.loadOptions() : []);
+      const options = optionDefaults(groups);
+      let native = false;
+      if (genre) for (const [index, group] of (Array.isArray(groups) ? groups : []).entries()) {
+        if (!/^(分类|分類|题材|題材|类型|類型|genres?|themes?)$/i.test(String(group.label || ''))) continue;
+        const option = group.options?.find(option => String(option).slice(String(option).indexOf('-') + 1) === genre);
+        if (option !== undefined) { options[index] = optionValue(option); native = true; }
+      }
+      const result = await entry.search.load(String(query || ''), options, 1);
+      const comics = normalizeComics(result?.comics || []);
+      return { comics: genre && !native ? comics.filter(comic => comicGenres(comic).includes(genre)) : comics,
+        maxPage: Number(result?.maxPage || 1), categoryFiltered: native };
     },
     async explore({ cursor = null } = {}) {
       const sections = Array.isArray(entry.explore) ? entry.explore : [];
@@ -532,7 +634,7 @@ export async function createVeneraRuntime(source) {
               const nextSection = sections.findIndex((candidate, candidateIndex) => candidateIndex > index && supported(candidate));
               if (nextSection !== -1) nextCursor = encodeCursor(nextSection, initialPage(sections[nextSection]));
             }
-            return { title, comics: sanitize(comics), hasMore: nextCursor !== null, nextCursor };
+            return { title, comics: normalizeComics(comics), hasMore: nextCursor !== null, nextCursor };
           }
         } catch (error) {
           if (position) throw error;

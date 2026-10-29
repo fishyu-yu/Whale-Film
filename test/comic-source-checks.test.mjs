@@ -247,7 +247,7 @@ async function persistenceHarness(initial, fs) {
   vm.runInContext(`let cache = initial; let writeQueue = Promise.resolve();
     const DATA_DIR = '不访问真实磁盘', FILE = '不访问真实配置';
     const readFile = async () => cache;
-    const browsePages = { clear() {} }, searchJobs = { clear() {} };
+    const browsePages = { clear() {} }, searchJobs = { clear() {} }, categories = { clear() {} };
     ${persist}
     globalThis.storage = { persist, current: () => cache };`, context);
   return context.storage;

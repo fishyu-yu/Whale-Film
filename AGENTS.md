@@ -40,6 +40,8 @@ These rules apply to Claude Code and any other agent working in this repository.
 
 ## Documentation
 
+- **Mandatory change log (owner requirement, 2026-10-29).** In every session, read `Develop.md` before changing this project and append every actual change to its ongoing log before finishing. Cover features, UI, fixes, refactors, performance, data/migrations, dependencies, configuration, scripts, deployment, tests and documentation. Each entry must include the date, actual changes, affected files, verification performed or explicitly not performed, unresolved risks and commit status. Record partial work and cancellations accurately; never claim unrun tests passed. Keep historical records, exclude secrets, and do not substitute chat replies, Git messages or memory notes for `Develop.md`. This rule applies to the current static application and all historical/experimental product lines in this repository.
+
 - Operator and maintainer docs live in `docs/internal/` (private; they describe deployment). Start at `docs/internal/README.md`; the documentation index is `docs/README.md`.
 - Docs must match the code and say what was **not** verified. Production deployment (`docker compose up`) has not been run on a real server yet; do not write that it has.
 - Never put real secrets, hostnames or IP addresses in docs, examples, issues or logs.

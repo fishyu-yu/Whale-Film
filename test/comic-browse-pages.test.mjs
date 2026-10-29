@@ -255,7 +255,9 @@ test('生产接线只在browse分支传参数和状态码，persist使分页失�
   assert.match(branch, /pageSize: url\.searchParams\.get\('pageSize'\) \?\? 24/);
   assert.match(branch, /\[400, 410, 503\]/);
   assert.match(branch, /progressive: url\.searchParams\.get\('progressive'\) === '1'/);
-  assert.match(source, /browsePages\.browse\(sourceId, \{ cursor, pageSize, progressive \}\)/);
+  assert.match(source, /browsePages\.browse\(sourceId, \{ cursor, pageSize, progressive, genre \}\)/);
+  assert.match(branch, /genre: String\(url\.searchParams\.get\('genre'\)/);
+  assert.match(source, /categories\.clear\(\)/);
 });
 
 function deferred() {
