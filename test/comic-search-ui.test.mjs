@@ -5,10 +5,10 @@ import vm from 'node:vm';
 
 const app = await fs.readFile(new URL('../dist/app.js', import.meta.url), 'utf8');
 const code = app.slice(app.indexOf('let comicSources=null'), app.indexOf('function render(){'));
-function setup(responses, { observer = true, hero = false, filters = false } = {}) {
+function setup(responses, { observer = true, filters = false } = {}) {
   let clock = 1000000;
-  const elements = Object.fromEntries(['comic-results', 'comic-result-title', 'comic-search-note', 'comic-browse-sentinel', 'comic-browse-message', 'comic-browse-more', ...(filters ? ['comic-filters','filter-toggle'] : []), ...(hero ? ['comic-hero', 'comic-hero-next', 'comic-hero-poster', 'comic-hero-backdrop'] : [])].map(id => [id, {
-    innerHTML: '', textContent: '', hidden: false, attributes: {}, top: 1000,
+  const elements = Object.fromEntries(['comic-results', 'comic-result-title', 'comic-search-note', 'comic-browse-sentinel', 'comic-browse-message', 'comic-browse-more', ...(filters ? ['comic-filters','filter-toggle'] : [])].map(id => [id, {
+    innerHTML: '', textContent: '', hidden: false, attributes: {}, top: 5000,
     classList: { toggle() {}, remove() {} },
     setAttribute(key, value) { this.attributes[key] = value; },
     insertAdjacentHTML(position, html) { assert.equal(position, 'beforeend'); this.innerHTML += html; },
@@ -17,7 +17,7 @@ function setup(responses, { observer = true, hero = false, filters = false } = {
   const timers = new Map(), calls = [], observers = [], listeners = new Map(); let id = 0;
   const window = { scrollY: 0, innerHeight: 800, scrollTo({ top }) { this.scrollY = top; }, addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name) };
   const context = vm.createContext({
-    state: { media: 'comic', q: '边缘' }, filtersOpen: false, AbortController, AbortSignal, URLSearchParams,
+    state: { media: 'comic', view:'categories', q:'边缘' }, filtersOpen: false, AbortController, AbortSignal, URLSearchParams,
     Date: class extends Date { static now() { return clock; } },
     readPageRoute: () => ({ state: { media: 'comic', view: 'discover', source: '', q: '' } }),
     $: key => elements[key], escapeHTML: value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
@@ -54,6 +54,17 @@ test('首批结果立即显示，轮询补充且完成后停止', async () => {
   await ui.tick();
   assert.match(ui.elements['comic-results'].innerHTML, /slow/);
   assert.equal(ui.timers.size, 0);
+});
+
+test('最终结果不再包含的作品会从已显示列表里移除，避免停用源残留', async () => {
+  const ui = setup([
+    { items: [{ id: 'old-source' }], pending: true, completed: 1, total: 2 },
+    { items: [{ id: 'new-source' }], pending: false, completed: 2, total: 2 },
+  ]);
+  ui.run('scheduleComicSearch()'); await ui.flush();
+  assert.match(ui.elements['comic-results'].innerHTML, /old-source/);
+  await ui.tick();
+  assert.equal(ui.elements['comic-results'].innerHTML, '<article>new-source</article>');
 });
 
 test('换词取消旧请求，过期响应不覆盖新结果', async () => {
@@ -110,6 +121,20 @@ test('推荐首次只读取一页，接近底部才追加下一页并在末页�
   assert.equal(ui.observers[0].targets.size, 0);
   await ui.intersect();
   assert.equal(ui.calls.length, 2);
+});
+
+test('离底部还有一段距离就开始预取下一页，凑够缓冲才停', async () => {
+  const ui = setup([browsePage(['a1'], 'p2'), browsePage(['b1'], 'p3'), browsePage(['c1'])]);
+  /* sentinel 落在预取距离内（800 视口 + 1200 预取），不用等滚动到触底。 */
+  ui.elements['comic-browse-sentinel'].top = 1500;
+  ui.run('scheduleComicBrowse()'); await ui.tick();
+  assert.equal(ui.calls.length, 1);
+  await ui.tick();
+  assert.equal(ui.calls.length, 2);
+  await ui.tick();
+  assert.equal(ui.calls.length, 3);
+  assert.match(ui.elements['comic-results'].innerHTML, /c1/);
+  assert.equal(ui.timers.size, 0);
 });
 
 test('触底重复回调只发一个请求，并按作品 ID 去重追加', async () => {
@@ -327,18 +352,69 @@ test('推荐游标过期仍先展示缓存，再按需续载；缓存长期不�
   assert.match(ui.elements['comic-results'].innerHTML, /comic-loading-card/);
 });
 
-test('分类下拉仅显示题材选项，切单源不丢选项且不显示说明工具栏', () => {
+test('题材下拉来自数据库货架题材，当前题材高亮', () => {
   const ui = setup([], { filters: true });
-  ui.run('comicCategories=[{id:"冒险",name:"冒险",sources:["a"]},{id:"日常",name:"日常",sources:["b"]}];comicSources=[{id:"a",name:"甲源"},{id:"b",name:"乙源"}];filtersOpen=true;state.genre="日常";comicSourceId="a";renderComicFilters()');
+  ui.run('comicShelfGenres=[{genre:"冒险",name:"冒险"},{genre:"日常",name:"日常"}];comicShelfGenresSource="";comicSources=[{id:"a",name:"甲源"},{id:"b",name:"乙源"}];comicSourceId="";filtersOpen=true;state.genre="冒险";renderComicFilters()');
   const panel=ui.elements['comic-filters'];
   assert.equal(panel.hidden,false);
   assert.match(panel.innerHTML,/data-comic-genre="冒险"/);
-  assert.match(panel.innerHTML,/data-comic-genre="日常" aria-pressed="true"/);
+  assert.match(panel.innerHTML,/data-comic-genre="日常"/);
+  assert.match(panel.innerHTML,/data-comic-genre="冒险" aria-pressed="true"/);
   assert.doesNotMatch(panel.innerHTML,/comic-filter-footer|已汇总|同名合并|部分源分类暂不可用|重试分类|刷新分类|重置筛选|当前源不提供此分类/);
   assert.match(panel.innerHTML,/data-comic-genre="" aria-pressed="false"[^>]*>不限类型/);
   assert.equal(ui.elements['filter-toggle'].attributes['aria-controls'],'comic-filters');
   assert.equal(ui.elements['filter-toggle'].attributes['aria-expanded'],'true');
-  assert.equal(ui.calls.length,0);
+});
+
+test('繁简或带#的题材变体与货架题材视为同一题材并高亮', () => {
+  const ui = setup([], { filters: true });
+  ui.run('comicShelfGenres=[{genre:"爱情",name:"爱情"}];comicShelfGenresSource="";filtersOpen=true;state.genre="愛情";renderComicFilters()');
+  assert.match(ui.elements['comic-filters'].innerHTML,/data-comic-genre="爱情" aria-pressed="true"/);
+  ui.run('state.genre="#爱情";renderComicFilters()');
+  assert.match(ui.elements['comic-filters'].innerHTML,/data-comic-genre="爱情" aria-pressed="true"/);
+});
+
+test('换源后该源入库题材不含当前题材时清空题材并同步地址', async () => {
+  const ui=setup([{ shelves: [{ genre: '日常', name: '日常' }] }],{filters:true});let click, synced=0, rendered=0;
+  ui.context.document.addEventListener=(event,fn)=>{click=fn;};
+  ui.context.syncURL=()=>{synced++;};
+  ui.context.renderComic=()=>{rendered++;};
+  const start=app.indexOf("document.addEventListener('click',event=>{const chip=event.target.closest('[data-comic-source]')");
+  ui.run(app.slice(start,app.indexOf('\n',start)));
+  ui.run('state.genre="科幻";filtersOpen=true;');
+  click({target:{closest:()=>({dataset:{comicSource:'a'}})}});
+  assert.equal(ui.run('state.source'),'a');
+  await ui.flush();
+  assert.equal(ui.run('state.genre'),'');
+  assert.equal(synced,2);assert.equal(rendered,2);
+});
+
+test('换源后该源入库题材包含当前题材（繁简变体）时保留题材', async () => {
+  const ui=setup([{ shelves: [{ genre: '爱情', name: '愛情' }] }],{filters:true});let click, synced=0, rendered=0;
+  ui.context.document.addEventListener=(event,fn)=>{click=fn;};
+  ui.context.syncURL=()=>{synced++;};
+  ui.context.renderComic=()=>{rendered++;};
+  const start=app.indexOf("document.addEventListener('click',event=>{const chip=event.target.closest('[data-comic-source]')");
+  ui.run(app.slice(start,app.indexOf('\n',start)));
+  ui.run('state.genre="愛情";filtersOpen=true;');
+  click({target:{closest:()=>({dataset:{comicSource:'a'}})}});
+  assert.equal(ui.run('state.source'),'a');
+  await ui.flush();
+  assert.equal(ui.run('state.genre'),'愛情');
+});
+
+test('换源后题材列表取不到时不误清题材', async () => {
+  const ui=setup([new Error('boom')],{filters:true});let click, synced=0, rendered=0;
+  ui.context.document.addEventListener=(event,fn)=>{click=fn;};
+  ui.context.syncURL=()=>{synced++;};
+  ui.context.renderComic=()=>{rendered++;};
+  const start=app.indexOf("document.addEventListener('click',event=>{const chip=event.target.closest('[data-comic-source]')");
+  ui.run(app.slice(start,app.indexOf('\n',start)));
+  ui.run('state.genre="科幻";filtersOpen=true;');
+  click({target:{closest:()=>({dataset:{comicSource:'a'}})}});
+  assert.equal(ui.run('state.source'),'a');
+  await ui.flush();
+  assert.equal(ui.run('state.genre'),'科幻');
 });
 
 test('来源选择与题材同处下拉，源名转义且不显示停用源', () => {
@@ -379,7 +455,7 @@ test('来源按钮重绘后恢复焦点且仅选择来源也高亮筛选开关',
 });
 
 test('分类异步返回只刷新下拉，不重建作品或取消分页', async () => {
-  const ui=setup([{items:[{id:'冒险',name:'冒险',sources:['a']}],errors:[]}],{filters:true});
+  const ui=setup([{shelves:[{genre:'冒险',name:'冒险'}]}],{filters:true});
   ui.run('scheduleComicBrowse();filtersOpen=true;renderComicFilters()');
   const html=ui.elements['comic-results'].innerHTML;
   await ui.flush();
@@ -390,11 +466,14 @@ test('分类异步返回只刷新下拉，不重建作品或取消分页', async
 });
 
 test('分类失败及空分类不显示说明或工具栏，也不会无限自动加载', async () => {
-  const ui=setup([new Error('网络断开'),{items:[],errors:[]}],{filters:true});
+  const ui=setup([new Error('网络断开'),{shelves:[]}],{filters:true});
   ui.run('filtersOpen=true;renderComicFilters()');await ui.flush();
-  assert.doesNotMatch(ui.elements['comic-filters'].innerHTML,/分类读取失败|重试分类|重置筛选|comic-filter-footer/);
+  assert.doesNotMatch(ui.elements['comic-filters'].innerHTML,/题材读取失败|重试分类|重置筛选|comic-filter-footer/);
+  /* 失败后进入冷却：冷却内的面板重绘不重复请求。 */
   ui.run('renderComicFilters()');await ui.flush();assert.equal(ui.calls.length,1);
-  await ui.run('loadComicCategories()');
+  /* 冷却过后重试成功，面板恢复题材 chips，且成功后不再自动请求。 */
+  ui.advance(10*1000+1);
+  await ui.run('loadComicShelfGenres()');
   assert.doesNotMatch(ui.elements['comic-filters'].innerHTML,/暂未提供分类|重试分类|重置筛选/);
   assert.match(ui.elements['comic-filters'].innerHTML,/不限类型/);
   ui.run('renderComicFilters()');await ui.flush();assert.equal(ui.calls.length,2);
@@ -402,7 +481,7 @@ test('分类失败及空分类不显示说明或工具栏，也不会无限自�
 
 test('题材数据安全转义，深链失效分类不重新插入下拉或添加说明', () => {
   const ui=setup([],{filters:true});
-  ui.run('comicCategories=[{id:"<标签>",name:"<标签>",sources:[]}];state.genre="未知分类";renderComicFilters()');
+  ui.run('comicShelfGenres=[{genre:"<标签>",name:"<标签>"}];comicShelfGenresSource="";state.genre="未知分类";renderComicFilters()');
   const html=ui.elements['comic-filters'].innerHTML;
   assert.match(html,/&lt;标签&gt;/);assert.doesNotMatch(html,/<标签>/);
   assert.doesNotMatch(html,/data-comic-genre="未知分类"/);
@@ -437,7 +516,7 @@ test('关键词搜索同时传分类，切分类取消旧请求并阻止迟到�
 
 test('下拉开关只更新面板不重启漫画搜索，分类随频道状态保存', () => {
   const ui=setup([],{filters:true});
-  ui.run('comicCategories=[];state.genre="冒险";state.q="作品";rememberComicPage();'+app.slice(app.indexOf('function toggleFilters(){'),app.indexOf("$('filter-toggle').addEventListener"))+';toggleFilters()');
+  ui.run('comicShelfGenres=[];comicShelfGenresSource="";state.genre="冒险";state.q="作品";rememberComicPage();'+app.slice(app.indexOf('function toggleFilters(){'),app.indexOf("$('filter-toggle').addEventListener"))+';toggleFilters()');
   assert.equal(ui.elements['comic-filters'].hidden,false);
   assert.equal(ui.calls.length,0);assert.equal(ui.timers.size,0);
   assert.equal(ui.run('comicChannelPage().genre'),'冒险');
@@ -460,15 +539,15 @@ test('详情异步补全会刷新题材标签并安全转义', async () => {
 });
 
 test('分类重绘及迟到分类响应保持键盘焦点，消失选项回退开关', async () => {
-  const ui=setup([{items:[{id:'冒险',name:'冒险',sources:['a']}],errors:[]}],{filters:true});
+  const ui=setup([{shelves:[{genre:'冒险',name:'冒险'}]}],{filters:true});
   const panel=ui.elements['comic-filters'], old={dataset:{comicGenre:'冒险'}}, replacement={dataset:{comicGenre:'冒险'},focus(options){assert.equal(options.preventScroll,true);ui.context.document.activeElement=this;}};
   panel.contains=element=>element===old||element===replacement;
   panel.querySelectorAll=()=>[replacement];
   ui.context.document.activeElement=old;
-  ui.run('comicCategories=[];filtersOpen=true;state.genre="冒险";renderComicFilters()');
+  ui.run('filtersOpen=true;state.genre="冒险";renderComicFilters()');
   assert.equal(ui.context.document.activeElement,replacement);
   ui.context.document.activeElement=old;
-  await ui.run('loadComicCategories()');
+  await ui.flush();
   assert.equal(ui.context.document.activeElement,replacement);
   const missing={dataset:{comicGenre:'已移除题材'}};
   ui.context.document.activeElement=missing;panel.contains=element=>element===missing;
@@ -478,11 +557,6 @@ test('分类重绘及迟到分类响应保持键盘焦点，消失选项回退�
   assert.equal(ui.context.document.activeElement,ui.elements['filter-toggle']);
 });
 
-const heroItems = [
-  { id: 'hero-a', title: '作品甲', poster: 'assets/comic-a.webp', author: '作者甲', sourceName: '来源甲' },
-  { id: 'hero-b', title: '作品乙', poster: 'assets/comic-b.webp' },
-];
-
 test('推荐和搜索均以24张同网格骨架铺满首批，固定频道横幅已移除', () => {
   const ui = setup([() => new Promise(() => {})]);
   ui.run('scheduleComicBrowse()');
@@ -491,7 +565,7 @@ test('推荐和搜索均以24张同网格骨架铺满首批，固定频道横幅
   assert.equal((ui.elements['comic-results'].innerHTML.match(/class="comic-loading-card"/g) || []).length, 24);
   const render = code.slice(code.indexOf('function renderComic(){'), code.indexOf('function loadComicSources(){'));
   assert.doesNotMatch(render, /media-hero-icon|lib\.tagline/);
-  assert.match(render, /id="comic-hero"/);
+  assert.doesNotMatch(render, /comic-spotlight|paintComicHero/);
 });
 
 test('漫画源列表异步返回只更新筛选内按钮，不重新初始化结果或推荐请求', async () => {
@@ -506,78 +580,49 @@ test('漫画源列表异步返回只更新筛选内按钮，不重新初始化�
   assert.equal(ui.timers.size, 1);
 });
 
-test('随机海报使用真实作品及名字，过滤默认图与不安全图片地址并转义', () => {
-  const ui = setup([], { hero: true });
-  ui.run(`paintComicHero(${JSON.stringify([
-    { id: 'default', title: '默认', poster: 'assets/reading-cover.svg' },
-    { id: 'unsafe', title: '危险', poster: 'javascript:alert(1)' },
-    { ...heroItems[0], title: '<测试> & "标题"' },
-  ])})`);
-  const html = ui.elements['comic-hero'].innerHTML;
-  assert.match(html, /data-movie="hero-a"/);
-  assert.match(html, /src="\/assets\/comic-a\.webp"/);
-  assert.match(html, /&lt;测试&gt; &amp; &quot;标题&quot;/);
-  assert.doesNotMatch(html, /javascript:|reading-cover\.svg/);
-  assert.equal(ui.elements['comic-hero-next'].disabled, true);
-  assert.match(html, /id="comic-hero-next"[^>]*disabled/);
-});
 
-test('渐进结果和翻页不重建已选横幅，换一部才选择不同作品', () => {
-  const ui = setup([], { hero: true });
-  ui.run(`paintComicHero(${JSON.stringify(heroItems.slice(0, 1))})`);
-  const host = ui.elements['comic-hero'];
-  let html = host.innerHTML, writes = 0;
-  Object.defineProperty(host, 'innerHTML', { get: () => html, set: value => { html = value; writes++; } });
-  ui.run(`paintComicHero(${JSON.stringify(heroItems)})`);
-  assert.equal(writes, 0);
-  assert.equal(ui.elements['comic-hero-next'].disabled, false);
-  ui.elements['comic-hero-next'].onclick();
-  assert.equal(writes, 1);
-  assert.match(host.innerHTML, /data-movie="hero-b"/);
-});
-
-test('横幅按来源与搜索词分别记忆，回到原视图不重新随机', () => {
-  const ui = setup([], { hero: true });
-  ui.run(`state.q=""; paintComicHero(${JSON.stringify(heroItems)})`);
-  const first = ui.elements['comic-hero'].innerHTML;
-  ui.run(`comicSourceId="source-b";paintComicHero(${JSON.stringify([{ ...heroItems[0], id: 'other' }])})`);
-  assert.match(ui.elements['comic-hero'].innerHTML, /data-movie="other"/);
-  ui.run(`comicSourceId="";state.q="词";paintComicHero(${JSON.stringify([{ ...heroItems[0], id: 'search' }])})`);
-  assert.match(ui.elements['comic-hero'].innerHTML, /data-movie="search"/);
-  ui.run(`state.q="";paintComicHero(${JSON.stringify(heroItems)})`);
-  assert.equal(ui.elements['comic-hero'].innerHTML, first);
-});
-
-test('海报加载失败自动换到其他真实海报，均失败时稳定回退不无限请求', () => {
-  const ui = setup([], { hero: true });
-  ui.run(`paintComicHero(${JSON.stringify(heroItems)})`);
-  ui.elements['comic-hero-poster'].onerror();
-  assert.doesNotMatch(ui.elements['comic-hero'].innerHTML, /暂时没有/);
-  ui.elements['comic-hero-poster'].onerror();
-  assert.match(ui.elements['comic-hero'].innerHTML, /暂时没有可展示的海报/);
-  assert.equal(ui.run('Array.from(comicHeroCache.values())[0].failed.size'), 2);
-});
-
-test('搜索结果可更新随机海报，旧关键词迟到响应不能污染横幅', async () => {
+test('旧关键词迟到响应不能覆盖新搜索结果', async () => {
   let resolve;
-  const ui = setup([() => new Promise(done => { resolve = done; }), { items: [heroItems[1]], pending: false }], { hero: true });
-  ui.run('scheduleComicSearch()'); await ui.flush();
+  const ui = setup([() => new Promise(done => { resolve = done; }), { items: [{id:'new-result'}], pending: false }]);
+  ui.run('state.q="旧词";scheduleComicSearch()'); await ui.flush();
   ui.run('state.q="新词";scheduleComicSearch()');await ui.flush();
-  const html = ui.elements['comic-hero'].innerHTML;
-  assert.match(html, /作品乙/);
-  resolve({ items: [heroItems[0]], pending: false });await ui.flush();
-  assert.equal(ui.elements['comic-hero'].innerHTML, html);
+  const html = ui.elements['comic-results'].innerHTML;
+  assert.match(html, /new-result/);
+  resolve({ items: [{id:'old-result'}], pending: false });await ui.flush();
+  assert.equal(ui.elements['comic-results'].innerHTML, html);
 });
 
-test('海报加载前后结构尺寸稳定，空列表不会无休止显示加载', async () => {
-  const ui = setup([{ ...browsePage([]), pending: false }], { hero: true });
-  ui.run('scheduleComicBrowse()');
-  assert.match(ui.elements['comic-hero'].className, /is-loading/);
-  await ui.tick();
-  assert.match(ui.elements['comic-hero'].className, /is-empty/);
-  assert.equal(ui.elements['comic-hero'].attributes['aria-busy'], 'false');
+test('移除旧hero代码与样式，保留普通卡片及骨架尺寸', async () => {
+  assert.doesNotMatch(code, /paintComicHero|comicHeroCache/);
   const css = await fs.readFile(new URL('../dist/media.css', import.meta.url), 'utf8');
   assert.match(css, /\.comic-result-grid \.movie-card,\.comic-result-grid \.comic-loading-card\{width:100%;min-width:0\}/);
   assert.match(css, /\.comic-result-grid \.poster-link,\.comic-loading-card>div\{width:100%;aspect-ratio:2\/3\}/);
-  assert.match(css, /height:clamp\(280px,24vw,390px\)/);
+  assert.doesNotMatch(css, /comic-featured|comic-spotlight/);
+});
+
+test('阅读详情点击直出：乐观挂载、悬停预取与直接打开（不再用视图过渡）', async () => {
+  assert.match(app, /hint=readingUI\.getWork\?readingUI\.getWork\(id\):null/);
+  assert.match(app, /detailHint=hint\?\{id,work:hint\}:null/);
+  assert.match(app, /hintWork&&readingUI\.isReading\(hintWork\)/);
+  assert.match(app, /detailMovie=hintWork;readingUI\.mountDetail\(hintWork\)/);
+  /* 视图过渡与详情封面同名会互相顶掉并拖慢打开，已改为直接打开 + 详情淡入。 */
+  assert.doesNotMatch(app, /startViewTransition/);
+  assert.doesNotMatch(app, /viewTransitionName/);
+  assert.match(app, /document\.addEventListener\('pointerover'/);
+  assert.match(app, /if\(work\)readingUI\.prefetchWork\(work\.id\)/);
+  const reading=await fs.readFile(new URL('../dist/reading.js', import.meta.url), 'utf8');
+  /* 预取改为共享 Promise：详情壳与来源列表等同一个请求，避免重复拉取打断自动选源。 */
+  assert.match(reading, /function prefetchWork\(id\)/);
+  assert.match(reading, /entry\.ready = Promise\.all\(\[/);
+  assert.match(reading, /const getWork = id => knownWorks\.get\(String\(id\)\) \|\| null/);
+  assert.match(reading, /prefetchValue\(prefetch, 'work'\)/);
+  assert.match(reading, /const prefetch = search \? null : prefetchEntry\(work\.id\)/);
+  assert.match(reading, /getWork, prefetchWork/);
+  /* 漫画与小说详情内嵌阅读：整章铺在详情页，来源与集数收起，点内容出现底部工具栏。 */
+  assert.match(reading, /inline: true/);
+  assert.match(reading, /reading-preview-inline/);
+  assert.match(reading, /detail-reader-toolbar/);
+  assert.match(reading, /if \(detail\.inline\) \{\n      \/\* 漫画详情内嵌阅读/);
+  const readingCss=await fs.readFile(new URL('../dist/reading.css', import.meta.url), 'utf8');
+  assert.match(readingCss, /\.reading-detail-cover img\{view-transition-name:none\}/);
 });

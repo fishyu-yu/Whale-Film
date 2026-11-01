@@ -23,43 +23,79 @@ export function optionDefaults(groups, category) {
     && (!Array.isArray(group.notShowWhen) || !group.notShowWhen.includes(category)))
     .map(group => group.default ?? optionValue(group.options?.[0]));
 }
-export function createComicCategories({ listSources, loadCategories, now = Date.now, ttl = 5 * 60 * 1000 } = {}) {
-  let cached = null, pending = null, generation = 0;
-  function clear() { generation++; cached = null; pending = null; }
-  async function get() {
-    const records = (await listSources()).filter(source => source.enabled !== false);
-    const fingerprint = JSON.stringify(records);
-    if (cached?.fingerprint === fingerprint && cached.expires > now()) return structuredClone(cached.result);
-    if (pending?.fingerprint === fingerprint) return structuredClone(await pending.promise);
+export function createComicCategories({ listSources, loadCategories, now = Date.now, ttl = 30 * 60 * 1000, failureTtl = 60 * 1000 } = {}) {
+  /* 按源分开缓存：只看一个源的分类就只等它自己，不必先把全部源抓一遍；
+     全部源里挂掉的那几个也不会再拖住首屏。 */
+  const store = new Map();
+  const pending = new Map();
+  let generation = 0;
+
+  function clear() { generation++; store.clear(); pending.clear(); }
+
+  const stampOf = record => record.updatedAt || 0;
+  const entryOf = record => {
+    const entry = store.get(record.id);
+    return entry && entry.stamp === stampOf(record) && entry.expires > now() ? entry : null;
+  };
+
+  function load(record) {
+    if (pending.has(record.id)) return pending.get(record.id);
     const version = generation;
     const promise = (async () => {
-      const items = new Map(), bySource = {}, errors = [];
-      let next = 0;
-      await Promise.all(Array.from({ length: Math.min(4, records.length) }, async () => {
-        while (next < records.length) {
-          const source = records[next++];
-          try {
-            const result = await loadCategories(source);
-            bySource[source.id] = result.filter(isComicGenreCategory);
-            if (result.errors?.length) errors.push(`${source.name}：部分动态分类暂不可用`);
-          }
-          catch { bySource[source.id] = []; errors.push(`${source.name}：分类暂不可用`); }
-        }
-      }));
-      for (const source of records) for (const category of bySource[source.id]) {
+      try {
+        const raw = await loadCategories(record);
+        if (version !== generation) return;
+        const list = Array.isArray(raw) ? raw : [];
+        store.set(record.id, { stamp: stampOf(record), expires: now() + ttl, raw: list, items: list.filter(isComicGenreCategory), error: '' });
+      } catch {
+        if (version !== generation) return;
+        store.set(record.id, { stamp: stampOf(record), expires: now() + failureTtl, raw: [], items: [], error: '分类暂不可用' });
+      } finally { pending.delete(record.id); }
+    })();
+    pending.set(record.id, promise);
+    return promise;
+  }
+
+  /* wait=0 表示必须全部读完（构建货架要完整）；wait>0 是等待上限，超时先用已有结果。 */
+  async function collect(records, { wait = 0 } = {}) {
+    const stale = records.filter(record => !entryOf(record));
+    if (stale.length) {
+      const loads = stale.map(load);
+      if (wait > 0) {
+        let timer;
+        await Promise.race([Promise.all(loads), new Promise(resolve => { timer = setTimeout(resolve, wait); timer.unref?.(); })]);
+        clearTimeout(timer);
+      } else await Promise.all(loads);
+    }
+    const items = new Map(), bySource = {}, rawBySource = {}, errors = [], ready = [];
+    for (const record of records) {
+      const entry = entryOf(record);
+      /* ready：已经读过分类的源（哪怕读失败）。没读到的源由调用方决定是先按推荐参与还是等。 */
+      if (entry) ready.push(record.id);
+      bySource[record.id] = entry ? entry.items : [];
+      rawBySource[record.id] = entry ? entry.raw : [];
+      if (entry?.error) errors.push(`${record.name}：${entry.error}`);
+      for (const category of bySource[record.id]) {
         const name = String(category.name || '').trim();
         if (!name) continue;
         if (!items.has(name)) items.set(name, { id: name, name, sources: [] });
         const item = items.get(name);
-        if (!item.sources.includes(source.id)) item.sources.push(source.id);
+        if (!item.sources.includes(record.id)) item.sources.push(record.id);
       }
-      const result = { items: [...items.values()], errors, bySource };
-      if (version === generation) cached = { fingerprint, expires: now() + ttl, result };
-      return result;
-    })();
-    pending = { fingerprint, promise };
-    try { return structuredClone(await promise); }
-    finally { if (pending?.promise === promise) pending = null; }
+    }
+    return { items: [...items.values()], errors, bySource, rawBySource, ready, loading: pending.size };
   }
-  return { get, clear };
+
+  const enabled = async () => (await listSources()).filter(source => source.enabled !== false);
+
+  async function get({ wait = 0 } = {}) { return collect(await enabled(), { wait }); }
+
+  /* 只关心指定源的分类（例如浏览某个源的全部作品）。 */
+  async function getFor(ids, { wait = 1200 } = {}) {
+    const wanted = new Set((Array.isArray(ids) ? ids : []).filter(Boolean));
+    const records = (await enabled()).filter(source => !wanted.size || wanted.has(source.id));
+    return collect(records, { wait });
+  }
+
+  return { get, getFor, clear };
 }

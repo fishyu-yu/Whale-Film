@@ -6,6 +6,8 @@ import {validateImageStorage} from './lib/images.mjs';
 import { db, dataDir, insertUser } from './lib/db.mjs';
 import { makePasswordRecord } from './lib/auth.mjs';
 import { handleApi, serveCatalogJson, json } from './lib/api.mjs';
+import { startComicShelfScheduler } from './lib/comic-shelves.mjs';
+import { warmNovelShelves } from './lib/reading-routes.mjs';
 import { serveStatic } from './lib/static.mjs';
 validateImageStorage();
 
@@ -31,7 +33,8 @@ const server = http.createServer((req, res) => {
   res.setHeader('X-Content-Type-Options','nosniff');
   res.setHeader('X-Frame-Options','DENY');
   res.setHeader('Referrer-Policy','strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  /* 站点不嵌入任何外链 frame，frame-src 只放行同源。 */
+  res.setHeader('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`);
   if(req.url.length>8192){json(res,414,{error:'请求地址过长'});return;}
   if(process.env.NODE_ENV==='production')res.setHeader('Strict-Transport-Security','max-age=31536000');
   let pathname;
@@ -83,6 +86,13 @@ server.listen(port, process.env.HOST||'0.0.0.0', () => {
   const addr = server.address();
   console.log(`Listening on http://0.0.0.0:${addr.port} (data dir: ${dataDir})`);
 });
+
+/* 漫画首页题材货架：每周一 04:00 抓取全部题材入库并即时切换，06:00 兜底重试。 */
+startComicShelfScheduler();
+
+/* 小说题材货架：源站一次搜索要 5–20 秒，启动 15 秒后在后台把前几个题材预抓进快照，
+   用户随后打开首页就是读库（毫秒级）。已有新鲜快照时这里几乎不产生请求。 */
+setTimeout(() => { void warmNovelShelves().catch(() => {}); }, 15000).unref?.();
 
 /* 优雅停机：停止接受新连接，等存量请求收尾后关闭数据库，避免 WAL 写入被硬切 */
 function shutdown(signal) {

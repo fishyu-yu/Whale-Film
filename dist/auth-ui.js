@@ -69,6 +69,7 @@ function buildUserMenu(btn) {
   const items = [];
   if (currentUser.role === 'admin') items.push({ icon: 'admin_panel_settings', label: '后台管理', run: () => { location.href = '/admin.html'; } });
   items.push(
+    { icon: 'history', label: '历史记录', run: () => { const media = location.pathname.split('/')[1]; location.href = '/' + (['movie','comic','novel'].includes(media) ? media : 'movie') + '/history'; } },
     { icon: 'lock_reset', label: '修改密码', run: () => dlg.showModal() },
     { icon: 'logout', label: '退出登录', danger: true, run: async () => { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); location.reload(); } }
   );

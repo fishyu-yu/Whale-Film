@@ -2,8 +2,8 @@
 $previewUrl = 'http://127.0.0.1:4321/'
 $previewScript = Join-Path $PSScriptRoot 'dist\server.js'
 try {
-    $existingPreview = Invoke-WebRequest -Uri $previewUrl -TimeoutSec 2
-    if ($existingPreview.Content.Contains('映集')) {
+    $existingPreview = Invoke-WebRequest -Uri $previewUrl -TimeoutSec 2 -UseBasicParsing
+    if ($existingPreview.Content -match '/app\.js\?v=') {
         Write-Output "预览已在运行：$previewUrl"
         exit 0
     }
@@ -27,8 +27,8 @@ $previewProcess = Start-Process -FilePath $nodeExecutable -ArgumentList $preview
 for ($attempt = 0; $attempt -lt 30; $attempt++) {
     Start-Sleep -Milliseconds 200
     try {
-        $previewResponse = Invoke-WebRequest -Uri $previewUrl -TimeoutSec 1
-        if ($previewResponse.StatusCode -eq 200 -and $previewResponse.Content.Contains('映集')) {
+        $previewResponse = Invoke-WebRequest -Uri $previewUrl -TimeoutSec 1 -UseBasicParsing
+        if ($previewResponse.StatusCode -eq 200 -and $previewResponse.Content -match '/app\.js\?v=') {
             Write-Output "预览已启动：$previewUrl（进程 $($previewProcess.Id)）"
             exit 0
         }

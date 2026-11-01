@@ -319,3 +319,39 @@ SOFTWARE.
 Copyright Google LLC, Apache License 2.0 (https://github.com/google/material-design-icons),
 taken from the material-icons npm package 1.13.12 (https://github.com/marella/material-icons).
 The Apache-2.0 text is reproduced in docs/THIRD_PARTY_LICENSES.md.
+
+### dsh-novel 声明式 JSONPath 子集
+
+- 上游： https://github.com/xrn1997/dsh-novel
+- 固定提交：7bb2d428a271f2ae02572ac403c3d27ae5a0c062；作者：xrn1997；Apache-2.0。
+- 移植 src/engine/jsonpath.ts、errors.ts 到 dist/lib/vendor/dsh-jsonpath.mjs、dsh-errors.mjs。
+- 修改：移除 TypeScript 类型及调整 ESM 路径；不安装 DSH，不移植 JS 沙箱或抓取服务。
+- 完整原始许可：[dsh-novel-LICENSE](dist/lib/vendor/dsh-novel-LICENSE)。固定提交根目录未提供 NOTICE。
+
+### Static application encoding — iconv-lite
+
+Version: 0.6.3; MIT; https://github.com/ashtuchkin/iconv-lite .
+Used by the static application's novel source adapter; unmodified npm package.
+
+```text
+Copyright (c) 2011 Alexander Shtuchkin
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```

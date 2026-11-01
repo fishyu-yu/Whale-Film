@@ -2,6 +2,8 @@
    用法：node --env-file=.local-postgres/app.env scripts/import-movies.mjs
    导入后执行 scripts/localize-images.mjs，把远端海报/背景图落到本地 assets，
    否则 images.metahub.space 不可达时首页轮播与货架会空白。
+   需要中文标题、简介和海报时，再执行 scripts/localize-movies-zh.mjs（豆瓣资料，
+   可按 IMDb id 精确匹配，幂等，已中文化的条目会自动跳过）。
    幂等：按 imdb id 覆盖写入。 */
 import { writeMovie } from '../dist/lib/db.mjs';
 

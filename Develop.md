@@ -566,3 +566,1140 @@
 - 验证：联网获取远端后，`main` 与 `origin/main` 同为 `e6ea2dd`，无分叉；15 个原始待提交文件的路径、常见凭据模式、大文件与冲突标记检查通过。使用本机 Node.js 24.22.1 执行 11 个原变动 JS/MJS 及新增修改的静态路由测试语法检查、47 份 Markdown 链接/锚点检查、`git diff --check` 均通过。初次扩展回归报告 159 项、157 通过、2 失败（同一过期版本断言造成子测试与父测试同时失败），不将此轮记作通过；修正后重跑漫画分类、分页、Venera 推荐、渐进搜索、前端筛选、来源检测、后台 UI、页面路由、HTTP 静态深链及虚拟列表共 10 个测试文件，159/159 通过、0 失败、0 跳过。
 - 未执行/风险：不执行已登记缺失阅读模块的全项目测试、历史 Next.js 检查、生产部署或浏览器视觉验收；源可用性及虚拟漫画状态持久化的既有边界仍见第 7 节。本轮不顺带修复上述历史问题。
 - 提交：本条记录时未提交、未推送；后续追加实际提交号与推送核验结果，不覆盖此前历史状态。
+
+### 2026-10-29 · 账号历史记录界面与阅读数据库持久化（实施记录）
+
+- 用户目标：增加历史记录，按账号保存在数据库中，沿用当前站点设计风格。
+- 前端实际更改：影视/漫画/小说使用现有导航及海报网格展示历史，新增最近访问说明区、账号/访客保存提示、空状态、访问时间和单条移除；账号菜单新增历史入口。影视打开详情自动调用已有账号历史接口，措辞由“已观看”改为“浏览过”，不声称提供播放。阅读详情加载后记录访问；历史列表纳入仅浏览作品，保留章节；清空按频道执行并保留收藏，失败不清本地镜像。跨窗口重新聚焦使阅读历史缓存失效；继续沿用深色、圆角、细边框及现有图标，不新增UI依赖。
+- 前端文件：`dist/app.js`、`dist/reading.js`、`dist/auth-ui.js`、`dist/index.html`、`dist/media.css`；新增 `test/history-ui.test.mjs`。
+- 后端实际更改（尚在最终验证）：新增迁移 `dist/migrations/009-reading-history.sql`，`reading_states.last_visited_at` 与虚拟作品恢复快照表；`dist/lib/reading-routes.mjs` 接入账号访问、移除、按频道清空及虚拟作品历史查询；`dist/lib/comic-sources.mjs` 接入虚拟作品/来源映射持久化与恢复；注册迁移、版本门槛及迁移输出升至9。最终数据库/重启结果另行追加，不将待验收写作已验证。
+- 已执行验证：历史前端、漫画UI、页面路由、虚拟网格4文件63/63通过；漫画分类/推荐分页/来源检查/渐进搜索/Venera推荐5文件79/79通过。前端脚本语法与差异空白检查通过。正确以仓库为检查根目录执行文档检查47份通过；首次在外层目录运行误包含参考副本与旧报告，产生88个断链，已改在仓库范围重跑，不修改无关材料。
+- HTTP/浏览器边界：三个历史深链均HTTP200且提供新历史说明结构；浏览器DOM已读取影视导航历史入口。截图显示面不可用，完整真实点击、登录态与手机/桌面视觉验收未完成；未将DOM/HTTP当作视觉验收。真实PG与迁移/重启结果待后续本轮补记。
+- 风险/提交：既有缺失阅读模块的全套测试未执行；访客阅读历史暂不自动导入账号，访客本地保存与账号数据库分离。本轮未提交、未推送，保留原有更改；外部来源可用性不由历史持久化保证。
+- 补充验证：缓存及后台UI另22项通过；额外两份目录测试首次因主会话未注入数据库环境在导入阶段失败（并非断言通过），交由已配置隔离PG的后端验证续跑。
+
+### 2026-10-29 · 账号历史数据库最终验证与本机启用
+
+- 后端最终结果：009使用 `last_visited_at` 独立存访问时间，对外为 `readingState.historyAt`；虚拟漫画交互快照保存到 `reading_virtual_works`，账号状态统一进入 `reading_states`，移除原虚拟账号内存Map路径。历史/收藏按账号及频道查询，最近访问不递增章节revision；阅读进度、单条清理和整频道清理统一账号事务锁，进度原子版本校验防过期写回；事务提交成功后才返回HTTP成功。历史书架虚拟海报重新签图片票据，不进行逐部远程元数据抓取。
+- 后端文件：`dist/lib/reading-routes.mjs`、`dist/lib/comic-sources.mjs`、`dist/lib/db.mjs`、`dist/lib/migrations.mjs`、`dist/migrate.mjs`、`dist/migrations/009-reading-history.sql`、`test/pg-fixture.mjs`、`test/reading-history.test.mjs`。测试夹具只提高建库会话超时至30秒，恢复原5秒，不改应用查询超时；无新依赖。
+- 实际验证：真实PostgreSQL历史集成1项及既有PostgreSQL6项，共7/7通过；覆盖账号隔离、浏览历史、保留收藏清进度、虚拟状态数据库写入/服务重启恢复、同版本并发仅一个成功以及清空与旧进度竞争。结合前端63项、漫画79项和缓存/后台22项，本轮上述专项累计171项通过（不含重复复跑），不代表全套通过。旧 `reading-service` 回归实际观察到独立chapter alignment及集成鉴权通过；排序用例期望目录接口自动向上游搜索，但当前仅查本地库返回空，随后并发身份用例90秒超时并产生fetch/undefined连锁错误。集成已观察1个子项通过、8个失败，父级未输出最终汇总且进程残留，已终止；不声称该旧套件完整结束，根因不是本轮expectedRevision或缺失模块。
+- 本机启用：实际应用库已运行009，核对schema版本9且仅有 `last_visited_at` 新列、无试验 `history_at` 列；只重载4321应用，由既有守护恢复，数据库进程保留。主端独立复核健康接口200、阅读历史未登录401、影视/漫画/小说历史深链200。
+- 未执行/风险：集成测试使用预置虚拟快照，未覆盖真实外部搜索自动生成快照到上游章节/图片的完整网络链路；真实浏览器已读到影视与小说历史导航和小说清空/空状态入口，但截图显示面不可用且点击超时，未完成手机桌面视觉及真实登录全流程验收。访客阅读历史不自动导入账号；外部来源停用或故障时历史可留存但不保证可继续读取正文。
+- 追加目录回归：注入隔离PG后重跑 `catalog-filters` 8/8通过、`catalog-optimization` 6/7通过，合计14/15。唯一失败为后者第65行预期schema版本11，当前迁移注册及实际库为9（9 !== 11）；该断言不是本任务修改，存在并行数据库版本预期冲突，未擅改其他会话文件。上述专项合计185项通过、另有1项明确失败；旧阅读测试失败/超时另计，不宣称全套通过。
+- 提交：本轮未提交、未推送。并行会话出现的 `dist/admin.html`、`dist/admin.js`、`dist/lib/comic-source-checks.mjs` 等更改未由本任务实施，不覆盖、不归入本次历史功能。
+
+### 2026-10-29—30 · 漫画源全选批量启停、结果直接操作与真正多线程检测
+
+- 用户目标：源列表支持全选并一键开启/关闭；一键测试结果可直接启停；提升全源检测速度。
+- 前端：列表新增逐项选择、全选/取消、半选、反选、已选数量与启用/关闭所选；结果弹窗新增全部结果（可用/部分可用/失败、当前启停、耗时和原因）、逐行开关、结果全选/反选及批量启停、一键启用可用源/关闭不可用源。保留独立去重及删除确认。增加请求锁、失败保留状态、单源测试防重复；列表写入成功后使旧报告失效，迟到启动/轮询响应不可恢复旧报告。更新后台脚本/样式版本标记，无新依赖。
+- 后端：新增管理员批量启停接口，严格验证布尔及非空唯一有效 ID，整批一次持久化，排队执行时再次检查配置签名，冲突409、写入失败不污染状态；旧单源接口复用批量逻辑。报告新增 enable-available/enable-selected/disable-selected，验证报告范围并同步结果状态，支持批量与选择动作反复交替。
+- 性能：原4路主线程异步探测改为默认8路、代码配置上限16的真实 Node worker_threads 调度池；单源与全源共享槽位，每任务独立运行时，18秒超时终止线程并确认退出后释放槽位。包括停用源，重复启动复用进行中任务，空闲不保留常驻线程；不改前台阅读运行时。每源有线程启动开销，不声称真实外网固定倍数提速。
+- 涉及文件：`dist/admin.html`、`dist/admin.js`、`dist/auth.css`、`dist/lib/comic-sources.mjs`、`dist/lib/reading-routes.mjs`、`dist/lib/comic-source-checks.mjs`；新增 `dist/lib/comic-source-probe-pool.mjs`、`dist/lib/comic-source-probe-worker.mjs`；扩展 `test/comic-source-admin-ui.test.mjs`、`test/comic-source-checks.test.mjs`，新增 `test/comic-source-probe-pool.test.mjs`。保留同文件中的并行账号历史修改，不将其归为本轮功能。
+- 2026-10-30实际验证：Node 24.22.1运行上述3份源管理专项67/67通过，另 comic-search-jobs/comic-browse-pages/comic-categories/venera-browse 4份兼容55/55通过，共122项（不计重复复跑）；覆盖真实线程并行/限流、同步死循环隔离、超时终止及队列恢复、原子保存、权限、全选反选、交替启停、晚响应和失败恢复。脚本语法及 git diff --check通过。
+- 本机启用：续接时无运行中的预览应用，使用Node24启动既有preview-daemon；等待PG恢复期间迁移前9次失败，第10次成功，随后web启动。HTTP复核健康200、后台页面200、未登录批量接口403。没有调用授权写接口改变真实源配置。
+- 未执行/风险：未用真实外网源做批量性能基准或完整章节图片验证；浏览器无管理员登录会话，未完成登录后真实点击及手机/桌面视觉验收；本轮不宣称全套测试通过。检测仍只验证推荐/搜索列表，部分可用不保证章节图片正常。
+- 提交状态：未提交、未推送；保留既有及并行会话改动。
+- 收尾文档检查：首次命令在外层工作区以相对脚本路径执行，未找到脚本；改在实际仓库范围执行后47份Markdown全部通过。未修改无关文档或检查脚本。
+
+### 2026-10-30 · 漫画首页按题材随机抽样与完整列表分流
+
+- 用户目标：漫画首页展示每个分类的部分随机作品，搜索页展示全部作品。
+- 实际变化：首页从真实题材分类生成横向货架，每类从来源首批最多24部候选中随机展示最多6部；同一缓存期内样本保持稳定，按来源独立缓存。分类最多3路并发，跟进首批渐进轮询但不自动翻后续页；切页取消旧请求，提供加载、空态、错误及重试。保留已有随机横幅。
+- 完整列表：每个题材的“查看全部”带题材/来源进入分类页；空关键词搜索/分类页显示“全部漫画”，沿用24部一页、触底续载、去重和重试，不受首页6部样本限制。面板键加入view，避免首页与完整列表复用错误DOM；首页缓存不污染完整分页缓存。
+- 涉及文件：`dist/app.js`；新增 `test/comic-home.test.mjs`。未修改后端、数据库、依赖和CSS，保留既有及其他会话未提交改动。
+- 实际验证：主代理运行漫画首页、搜索UI、浏览分页、分类、渐进搜索任务、Venera浏览、页面路由和静态路由8份测试，120/120通过；主代理另复核脚本语法及git diff --check通过。文档检查首次在外层工作区执行误扫参考副本，报告88处历史断链；限定实际仓库后47份Markdown检查通过，未修改历史报告。
+- 未执行/边界：未完成真实浏览器视觉或真实外部源联调；随机只覆盖来源当前首批候选，不声称全站均匀抽样。“全部漫画”指当前来源接口可浏览的分页列表，不保证上游全站目录；关键词搜索原有每源20部/合计60部及首搜索页限制未改，本次不声称已提供关键词搜索全结果分页。
+- 提交状态：未提交、未推送。
+
+### 2026-10-30 · 漫画首页分类加载闪烁修复（进行中）
+
+- 用户反馈：首页持续闪烁，并追加每个分类展示10个要求。
+- 已定位原因：每个分类渐进响应都重写全部货架innerHTML，已显示卡片、图片和入场动画反复重建。
+- 当前实施：改为稳定货架与增量追加已有列表，独立更新状态区，不重建其他分类；新增节点保留回归测试中。`dist/index.html`已更新app.js版本标记，本机HTTP确认漫画页及新脚本均200且已提供稳定渲染代码。
+- 阶段验证：稳定DOM修复完成后，主代理运行首页、搜索UI、静态路由3份测试62/62通过，新增断言覆盖其他分类返回/相同pending/增量到达保留已有卡片、横向滚动位置及横幅稳定。
+- 最终完成：每类样本由6部调整为最多10部，不足10部显示实际数量；测试改为验证5分类50部及渐进追加至10部。主代理最终复跑上述3份测试62/62通过，脚本语法及git diff --check通过。涉及`dist/app.js`、`dist/index.html`、`test/comic-home.test.mjs`及本开发记录。状态区单独更新，已有卡片只追加不替换，相同快照不写DOM。
+- 未执行/风险：未完成真实浏览器视觉与真实上游源全流程验收；页面中已运行的旧脚本需要刷新才能使用新版本。每类10部仍从来源首批候选取样，不是全站均匀抽样。未提交、未推送，保留已有及并行修改。
+- 本轮实施完成，以上进行中阶段已结束。
+
+### 2026-10-30 · 漫画首页个人货架、随机十部与持续左移
+
+- 用户要求演进：先要求主视觉对齐影视、收藏历史改首页货架并移除四项胶囊；随后明确取消大海报，改点击换批的10部随机推荐；再反馈搜索框遮挡，要求这10部持续向左移动。最终以随机推荐货架方案为准，之前同级大海报试验已移除，不作为最终功能。
+- 实际变化：漫画首页顶部“随机推荐”横排最多10部，首次选取后不随分类响应自动换内容，用户点击“换一批”才重新抽样，优先未出现作品；来源隔离、去重、有限首批取数及重试。保留每题材10部和增量DOM防闪烁，搜索完整浏览分页不变。
+- 首页个人区：随机推荐后展示真实历史记录、我的收藏横向货架，保留查看全部原路由，独立加载错误与重试；阅读/收藏变化刷新个人区，账号owner和迟到响应检查防止缓存串号。漫画四项阅读胶囊隐藏，小说导航和影视行为保留。
+- 顶部和移动：移除大海报及零顶部padding遗留，按照固定页头高度、手机最小88px及安全区预留空间；随机卡片利用transform以约28px/s持续向左循环，不克隆额外作品节点，不自动换作品。提供暂停/继续，悬停、焦点、触摸拖动、页面后台暂停，减少动态效果模式静止可横向浏览；离页销毁动画/监听/ResizeObserver，换批重新初始化不重复注册。内容不足形成循环时保持静态，不硬挤十列。
+- 涉及文件：`dist/app.js`、`dist/index.html`、`dist/media.css`、`dist/reading.js`及漫画首页/搜索UI/历史/路由相关测试。入口JS和CSS版本更新为comic-random-motion，无新增依赖、无数据库变更。
+- 实际验证：主代理最终运行comic-home、comic-search-ui、history-ui、page-router四份专项74/74通过，app.js语法及git diff --check通过。代理报告更广专项137/137通过，本记录不与74项重复累加。此前真实浏览器访客DOM已确认导航移除、历史收藏查看全部存在；最终持续移动版本尚未完成真实浏览器视觉、点击拖动和手机验收，不声称已验收。
+- 风险/边界：推荐候选来自已加载题材及源首批，不是全站均匀随机；候选不足显示实际数量，有限池换批可能重复。关键词搜索旧有数量和首搜索页限制仍未改。访客/真实登录收藏往返、真实上游连续加载及宽屏动画效果需进一步验收。
+- 提交：未提交、未推送；保留既有与并行改动。
+
+### 2026-10-30 · 首页题材仅展示真实作品、静默失败与有界游标恢复
+
+- 实际变化：`dist/app.js` 删除首页“题材推荐”和“按题材发现漫画/查看全部漫画”重复总标题，不再渲染题材加载说明、空占位、错误文字及重试按钮。题材 section 初始 hidden，无作品时无论加载、空结果、失败或八轮耗尽均保持 hidden；分类容器无作品时也 hidden，不留外层货架空间。有作品后才显示真实分类标题、查看全部及最多10部，后续失败保留原 section、卡片节点和滚动位置，不显示异常。
+- 随机推荐：首页随机区无作品时隐藏，有作品即使后续失败也保留原批次与节点，不显示原始异常或重试块。题材和随机各自遇到携带游标的410时，后台清游标重新请求首批，每个缓存条目/分类至多恢复一次，不重置八轮成功响应预算；第二次过期停止，无无限重试。不改后端及全局 request，不隐藏搜索/完整列表或个人历史收藏的原有错误、空态和重试。
+- 保留：随机10部持续左移、暂停/换批、顶部安全间距、个人货架、源隔离及稳定增量DOM逻辑。`dist/index.html` 入口JS版本更新为 `20261030comic-home-content-only`；未修改CSS、后端、数据库、来源配置或依赖。
+- 涉及文件：`dist/app.js`、`dist/index.html`、`test/comic-home.test.mjs`、本文件，以及仓库外 `.workbuddy/memory/2026-10-30.md`（仅追加）。读取约束后在既有未提交工作上增量修改，不覆盖其他会话修改。
+- 实际验证：Node 22.22.2最终运行 comic-home、comic-search-ui、history-ui、page-router、page-static-routes 五份定向测试，84/84通过、0失败、0跳过（首轮83/83通过，补充八轮无作品隐藏用例后复跑84项，不重复累计）。覆盖无总标题/截图异常、加载/失败/空分类hidden、有作品显示、失败节点与滚动保留、410恢复成功/第二次过期停止、随机稳定批次与移动生命周期、个人错误及访客空态保留、完整分页与源隔离。app.js及首页测试语法检查通过。
+- 未验收/风险：未执行全套测试、真实浏览器桌面/手机视觉、真实外部来源游标过期联调或生产部署；DOM模拟与静态路由通过不代表真实视觉验收。首页故障按要求静默，不再提供该区手动重试；刷新或新缓存周期可重新加载。真实来源可用性及全站均匀随机不在本次保证范围。
+- 提交：未提交、未推送；最终文档与差异检查结果另行追加。
+- 收尾核验：限定实际仓库运行文档检查，47份Markdown全部通过；`git diff --check`通过。最终状态仍保留全部既有修改和未跟踪文件；本轮没有执行git add、commit、push或重载服务。
+
+### 2026-10-30 · 手机货架占位高度与漫画频道换行修复
+
+- 依据：已读AGENTS.md与开发记录尾部，查看用户三张手机截图；调查dist/app.js的movieCard（阅读作品委托readingUI.card）、reading.js卡片HTML及app/catalog/cinema/media.css。横向货架卡片继承app.css的content-visibility:auto/contain-intrinsic-size:auto 380px，屏外卡片占位参与flex横向整排高度，默认stretch又拉伸可见卡片；catalog.css另给首页section 380px跳过渲染占位。静态代码与截图相符，未声称已在真机测得该因果。长作者/摘要主项缺少min-width:0及ellipsis，频道span可收缩折行。
+- 实际修复：dist/cinema.css仅对poster-row卡片取消渲染跳过与固有占位，align-items:flex-start；首页home-shelves下section同样取消占位，不指定固定高度、不改2/3海报比例。影视货架meta单行溢出省略并保留年份，排除reading-card。dist/reading.js仅给漫画meta增加comic-card-meta；dist/media.css针对该类设置主项flex:1 1 0/min-width:0/ellipsis/nowrap，末尾频道flex:0 0 auto/nowrap，删除随机货架已被通用规则覆盖的重复声明。小说卡片结构与专用规则、detail、virtual-grid及其JS估高未改。
+- 保留：全部既有及未跟踪改动、随机最多10部持续左移/暂停/换批、分类增量DOM防闪烁、历史收藏行为。无新依赖、无数据库/后端/来源配置更改。index.html实际cinema.css、media.css及app.js版本更新为20261030shelf-natural-height；app.js的reading.js依赖独立加20261030comic-card-meta版本，避免旧依赖缓存。
+- 回归：扩展现有test/comic-home.test.mjs验证横向卡片和section无固有占位、顶端对齐、无固定高度、2/3海报与虚拟网格原规则保留及资源版本；扩展test/history-ui.test.mjs执行真实readingUI.card，覆盖长作者转义、漫画独立meta、小说原结构及标签收缩/单行规则。属于静态CSS与模拟DOM/卡片HTML覆盖，不是浏览器尺寸测量。
+- 实际验证：Node22.22.2运行comic-home、comic-search-ui、history-ui、page-router、page-static-routes、virtual-grid六份专项96/96通过、0失败、0跳过；app.js、reading.js及两份变动测试node --check通过，git diff --check通过。最终追加日志后文档检查结果另补。
+- 风险/未验收：未完成真实浏览器手机/桌面视觉、真机横向滚动后高度测量或外部来源联调，未运行全套测试；取消首页货架渲染跳过增加屏外布局工作，保留图片lazy及虚拟结果网格以控制影响。未新增设计、文件报告或重载服务。
+- 提交状态：未提交、未推送，未执行git add；留待主代理复核。外层.workbuddy/memory/2026-10-30.md仅追加实际变化和验证边界。
+- 收尾：限定实际仓库执行check-docs，47份Markdown通过；最终git diff --check通过。
+
+### 2026-10-30 · 影视隐藏底部胶囊并统一首页历史货架
+
+- 用户目标：去掉影视页“发现/全部作品/历史记录”reading-navigation胶囊，将历史像漫画一样放在首页主视觉下、分类货架前，保留查看全部与历史管理。
+- 调查与实际变化：已读AGENTS.md、Develop.md尾部并检查当前未提交差异。影视原有renderShelves已将historyMovies置于分类前，但空记录整架隐藏且依赖homeData返回；本轮复用原货架，统一始终展示“历史记录”、原有横向poster-row和/movie/history查看全部，空时显示“还没有浏览记录。”，分类数据未返回时仍展示历史区。所有影视view在render影视分支隐藏reading-navigation；漫画与小说/音乐分支保持原逻辑，不删除共享导航DOM、页脚、分类路径或搜索列表。
+- 历史更新修复：loadHistoryCards在watched空时先清historyMovies再返回，避免saveMirror将historyLoadedKey重置为空后命中缓存导致旧卡片在移除末条/清空后残留。继续沿用账号/api/watched、访客本地记录、已有lookup、quiet访问刷新以及storage/focus同步；无新增后端、数据库、依赖或来源配置。历史深链的清空及单条移除不变，漫画随机运动/每类10部与既有自然高度修复保留。
+- 涉及文件：dist/app.js、dist/index.html（仅app.js缓存版本更新为20261030movie-history-shelf）、test/history-ui.test.mjs、本Develop.md及仓库外.workbuddy/memory/2026-10-30.md；全部在现有未提交内容上增量修改，不覆盖原改动。
+- 实际验证：Node22.22.2运行comic-home、comic-search-ui、history-ui、page-router、page-static-routes、virtual-grid六份定向测试，101/101通过、0失败；新增模拟执行影视各view和其他频道导航、主视觉后分类前/无分类响应/空态/查看全部、账号访客访问/移除末条/清空刷新及跨窗口接线回归。app.js及history-ui.test.mjs语法检查、git diff --check通过；最终文档检查另补。
+- 未验收/风险：未执行全套测试、真实浏览器手机桌面视觉、真实账号接口写入/跨窗口交互或生产部署；账号写入测试使用模拟响应，不能当作真实数据库联调验收。历史lookup失败仍沿用现有同步提示，本轮未新增独立历史加载错误UI。不重载服务、不操作真实账号数据，留主端复核。
+- 提交状态：未提交、未推送，未执行git add；保留全部既有修改和未跟踪文件。
+- 收尾验证：限定实际仓库运行check-docs，47份Markdown通过；git diff --check通过。
+
+### 2026-10-30 · 小说源选型与 Legado 规则引擎骨架
+
+- 用户目标：小说频道能否像漫画一样由源驱动；在比较后询问「Legado 用这个怎么样」「用什么开源的好」。
+- 选型结论：采用 **Legado（阅读 3.0）书源 JSON 作为对外规则格式**，自研 clean-room 解释器；不引入现成引擎。原因是项目为专有软件，`docs/LICENSE_COMPLIANCE.md` 已明确拒绝 GPL-3.0 与 AGPL-3.0（连独立容器也不假定可免责）：`hectorqin/reader` 为 AGPL-3.0、`aooiuu/any-reader`（含 `@any-reader/core`）为 GPL-3.0、`gedoor/legado` 为 GPL-3.0，均不可嵌入；`lvshp/ReadCLI` 为 Apache-2.0，但它是 Go CLI，只能作为兼容范围与行为参考（若移植需署名并标注修改），不能直接当 Node 库。做法与当年自研 Venera 运行时一致：只读公开规则文档，不复用其源码。
+- 实际变化：新增 `dist/lib/legado-rules.mjs`（约 380 行），实现 Legado 规则求值子集：默认链式语法（`class.`/`id.`/`tag.`/`text.`）、`@css:`、XPath 子集（`//`、`[]` 属性/序号/`last()`/`contains`、`/text()`、`/@attr`）、JSONPath 子集（`.key`、`..key`、`[*]`、`[n]`）、`##正则##替换`、`!n` 索引、`||` 候选、`@text/@html/@href/@src/@content` 提取、`{{ }}` 受限模板（`baseUrl`/`page`/`key`/`java.encodeURI` 等，`node:vm` 50ms 超时）、`url,{JSON}` 请求选项拆分。不支持 `@js:` 全功能、加密签名、登录态、webView，遇到时抛 `LegadoRuleError` 或返回空，不伪造结果。
+- 涉及文件：仅新增 `dist/lib/legado-rules.mjs` 与本记录；未改 `reading-providers.mjs`、`reading-routes.mjs`、后台、前台、数据库或依赖，未接入任何路由。仓库外 `.workbuddy/memory/2026-10-30.md` 追加同一条。
+- 实际验证：Node 22.22.2 冒烟脚本覆盖链式列表/文本/`@href` 绝对化、`@html`、XPath 序号、`@css` + `##` 清洗、JSONPath、`{{}}` 编码，输出符合预期。**未编写正式测试文件，未运行 test/ 下任何测试，未连接真实书源联调**；此前发现 `test/reading-providers.test.mjs` 引用不存在的 `dist/lib/reading-net.mjs`、`reading-sfacg-source.test.mjs` 引用缺失模块，且 `any-reader` 引擎只有校验没有执行分支（保存后必然报「需要在服务端启用解析依赖」），旧阅读测试成绩不能视为当前有效。
+- 风险/边界：规则覆盖率取决于具体书源，普通 HTML/JSON 源可用，重 JS/加密源会失败；`fetchReadingBytes` 目前只支持 GET，Legado 的 POST 搜索需在接入时扩展并保持内网拦截；正文分页、`nextTocUrl`、`{{bookUrl}}` 目录跳转尚未实现。下一步才是 `legado-source` 适配器、`reading-providers` 的 `legado` 引擎、后台「小说源」页与前台全源搜索，本轮均未开始。
+- 提交状态：未提交、未推送，未执行 `git add`。
+
+#### 2026-10-30 · 补充调研：可用的 Legado 兼容开源实现
+
+- 新增候选：`xrn1997/dsh-novel`（npm `@xrn1997/dsh-novel` 0.8.2，Apache-2.0，TypeScript）。它是 DeepSeek Harness 插件，但 `src/engine/` 26 个文件仅依赖 cheerio、domhandler、node:vm，实现了 Legado 规则全语义（`||`/`&&`/`%%`、AllInOne、`##` 净化、XPath/JSONPath、`{{}}`、`@put/@get`、`@js:` 沙箱、多请求目录、正文分页等），并附 `tests/legado-coverage/matrix.ts` 逐条能力矩阵与 537 源审计记录。限制：仓库 2026-09 新建、1 star、单一维护者；发布包为 DSH 宿主 bundle，顶层依赖 `@deepseek-ai/dsh-tools`/`schemastery`/React/playwright-core，不能直接 import；源码为 TS，与本项目 `dist/` 纯 ESM 无构建的约定冲突。
+- 其他核对：`lvshp/ReadCLI`（Apache-2.0，Go CLI，37 star，2026-10 活跃）兼容清单可作行为对照；`aminaqvq/legado-source-toolkit`（MIT，TS）只做书源清洗/校验/去重，不执行规则；`Yii-An/Scripting-Scripts`（MIT）是 Scripting App 脚本，规则模型为 UniversalRule，非通用库。排除：`hectorqin/reader` AGPL-3.0、`aooiuu/any-reader` GPL-3.0、`freeok/so-novel` AGPL-3.0、`gedoor/legado` GPL-3.0、`wip3l/harmony-book-source-engine` GPL-3.0、`821938089/LegadoParser` 无许可证且 2022 停更。
+- 结论不变但补充：当前没有"许可证宽松 + 可独立嵌入 Node + 成熟"的 Legado 引擎。可行路线是自研 JS 子集，并以 dsh-novel 的能力矩阵作为验收清单；确需高覆盖时再定点移植其 `src/engine` 单个文件（Apache-2.0，需保留许可证、署名并标注修改）。
+- 本轮为调研，无代码改动，未运行测试，未提交。
+
+### 2026-10-30 · dsh-novel 声明式 Legado 最小接入（实际执行）
+
+- 开始前读取 AGENTS.md 与本日志668行起；核对现有dirty清单。前轮残留为未接线 dist/lib/legado-rules.mjs，本轮不修改、不导入该vm骨架；保留reading-routes、db、admin、app、comic等原有改动。
+- 上游检查：本机临时目录只有0.8.2发布包，无源码git检出。GitHub克隆TLS失败、完整tarball下载超时；通过API固定提交 7bb2d428a271f2ae02572ac403c3d27ae5a0c062，按该提交定点获取并审阅 src/engine/jsonpath.ts、errors.ts、LICENSE及tree。只移植JSONPath与错误模块，移除TS类型、调整ESM路径并标明修改；完整许可保存 dist/lib/vendor/dsh-novel-LICENSE，根目录无NOTICE。未安装DSH或新依赖。
+- 实际代码：新增 dist/lib/legado-source.mjs、legado-worker.mjs、legado-net.mjs；支持单个Legado JSON导入、简单CSS/JSONPath、GET搜索key/page替换、可选作品页tocUrl、目录及纯文本正文；reading-providers新增legado小说引擎及搜索/目录/正文执行分支。reading-routes仅增加导入与现有管理员POST的body.legado支持，沿用现有PG存储与阅读条目链路；未增加数据库迁移或后台UI。
+- 入口：管理员 POST /api/admin/reading/sources，正文 {legado: 单个书源对象或JSON字符串}；也可通过source.engine=legado、source.config.rule保存。新增 scripts/legado-check.mjs，node scripts/legado-check.mjs <书源.json> 默认离线校验，追加搜索词才尝试公开来源的首项搜索/目录/首章；不写PG。probe只返回validationOnly，不伪称联网成功。
+- 安全：拒绝JS、webView、登录、请求头/凭据、POST、XPath/正则/变量/分页等未实现能力，不执行源代码。worker只处理声明式数据，限制4线程、48MiB老生代/8MiB新生代/2MiB栈及2秒超时并终止；不是任意JS安全沙箱。网络独立于旧fetchReadingBytes：同源标准HTTP(S)、拒绝私网/保留网段/全部IPv6、检查全部DNS结果并将连接lookup钉扎到已检查IP；跳转每跳重新解析校验，最多3次跳转，整请求10秒，正文2MiB，不携带认证/Cookie。
+- 验证：Node22.22.2运行 test/legado-source.test.mjs 最终9/9通过，包含CLI实际子进程、原创HTML/JSON完整adapter链路、provider分支内网拒绝、混合DNS、IP钉扎、重绑定、跨源/私网重定向、循环跳转、超大响应及worker超时。内容仅原创fixture；没有抓取盗版源。HTTP成功/重定向通过依赖注入传输契约验证，本机HTTP fixture确认网络拦截且0命中；未宣称真实外网阅读成功。
+- 检查：本轮10个JS模块node --check通过；git diff --check通过；generate-notices --vendored-only执行，维护生成器避免今后丢失移植署名；docs/DEPENDENCIES.md与THIRD_PARTY_NOTICES.md已更新；check-docs检查47个Markdown通过。
+- 未完成/风险：环境无TEST_DATABASE_URL/DATABASE_URL，未做管理员认证导入+PG持久化HTTP端到端、真实公开站联网阅读或浏览器验收；没有小说源后台UI、全源搜索首页、封面代理、正文/目录分页、POST/编码扩展，目录最多1000章/搜索最多50项且hasMore恒false，不承诺完整Legado兼容。原有 reading-providers.test.mjs 实跑失败：缺失dist/lib/reading-net.mjs，为开工前已记载旧问题，未用兼容空壳掩盖；未跑全量lint/typecheck/e2e。静态运行声明Node>=24，本轮执行器为22，部署目标仍需回归。
+- 提交状态：未提交、未推送，未git add。
+
+### 2026-10-30 · 小说频道沿用漫画布局并接通书源导入
+
+- 用户目标：小说要像漫画一样「导入一个源就能搜到并阅读」，随后明确要求「布局和漫画那样子就可以」。本轮在上一节后端最小接入之上补齐后台与前台入口，未更换小说阅读器与账号体系。
+- 后台（新增）：`dist/admin.html` 增加「小说源」标签、`#tab-novel-sources` 面板（说明、刷新、导入按钮、列表容器）、`#novel-source-dialog` 导入弹窗（粘贴 JSON 或选择 .json/.txt 文件）。`dist/admin.js` 增加 `loadNovelSourcesAdmin/renderNovelSources/openNovelSourceDialog/testNovelSource/toggleNovelSource/deleteNovelSource`、DELETE 请求工具 `apiDelete`，列表按 `kind==='novel'` 过滤，支持校验规则、启停、删除；标签哈希白名单与首屏加载同步加入 `novel-sources`。样式复用漫画源已有表格、按钮、弹窗与 `filter-chip`，未新增 CSS。
+- 前台（新增）：`dist/app.js` 小说频道加入漫画同款来源筛选与卡片网格。`renderMediaFilters()` 在小说下增加「来源」行（`data-novel-source`，含「全部源」），来源列表取 `GET /api/novel/sources`，60 秒过期重取；筛选状态写入 URL `source` 参数并在 `navigatePage`／路由恢复时同步，切换频道时清理不属于小说的来源。`loadLibrary()` 在「小说 + 有关键词」时改为调用 `GET /api/novel/search?q=&source=`，一次跨源检索后按原有虚拟网格分页渲染，搜索失败或来源停用时回落到原错误／空态；无关键词时仍走 `/api/reading/catalog`，并把 `source` 作为筛选参数传给作品库。资源版本更新为 `app.js?v=20261030novel-source-search`、`admin.js?v=20261030novel-sources`。
+- 后端（调整）：`GET /api/novel/search` 由「每源各建一个作品」改为按「书名 + 作者」合并成同一作品（`novel-<hash>`），同书不同源共用一个作品、各自保留 `reading_entries`，详情页因此可以像漫画一样换源；返回项附带 `sourceNames` 与合并后的 `sourceCount`。`GET /api/reading/catalog` 增加可选 `source` 过滤（`EXISTS` 子查询），来源计数改为按 `kind` 统计，避免小说页把漫画源算进来。管理员 `POST /api/admin/reading/sources` 对 Legado 书源用 `bookSourceUrl` 生成稳定 id，同一地址重复导入为更新而非新增副本。
+- 涉及文件：`dist/admin.html`、`dist/admin.js`、`dist/app.js`、`dist/index.html`、`dist/lib/reading-routes.mjs`、新增 `test/novel-source-ui.test.mjs`、本记录及仓库外 `.workbuddy/memory/2026-10-30.md`。沿用上一节新增的 `dist/lib/legado-source.mjs`、`legado-net.mjs`、`legado-worker.mjs`、`vendor/dsh-*`（上游固定提交 `7bb2d428a271f2ae02572ac403c3d27ae5a0c062`，Apache-2.0，已保留许可与修改声明）。未改数据库结构、未加新依赖、未改漫画源逻辑。
+- 实际验证：Node 22.22.2 运行 `legado-source`、`novel-source-ui`、`comic-source-admin-ui`、`comic-search-ui`、`comic-home`、`history-ui` 六份定向测试 **122/122 通过、0 失败**（其中新增小说源后台/前台 7 项：面板与弹窗存在、列表只显示小说源、导入提交 `{legado}` 并刷新、失败在弹窗报错、启停与删除及取消删除、小说搜索接线顺序、同书合并与按类型计数）。修改的 `app.js`、`admin.js`、`reading-routes.mjs` 等 7 个脚本 `node --check` 通过。重载本机 4321 预览服务后实测：`/api/novel/sources` 200 `{items:[]}`、`/api/novel/search?q=测试` 200 且返回「尚未配置可用的小说来源」、`/api/reading/catalog?kind=novel&source=missing` 200、`/api/comic/sources` 200；未登录 `POST /api/admin/reading/sources` 仍为 403，管理接口未被公开。
+- 未执行/风险：**没有导入任何真实书源**，因此未验证真实外网「导入→搜索→目录→正文」链路，也未用管理员会话验证导入写库后前台读取；原因是本轮不引入未经授权的书源内容，且不擅自登录他人管理员账号。未做浏览器视觉验收（手机/桌面）与点击流程验证，未跑全量测试、lint、typecheck、e2e。规则仍只支持声明式子集：JS、登录、WebView、POST、请求头、加密与分页书源会在导入时明确拒绝；搜索每源上限 50 条、`hasMore` 恒 false；小说封面尚未代理，卡片使用本地占位图；同一书名+作者可能把不同版本合并，属已知简化。
+- 补充回归：另运行 `page-router`、`page-static-routes`、`virtual-grid` 三份 24/24 通过；`git diff --check` 无空白问题；`node scripts/check-docs.mjs` 检查 47 份 Markdown 通过。合计本轮定向测试 146 项通过、0 失败（122 项阅读相关 + 24 项路由/网格）。
+- 提交状态：未提交、未推送，未 `git add`；本轮仅重载本机预览服务（原 4321 进程 PID 45588 为 14:48 旧代码，已停止并用 `preview-start.mjs` 拉起），未改数据库数据。
+
+### 2026-10-30 · 作品管理移除漫画 / 小说 / 音乐
+
+- 用户目标：原话「把作品管理小说漫画音乐去掉，里面内容也去掉」——后台「作品管理」内不再保留漫画、小说、音乐三类，连同它们各自的列表内容。
+- 实际变化（后台界面）：`dist/admin.html` 删除作品管理顶部 `#media-switch` 胶囊及「漫画 / 小说 / 音乐」三个子标签，该面板只保留「影视列表」「+ 新增影视」；标题内动态 `#movies-heading` 一并去掉，直接写「影视列表」；影片表单的「频道」下拉收敛为电影 / 电视剧 / 动漫三项，移除 comic / novel / music 选项。资源版本由 `auth.css?v=20261029-source-batch`、`admin.js?v=20261030novel-sources` 更新为 `?v=20261030admin-trim`，`dist/auth.css` 删除已无引用的 4 条 `.admin-media-switch` 规则。
+- 实际变化（后台脚本）：`dist/admin.js` 删除 `MEDIA_LABELS`、`adminMedia` 状态、`#media-switch` 点击监听及按类型切换标题 / 按钮文案 / 搜索占位的逻辑；新增常量 `ADMIN_CHANNELS='movie,tv,anime'`，`loadMovies()` 固定 `params.set('channels',ADMIN_CHANNELS)`，不再传 `channel=comic|novel|music`；`openEditor()` 标题改为「新增影视」或「编辑电影 / 电视剧 / 动漫 · 片名」；`fillForm()` 的频道回退为 `movie`，并对非影视旧值兜底，避免旧记录把下拉选成空值。
+- 明确保留：顶层「漫画源」「小说源」「用户管理」三个标签及其面板、弹窗、后台接口不动；前台首页、搜索与阅读器的漫画 / 小说 / 音乐频道不动；数据库 `comics` / `novels` / `music` 三张表及其中已有记录**未删除**，只是后台入口不再展示，需要清理数据时应另行确认。
+- 涉及文件：`dist/admin.html`、`dist/admin.js`、`dist/auth.css`、`test/novel-source-ui.test.mjs`（把写死的 `admin.js?v=20261030novel-sources` 断言放宽为 `admin\.js\?v=[\w-]+`）、新增 `test/admin-works-scope.test.mjs`、本记录及仓库外 `.workbuddy/memory/2026-10-30.md`。未改后端路由、数据库结构、依赖或前台代码。
+- 实际验证：`node --check dist/admin.js` 通过；Node 22.22.2 运行 `admin-works-scope`、`comic-source-admin-ui`、`novel-source-ui`、`page-static-routes`、`comic-search-ui` 五份定向测试 **86/86 通过、0 失败**（新增 3 项：作品管理面板无 `data-media` 且不出现漫画/小说/音乐字样、频道下拉仅 movie/tv/anime、脚本固定影视频道且无 `media-switch`/`adminMedia`/`MEDIA_LABELS` 残留）。本机 4321 预览服务未重启即返回新页面：`/admin.html` 已无 `media-switch`、含 `admin-trim` 版本号，`/admin.js?v=20261030admin-trim` 中 `adminMedia` 出现 0 次。
+- 未执行/风险：没有管理员会话凭据，未做后台浏览器视觉与点击验收（手机 / 桌面均未截图）；未跑全量测试、lint、typecheck、e2e。若 `comics` / `novels` / `music` 表内存在历史手工录入作品，后台已无入口查看、排序或删除，属本轮遗留；后台接口仍支持按这些 channel 查询，只是界面不调用。
+- 提交状态：未提交、未推送，未 `git add`；保留仓库内全部既有未提交改动与未跟踪文件。
+
+### 2026-10-30 · 修复本机预览 410 并重新导入 Venera 漫画源仓库
+
+- 用户目标：把 `https://cdn.jsdelivr.net/gh/venera-app/venera-configs@main/index.json` 的漫画源导入站点。
+- 排查结论：源导入功能本身没坏，`POST /api/admin/comic/repo` 与 `importComicRepo()` 早已存在，`dist/data/comic-sources.json` 里已有同一仓库的 23 个源。真正的问题是**本机 4321 进程跑的是旧代码**：`/api/comic/sources`、`/api/comic/categories` 一律返回 410「漫画、小说、音乐功能已下线」，而磁盘上 22:19 的全套代码（reading-routes、comic-sources、admin 仓库导入弹窗）已就位。旧进程 PID 56820 启动于 22:04，早于文件更新时间，属未重载。
+- 重载时暴露第二个问题：`dist/lib/db.mjs` 硬校验 `max(schema_migrations.version)===9`，而库中实际存在 version=10（applied_at 2026-10-30T13:52:06Z），服务启动即抛 `Schema version mismatch` 并退出。核对后确认 10 号记录对应的对象就是 `reading_virtual_works`，字段与 `009-reading-history.sql` 完全一致（`work_id text PK`、`snapshot jsonb NOT NULL`），属迁移编号被合并后残留的旧编号，无独立结构。
+- 实际变化（无代码改动）：① 执行 `node --env-file=.local-postgres/app.env dist/migrate.mjs`，输出 `PostgreSQL schema version 9 ready`；② 删除 `schema_migrations` 中 version=10 的一行，使 `max(version)` 回到 9；③ 停止旧 4321 进程后由 `preview-start.mjs` 重新拉起；④ 走后台同一导入路径调用 `importComicRepo()` 重新导入该仓库，覆盖更新脚本与版本号，保留各源原有启用状态。
+- 导入结果：成功 23 个源、失败 0、耗时 4.4s；按既有 `BLOCKED_KEYS` 策略跳过 10 个成人源（picacg、nhentai、wnacg、ehentai、jm、hitomi、mh18、hcomic、hot_manga、mycomic）。当前 23 源中 9 个启用：拷贝漫画(多账号)、拷贝漫画、Komiic、爱看漫、漫画柜、再漫画、优酷漫画、CCC追漫台、漫画人；其余 14 个停用（manga_dex/lanraragi/komga/kavita 属 `DEFAULT_DISABLED` 自建服务类，shonen_jump_plus/comick/baozi/manwaba/goda/happy/jcomic/mxs/comic_walker/mh1234 沿用此前一键检测的停用结果）。
+- 涉及文件：`dist/data/comic-sources.json`（脚本内容与版本号刷新）、数据库 `schema_migrations`／`reading_states`／`reading_virtual_works`（迁移 009 落库与版本号对齐）、本记录及仓库外 `.workbuddy/memory/2026-10-30.md`。未改任何 JS/CSS/HTML，未加依赖，未动 `dist/migrations/009-reading-history.sql`（仍是未跟踪文件）。
+- 实际验证：`/api/comic/sources` 返回 200 与 9 个启用源；`/api/comic/search?q=海贼王` 返回 200 且为真实抓取结果（首项「海贼王剧场版 红发歌姬」，sourceName「再漫画」，含封面图与作者）；`/health/live` 200。数据库核对：`last_visited_at` 列、`idx_reading_history` 索引、`reading_virtual_works` 表均存在，`reading_states` 17 行、`reading_virtual_works` 16 行数据未丢失。
+- 环境注意：本机 HTTP 代理 `127.0.0.1:54800` 会让 `curl 127.0.0.1:4321` 返回 `upstream connect failed`，排查本机端口必须带 `--noproxy='*'`，否则会把代理故障误判成服务已停。
+- 未执行/风险：没有管理员会话凭据，未在后台点「导入仓库」按钮做浏览器级验收，也未做手机/桌面视觉验收；未跑全量测试、lint、typecheck、e2e；只验证了 9 个启用源中的搜索链路，未逐源验证详情／目录／章节图片。`009-reading-history.sql` 仍未被 git 跟踪，`docs/postgres-migration.md` 与 `README.md` 中「数据库结构版本为 8」的表述尚未同步到 9，属既有文档遗留。
+- 提交状态：未提交、未推送，未 `git add`；除 `dist/data/comic-sources.json` 与数据库记录外无新增工作区改动。
+
+### 2026-10-30 · 补建 comics / novels / music 三表，修复「历史记录 / 我的收藏」500
+
+- 用户反馈：漫画频道首页「历史记录」「我的收藏」两块都显示「服务器内部错误」并提供「重试加载」（附截图）。
+- 排查结论：`GET /api/reading/catalog` 直接 500，服务日志为 `[error] GET /api/reading/catalog: 42P01`（undefined_table）。查库确认 `comics`、`novels`、`music` 三张表**根本不存在**，而 `reading-routes.mjs` 的目录查询用 `tableFor(kind)`、收藏/历史查询用 `reading_states JOIN ${tableFor(kind)}`，一查即 42P01。`reading_routes` 的两条 500（`catalog` 与 `library` 各两次）正好对应截图里两个区块。
+- 根因判定：`schema_migrations` 里 6、7 已应用，但对应的 `006-split-media.sql`、`007-music.sql` 后来被改写为包含 `CREATE TABLE IF NOT EXISTS comics/novels/music` 的版本，迁移框架只按版本号判定「已应用」不会重跑，于是历史库从未真正建过这三张表。属迁移文件改写后版本号未递增的结构漂移，与 009 号文件当时的情况同类。
+- 实际变化（无代码改动）：重跑 `006-split-media.sql` 与 `007-music.sql` 全文补齐结构。两个文件本身幂等（`IF NOT EXISTS`、`DROP TRIGGER IF EXISTS`、`INSERT ... ON CONFLICT DO NOTHING`），其中 006 的数据搬迁语句 `INSERT INTO comics/novels SELECT ... FROM movies WHERE channel IN ('comic','novel')` 与随后的 `DELETE` 命中 0 行（`movies` 现有 168 行全为 movie 118 / tv 50），未改动任何影视数据。补齐后 `comics`、`novels`、`music` 各 0 行，索引与 `*_counts` / `*_revision` 触发器一并建回。
+- 涉及文件：无源码改动；数据库 `comics`、`novels`、`music` 三表及其索引、触发器、`schema_migrations` 未变（仍为 1-9）；本记录及仓库外 `.workbuddy/memory/2026-10-30.md`。临时脚本 `.tmp-restore-tables.mjs` 已在使用后删除。
+- 实际验证：`GET /api/reading/catalog?kind=comic|novel` 由 500 变为 200（空列表 + 「尚未配置阅读来源」提示）；`kind=music` 返回 400「阅读类型无效」，核对 `KINDS` 集合本就不含 music，属既有设计而非回归。按真实用户 id 直接执行 `reading_states JOIN comics/novels/music` 三条查询均无报错（0 行，符合三表为空），`reading_virtual_works` 关联查询返回 16 条，说明漫画历史修复后可由虚拟作品快照合并展示。其余只读接口冒烟：`/api/shelves`、`/api/hero`、`/api/novel/sources`、`/api/comic/categories`、`/api/comic/browse`、`/api/movies` 均 200，`/api/catalog/counts` 未登录 403 属正常。
+- 未执行/风险：`admin` 密码已非引导默认值，未猜测或重置管理员凭据，因此没能用真实登录会话跑一次 `/api/reading/library` 的 HTTP 200 验收（改为直接验证其 SQL 不再报 42P01）；未做后台与前台浏览器视觉/点击验收，未跑全量测试。**结构漂移隐患仍在**：`006`/`007`/`009` 都是在已应用之后被改写的文件，若今后再有其他库按旧内容建过 6-9 号版本，同样可能出现「记录已应用但对象缺失」。彻底修法是把这些变更拆成新版本号（如 010+），本轮未动以减少未提交改动面。
+- 提交状态：未提交、未推送，未 `git add`；工作区仍只有此前既有改动，本轮未新增或修改任何文件（除本记录与仓库外记忆）。
+
+### 2026-10-30 · 删除 comics / novels / music 三表，漫画小说改为纯源驱动
+
+- 用户诉求：先问「漫画的表的那个存封面和内容的去掉了吧」，追问「就是之前作品管理的那个漫画和小说和音乐」——即把「作品管理」时期遗留的漫画、小说、音乐三张作品表彻底去掉。上一轮为实现「历史/收藏不再 500」把这三表补建了回来，用户看到后要求清掉。
+- 现状核实：三表均 0 行；`comics` 与 `music` 在 `dist` 里**没有任何写入路径**（`writeMovie` 只由后台保存调用，后台频道已收敛到 movie/tv/anime），漫画作品实际存放在 `reading_virtual_works.snapshot`（封面只是 URL 字符串，正文从不入库）；`novels` 是唯一被代码写入的表——`/api/novel/search` 每命中一本书就 `INSERT INTO novels`，但字段与 `reading_entries`（title/author/summary/cover）高度重叠，属冗余。
+- 实际变化（结构化）：
+  1. 新增 `dist/migrations/010-drop-media-tables.sql`，`DROP TABLE IF EXISTS comics/novels/music` 并写入 version 10；`dist/lib/migrations.mjs` 注册该版本；`dist/migrate.mjs` 提示改为 version 10。
+  2. `dist/lib/db.mjs`：`MEDIA_TABLES` 只保留 movie/tv/anime→`movies`；`tableFor()` 未知频道返回 `null`；`ALL_MEDIA` 收敛为 `movies`；`findMedia()` 只查 movies；`writeMovie()` 在拿不到表时抛「只有电影、电视剧、动漫可以入库」；schema 版本校验由 9 改为 10。
+  3. `dist/lib/catalog.mjs`：`mediaSource()` 对没有表的频道回落到 `movies`（再靠 `channel=` 过滤得到空结果），避免把整张影视表当漫画返回；多频道列表过滤掉 `null` 表名。
+  4. `dist/lib/api.mjs`：后台保存作品的频道只接受 movie/tv/anime；换表清记录时对 `tableFor()` 的 `null` 兜底。
+  5. `dist/lib/reading-routes.mjs`（改动最大）：小说搜索不再 `INSERT INTO novels`，作品简历由命中书目即时构造（新增 `novelWorkRow()`），持久化只剩 `reading_entries`；`/api/reading/catalog` 对 comic/novel 不再查任何作品表，库内目录恒为空；`/api/reading/library` 的漫画只读虚拟快照、小说改按 `reading_entries` 聚合去重；清空历史的 `work_id` 圈定改为「漫画→reading_virtual_works，小说→reading_entries」；作品详情/存在性判断新增 `catalogWork()`（movies 表 + 阅读条目还原，兼容旧链接）。
+- 涉及文件：`dist/lib/db.mjs`、`catalog.mjs`、`api.mjs`、`reading-routes.mjs`、`migrations.mjs`、`dist/migrate.mjs`、新增 `dist/migrations/010-drop-media-tables.sql`；测试 `test/reading-history.test.mjs`、`test/reading-service.test.mjs`、`test/novel-source-ui.test.mjs`；本记录与仓库外记忆。改动前已把 5 个核心文件备份到系统临时目录 `yingji-backup-2236/`。
+- 数据库执行：确认三表 0 行后跑 `dist/migrate.mjs`，`schema_migrations` 变为 1–10，`pg_tables` 已无 comics/novels/music；`movies` 168 行（movie 118 / tv 50）未受影响，`reading_states` 17 行、`reading_virtual_works` 16 行保留。
+- 实际验证：本机 4321 重启后 `/health/live`、`/api/reading/catalog?kind=comic|novel`（均 200 空目录）、`/api/movies`、`/api/comic/browse`（仍返回真实源数据「山海逆战」）、`/api/comic/sources`、`/api/shelves`、`/api/hero`、`/api/novel/sources` 全部 200；`/api/reading/library` 未登录 401 属预期。测试（Node 22，`--env-file=.local-postgres/app.env` 提供隔离测试库）：`novel-source-ui`+`comic-home`+`comic-search-ui`+`history-ui`+`page-router`+`comic-source-admin-ui` **119/119 通过**；`reading-history` **1/1 通过**（fixture 改为「小说走 reading_entries、漫画走两个虚拟快照」，覆盖历史/收藏/并发/重启恢复）；`reading-service` 3 通过、**8 项 skip**、0 失败；`catalog`/`catalog-filters`/`migration`/`admin-works-scope`/`public-cache` 均通过。
+- **覆盖缺口（本轮真实代价，必须跟进）**：`test/reading-service.test.mjs` 的 8 个用例依赖「库内作品目录 + 自动换源身份合并」（原用 comics/novels fixture 驱动 catalog 搜索建立 canonical/entries），删表后没有载体，已用 `LEGACY_LIBRARY_SKIP` 显式 skip 并保留原文，**没有删除**。这些用例描述的正是身份合并（简繁/别名/未知作者）、封面同源代理、按需加载章节图片、进度版本冲突等需求，需改写到虚拟作品路径后重新启用。漫画换源现在只剩 `getVirtualSources` 的简单路径，旧 alignChapter 跨源对齐在漫画上已无入口（函数仍在，401/430 行章节目录仍用）。
+- 既有失败（与本次无关，未处理）：`catalog-optimization` 第 65 行断言 `max(version)=11`（本轮改动前为 9、现为 10，9≠11 的冲突在 Develop 早前已记录）；`server.test.mjs` 夸克后台用例期望 200 实际 404（Quark 后台早已下线）。
+- 未执行/风险：无管理员会话，未在后台点「保存作品」验证频道收敛后的报错文案；未用真实登录会话跑 `library` 的 HTTP 200（改为 SQL 层与 fixture 集成验证）；未做浏览器视觉验收；未跑 lint/typecheck/e2e 与全量测试；小说频道当前 0 个源，改造后的「搜索→条目→历史」链路只在 fixture 中验证，无真实书源联调。`docs/postgres-migration.md`、`README.md` 仍写「结构版本 8」，本次升到 10 后未同步。
+- 提交状态：未提交、未推送，未 `git add`；新增未跟踪文件 `dist/migrations/010-drop-media-tables.sql`。
+
+### 2026-10-30 · 历史记录页去掉时钟图标，改为影视 / 漫画 / 小说 / 音乐频道切换
+
+- 用户诉求：原历史记录页左侧那个大号时钟圆形图标「太碍事了，去掉」，改在顶部放「影视 / 漫画 / 小说 / 音乐」四个历史按钮，点击即可切换；从影视界面进历史就默认影视，从漫画进就默认漫画。
+- 实际变化：
+  1. `dist/index.html`：`#history-summary` 改为「`role="tablist"` 频道按钮 + 标题组」两层结构，删除 `.history-summary-icon`（⏱ 圆形图标）；整块由 `.results-bar` 之后移到其之前，成为历史页首屏头部（原来的「重置筛选 / 清空记录」条退居其下）。
+  2. `dist/app.js`：`historySummary()` 每次渲染同步 tablist 的 `aria-label`、`aria-selected`、`.is-active` 与 `tabIndex`（只让当前频道可 Tab 聚焦）；新增 `switchHistoryMedia()`，切频道时保留 `view:'history'` 并清空 q/channel/genre/region/year/language/sort/source，统一走 `navigatePage()` 以保证地址栏与状态一致；全局委托点击新增 `[data-history-media]` 分支（带 ctrl/meta/shift/alt 时放行原生行为）；tablist 支持 ←/→ 移动焦点；`historyFiltered()` 补上 `music → ['music']`，避免音乐历史被影视频道过滤规则串成影视结果；历史视图隐藏「重置筛选」（历史页本就不显示筛选面板，该按钮在那是空操作）。
+  3. `dist/media.css`：`.history-summary` 由横排改纵向（`flex-direction:column`），新增 `.history-media-tabs` 胶囊按钮组（默认半透明底浅灰字、hover 提亮、激活白底 `#171717` 字、`focus-visible` 描边）；删除 `.history-summary-icon` 两条规则；≤600px 断点改为按钮紧凑内边距 + 标题组可换行、`.history-summary-copy` 撑满。
+  4. `dist/index.html` 缓存版本：`app.js`、`media.css` 的 `?v=` 同步升为 `20261030history-media-tabs`。
+  5. `test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`：把硬编码的资源版本断言更新到新值（两处原本钉死旧 `?v=`，版本一升就误报失败）。
+- 涉及文件：`dist/index.html`、`dist/app.js`、`dist/media.css`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 实际验证（本机 4321，浏览器 1280 宽）：`/movie/history` 图标消失、四个胶囊在标题上方、影视默认白色高亮；点「漫画」→ 地址变 `/comic/history`、标题「漫画历史记录」、顶栏媒体名与搜索占位同步为漫画、空态卡片正常；点「音乐」→ `/music/history`、标题「音乐历史记录」、占位「搜索歌曲、专辑或艺人」；点「小说」→ `/novel/history`，小说自身导航「历史记录」同步高亮；点回「影视」→ `/movie/history`，原有观影卡片（The Invite，含「移除记录」）正常；浏览器后退回到 `/novel/history` 时高亮、标题、搜索占位一并跟随。测试（Node 直接执行）：`history-ui` 13/13、`novel-source-ui`、`comic-search-ui`、`comic-home`、`page-router`、`page-static-routes` 全部通过。
+- 未执行/风险：未做真机或手机宽度的视觉验收，≤600px 只按媒体查询静态推演；仓库未装 `vitest`（`npx vitest` 报 `vitest/config` 缺失），因此没跑 `npm test` 全量，也没跑 lint/typecheck/e2e；`catalog-filters` 需 `DATABASE_URL` 未跑；←/→ 键切焦点只走了代码路径，未在浏览器实测；小说历史页现在是「小说自身导航 + 新频道按钮」两行导航，未合并；历史页标题仍沿用 `小说库 · 映集` / `音乐库 · 映集`（既有逻辑，本轮未动）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 历史记录页删掉标题与说明文字，只留频道按钮
+
+- 用户诉求：截图上圈出 `YOUR RECENT STORIES`、`影视历史记录`、`最近访问优先`、`已登录 · 记录随账号保存到数据库，可跨设备查看` 四行，要求「去掉不要这些」，即历史页除频道按钮外不要再有文字块。
+- 实际变化：
+  1. `dist/index.html`：删除整个 `.history-summary-body`（英文小标 + `h1#history-summary-title` + `p#history-summary-note` + 「最近访问优先」），`#history-summary` 只剩 `role="tablist"` 的四个频道按钮；`aria-labelledby="history-summary-title"` 随之失效，改为 `aria-label="历史记录"`（运行时由脚本按频道写成「影视历史记录」等）。
+  2. `dist/app.js`：`historySummary()` 改为对 `#history-summary-title` / `#history-summary-note` 做存在性判断后再赋值（元素已删，直接赋值会抛错），并给 `#history-summary` 设置 `aria-label` 补回语义。
+  3. `dist/media.css`：删除 `.history-summary-body`、`.history-summary-copy`、`.history-eyebrow`、`.history-summary h1`、`#history-summary-note`、`.history-order` 及 ≤600px 内对应规则；`.history-summary` 由纵向两行收成单行居中容器（`padding:12px 0 14px`、`margin-bottom:18px`，保留 `border-bottom` 分隔线），窄屏同步收紧为 `10px 0 12px`。
+  4. 缓存版本升为 `?v=20261031history-tabs`（`app.js` + `media.css`），`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs` 中钉死的版本断言同步更新。
+- 涉及文件：`dist/index.html`、`dist/app.js`、`dist/media.css`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 实际验证（本机 4321，1280 宽浏览器）：`/movie/history`、`/comic/history`、`/novel/history` 三个入口均只剩「四个胶囊 + 分隔线 + 清空记录 + 内容（卡片或空态）」，标题与说明文字全部消失；点「漫画」「影视」切换后高亮、地址栏、顶栏媒体名与搜索占位照常跟随；有记录时 The Invite 卡片与「移除记录」正常，空态时「还没有历史记录 / 去发现作品」正常。测试：`history-ui`、`novel-source-ui`、`comic-home`、`comic-search-ui`、`page-router`、`page-static-routes` 全部通过。
+- 未执行/风险：手机宽度仍未真机实测；页面去掉 h1 后已无可见主标题，语义改由容器的 `aria-label` 承担，若以后要恢复标题需连同 `aria-labelledby` 一起加回；`#history-summary-title` / `#history-summary-note` 的元素 id 已不存在，脚本里保留的可选赋值分支是给回滚用的，不算死代码但会一直走 `null` 分支。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 新增音乐源（Meting / Subsonic）与漫画图片直连
+
+- 用户诉求：先要「能导入音乐源的项目」并整合进来，后续确认走声明式（Meting / Subsonic）而非 MusicFree 脚本源；再要求漫画图片改直连，减少服务端转发。
+- 音乐源（新增，曲目不入库，沿用漫画/小说的「源实时驱动」模型）：
+  1. 新增 `dist/lib/music-sources.mjs`：源配置存 `dist/data/music-sources.json`，首次运行写入默认源 `gd-netease`（GD 音乐台公开接口，仅试听用途）。`normalizeSource()` 只接受 `meting` / `subsonic`，显式拒绝 `musicfree`（返回 501，`MUSIC_SOURCE_JS`）。`meting` 适配 `?types=search|url|pic|lyric&source=&id=`；`subsonic` 适配 `/rest/search3|stream|getLyricsBySongId|getCoverArt.view`（token=md5(password+salt)）。`trackId` 改为自包含编码（base64url，上游 id ␟ 封面 id ␟ 歌词 id ␟ 时长），不再依赖进程内缓存，重启与多实例后链接仍可用。跨源同名同歌手合并，输出只带前端需要的字段。
+  2. 新增 `dist/lib/music-routes.mjs`：`/api/music/sources|search|stream|lyric|cover`；管理端 `/api/admin/music/sources`（GET/POST）、`/test`、`/:id`（GET/DELETE）、`/:id/enabled`。播放与封面走同源代理，音频透传 `Range`（实测 206）、连接超时 15s 后不再中断长音频，上限 200MB；封面代理兼容「直接返图」和「返 `{"url"}` JSON」两种 Meting 实现。
+  3. `dist/lib/api.mjs`：公开路由挂在 `handleReadingRoutes` 之后，管理路由挂在 `handleReadingAdminRoutes` 之后。
+  4. 新增 `dist/music.js`（播放器、搜索列表、LRC 解析与逐行高亮、音量与上次播放记忆）、`dist/music.css`（底部播放条 + 列表，沿用站点暗色变量）。
+  5. `dist/app.js`：`renderMedia()` 增加 music 分支与 `renderMusicMedia()` 外壳；接入 `yingji:music-search|music-source|music-discover` 三个自定义事件；`index.html` 引入 `music.css`，`app.js` 缓存版本升为 `20261031music`。
+- 漫画图片直连：
+  1. `dist/lib/reading-routes.mjs` 新增 `imageViewFor(source, url, headers)`：Venera 源的 `https` 图片返回源站直链，同时附一个 `ticketFor()` 生成的代理地址作为 `fallback`；非 https 或非 Venera 源仍走代理。章节图片两处（虚拟条目 / 数据库条目）均改用它。
+  2. `TICKET_TTL` 由 30 分钟延长到 6 小时，`imageTickets` 上限 4000→20000（清理阈值 3000→15000），避免兜底地址在长章节中过期。
+  3. `dist/reading.js`：`<img>` 增加 `data-fallback`，`contentBox` 的 `error` 监听先回退到代理，代理也失败才显示「点击重试」；缓存版本升为 `20261031direct-images`。
+- 涉及文件：新增 `dist/lib/music-sources.mjs`、`dist/lib/music-routes.mjs`、`dist/music.js`、`dist/music.css`；修改 `dist/lib/api.mjs`、`dist/lib/reading-routes.mjs`、`dist/reading.js`、`dist/app.js`、`dist/index.html`。
+- 实际验证（本机 4321，Edge headless + curl）：`/api/music/sources` 返回默认源；`/api/music/search?q=周杰伦` 返回真实结果；`/api/music/cover/...` 200 `image/jpg` 48809 字节；`/api/music/stream/...` HEAD 200、`Range: bytes=0-32767` 返回 206 且长度一致；`/api/music/lyric/...` 返回带时间轴歌词；`/music?q=周杰伦` 无头渲染出 30 条结果（`music-list`、`music-row`）。语法检查：`app.js`、`music.js`、`music-sources.mjs`、`music-routes.mjs`、`reading.js`、`reading-routes.mjs` 全部通过 `node --check`。
+- 未执行/风险（必须后续跟进）：
+  1. **漫画直连未完成端到端验证**。未登录状态下走 `/api/reading/entries/ve-*/chapters` 稳定返回 404「漫画不存在或已被删除」，`entryContext()` 在内存 `entries` 未命中后回落 `restoreVirtualWork()` 也取不到（该作品未被持久化），因此无法在本地打开真实章节确认图片已直连。`git diff` 确认本次改动未触及 entry/章节逻辑，该 404 属既有链路问题，需单独排查。
+  2. 直连后源站若校验 Referer，`no-referrer` 不一定放行，目前依赖前端回退到代理兜底；没有逐个源验证直连成功率。
+  3. 音乐默认源是第三方公开接口（GD 音乐台，CC BY-NC 4.0，约 50 次/5 分钟限流），仅适合自用试听；后台管理 UI 尚未做，目前只能用 API 增删源，Subsonic 源未联调。
+  4. 音频未做地址缓存（同一首歌重复播放会重复解析），未做音量/播放历史的跨设备同步；音乐历史 tab 目前只显示空态。
+  5. 未跑 `npm test` 全量、未跑 lint、未做手机宽度视觉验收。
+- 提交状态：未提交、未推送、未 `git add`；新增未跟踪文件 `dist/lib/music-sources.mjs`、`dist/lib/music-routes.mjs`、`dist/music.js`、`dist/music.css`。
+
+### 2026-10-31 · 音乐模块整体下线（Any Listen 嵌入与音乐源全部移除）
+
+- 用户诉求：原话「关于音乐的都删了，我这个项目不要音乐了」。上一轮（同日凌晨）刚接入的音乐源（Meting / Subsonic，文件 `dist/lib/music-sources.mjs`、`dist/lib/music-routes.mjs`、`dist/music.js`、`dist/music.css`）在本次开始前已不在磁盘上（被外部回退），因此本轮清理的是更早接入并仍在代码里的**Any Listen 嵌入式音乐频道**，以及全仓剩余的音乐痕迹。
+- 删除前确认（三项均向用户逐项确认后再执行）：结束 9500 端口的 Any Listen 进程并删除仓库外 `E:/桌面/影视 - 副本 (5)/any-listen/`；删除迁移文件 `007-music.sql` 并注销其版本号、保留 `010-drop-media-tables.sql` 的 `DROP TABLE IF EXISTS music` 兜底老库；删除桌面根目录的音乐验证截图。
+- 实际变化（服务端）：
+  1. 删除 `dist/lib/music-app.mjs`（进程托管、配置文件写入、探活、`/api/music-app` 数据来源）。
+  2. `dist/server.js`：去掉 `warmMusicApp` / `stopMusicApp` 的导入与调用（启动预热、停机回调）；CSP 的 `frame-src` 由 `["'self'", 'http://*:9500', 'https://*:9500'] + ANYLISTEN_URL` 收敛为只有 `'self'`，不再为音乐播放器开口子。
+  3. `dist/lib/api.mjs`：去掉 `musicAppInfo` 导入与 `GET /api/music-app` 路由；作品管理注释由「漫画/小说/音乐不入库」改为「漫画/小说不入库」。
+  4. `dist/lib/catalog.mjs`：合法 channel 列表移除 `music`（改为 `['movie','tv','anime','comic','novel']`），注释同步。
+  5. `dist/lib/catalog-routes.mjs`、`dist/lib/db.mjs`、`dist/admin.js`：注释去掉音乐表述。
+- 实际变化（前端）：
+  1. `dist/index.html`：删除 `#music-app-shell`（含 `#music-app-frame` iframe、`#music-app-fallback` 兜底块与「重新连接 / 在新窗口打开」按钮）；资源版本 `?v=20261031anylisten` → `?v=20261031nomusic`。
+  2. `dist/app.js`：`MEDIA_KEYS` 去掉 `music`；`MEDIA_LIBS` 去掉 music 条目（`square` 属性随之消失，空态货架里的 `${lib.square?'media-square-row':''}` 一并删除）；`historyFiltered()` 去掉 `music → ['music']` 分支；`renderMedia()` 去掉 `renderMusicApp()` 分支与音乐占位文案；删除 `musicAppInfo` / `musicAppProbe` / `musicAppFallback()` / `loadMusicApp()` / `renderMusicApp()` 五个函数；`render()` 去掉 `body.music-app` 切换与 shell 隐藏；搜索占位去掉「搜索歌曲、专辑或艺人」；`THE MUSIC COLLECTION` 与「找到想听的专辑…」文案去除；`loadLibrary()` 去掉 `filters.media==='music'` 的频道赋值；删除 `#music-app-retry` 的事件绑定。
+  3. `dist/page-router.js`：`MEDIA_PATHS` 去掉 `music`，`PATH_RE` 不再匹配 `/music`，`detailURL()` 的媒体判定由 `['comic','novel','music']` 改为 `['comic','novel']`。
+  4. `dist/cinema.css`：删除 13 行音乐样式块（`body.music-app` 三条、`.music-app-shell`、`.music-app-shell iframe`、`.music-app-fallback*`、`.music-app-actions` 及 ≤800px 规则）。
+  5. `dist/media.css`：删除已无引用的 `.poster-row.media-square-row .media-empty-card` 规则，注释改为「（漫画 / 小说）」。
+  6. `dist/admin.html`：资源版本同步为 `?v=20261031nomusic`。
+- 迁移与数据库：删除 `dist/migrations/007-music.sql`；`dist/lib/migrations.mjs` 的注册列表移除 `[7,'007-music.sql']`（现存库 `schema_migrations` 仍保留 7 的记录，不影响；新库直接跳过该版本，`010` 的 `DROP TABLE IF EXISTS music` 仍为老库兜底）。`deploy/permissions.sql` 的 GRANT 由 `movies,comics,novels,music` 收敛为 `movies`。
+- 涉及文件：删除 `dist/lib/music-app.mjs`、`dist/migrations/007-music.sql`；修改 `dist/server.js`、`dist/lib/api.mjs`、`dist/lib/catalog.mjs`、`dist/lib/catalog-routes.mjs`、`dist/lib/db.mjs`、`dist/lib/migrations.mjs`、`dist/index.html`、`dist/admin.html`、`dist/admin.js`、`dist/app.js`、`dist/page-router.js`、`dist/cinema.css`、`dist/media.css`、`deploy/permissions.sql`、`README.md`、`CONTRIBUTING.md`、`docs/postgres-migration.md`、`test/page-router.test.mjs`、`test/page-static-routes.test.mjs`、`test/reading-history.test.mjs`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 额外清理（仓库外，用户已单独确认）：结束 node 进程 PID 66432（`any-listen/index.cjs`，占用 9500），删除 `E:/桌面/影视 - 副本 (5)/any-listen/`（230 个文件、27.89 MB，含其 `data/` 与 `yingji.config.cjs`）、隐藏目录 `E:/桌面/影视 - 副本 (5)/.anylisten-dl/`（内含 Any Listen 安装包 `al.zip`，11.8 MB）、桌面根目录 `音乐首页-验证.png`、`音乐搜索-验证.png` 与仓库内 `music-app-check.png`。Recycle Bin 的 .NET 接口被运行环境的 `Add-Type` 安全策略拦截，因此这几项走的是直接删除、**不可恢复**。
+- 实际验证：
+  1. 语法检查：`node --check` 对 server.js / app.js / admin.js / page-router.js / api.mjs / db.mjs / catalog.mjs / catalog-routes.mjs / migrations.mjs 全部通过。
+  2. 重启 4321 服务（PID 55796 → 34588，仍用 `.local-postgres/app.env`）：启动日志只剩 `Listening on http://0.0.0.0:4321`，不再有 `[any-listen]` 预热输出；`curl -I /` 的 CSP 已变为 `frame-src 'self'`；首页正文里 `music-app|音乐播放器|Any Listen` 命中 0 次；`/music` 返回 **404**（不再是页面深链）；`/api/music-app` 匿名返回 `403 需要管理员权限`，与任意不存在的 `/api/*` 行为一致；`/`、`/comic`、`/novel` 均 200。
+  3. 数据库：实测 `schema_migrations` max version = 10（仍含历史记录的 7，无需改动），`reading_sources` 无 `music` 类型源，`pg_tables` 中已无 `comics` / `novels` / `music` 三表。
+  4. 测试（Node 22.22.2 直接执行）：`page-router` 6/6、`page-static-routes` 8/8、`admin-works-scope` 3/3、`history-ui` 13/13、`novel-source-ui` 7/7、`comic-search-ui` 39/39、`comic-home` 25/25，**合计 101 通过 0 失败**。其中 `page-router` 的 `/music/detail/id` 改判为非法路径、`page-static-routes` 的 `/music/favorites` gzip 用例改用 `/novel/favorites`、`reading-history` 的 `kind=music` 非法值用例改用 `kind=audio`。
+  5. 顺带修好的过期断言（**本轮之前就已失败**，不是本次改动引入）：`test/comic-home.test.mjs` 钉死 `/cinema.css?v=20261030shelf-natural-height` 与 `reading.js?v=20261030comic-card-meta`、`test/novel-source-ui.test.mjs` 钉死 `app.js?v=20261031history-tabs`，三处版本号都还停在前几轮，已同步为当前值。
+  6. 全仓复查：`anylisten|any-listen|meting|subsonic|music-app` 在排除 `Develop.md` 与 `.playwright-cli` 后命中 0 处。`scripts/import-*.mjs`、`prisma/whale-catalog.json` 里的「音乐」是**作品题材标签**（影视/漫画本身的题材），`test/admin-works-scope.test.mjs`、`test/novel-source-ui.test.mjs` 里的 `音乐` / `FROM music` 是反向守卫断言，`develop/permissions.sql`、`dist/migrations/010-*.sql` 的表述是历史说明，`Develop.md` 的历史条目按规则不改——以上均属保留项。
+- 未执行/风险：
+  1. 未做浏览器视觉验收：未截图确认前台导航、历史页频道按钮与页面留白在去除音乐后的实际观感；手机宽度同样未实测。
+  2. 只跑了不依赖数据库的 7 份定向测试；`catalog-filters`、`reading-service`、`reading-history`、`history-ui` 之外的用例需要 `DATABASE_URL` 或 fixture，未纳入本轮。仓库未装 `vitest`，`npm test` 全量、`lint`、`typecheck`、e2e 均未执行。
+  3. `dist/app.js` 里还留着 `if(state.media==='comic'||filters.media==='novel')` 之类的三频道假设，若以后再加减频道仍需同步 `MEDIA_KEYS` / `MEDIA_PATHS` / `PATH_RE` / `MEDIA_LIBS` 四处，缺一处就会出现「能进但立刻跳回影视」的空路由。
+  4. 迁移版本号 7 成为空档（文件删除但历史库里版本号仍存在），新的空库会跳过 7 直接到 8；这是刻意选择，若将来要引入新的第 7 号迁移会与已在 8/9/10 的库冲突，届时应新建更高版本号。
+  5. Any Listen 目录与其 `data/` 已按用户确认删除且**不可恢复**，如需再装要重新下载发行包并重新配置。
+- 提交状态：未提交、未推送、未 `git add`。`dist/migrations/007-music.sql` 此前已被 git 跟踪，删除后 `git status` 显示为 `D dist/migrations/007-music.sql`；同列的 `D scripts/import-music.mjs` 来自更早会话、与本轮无关；其余文件和（未改动的 `dist/lib/music-app.mjs`，本就未被跟踪）一起按工作区改动处理。
+
+### 2026-10-31 · 漫画搜索链路缓存优化（源运行时 / 搜索结果 / 分类 / 前端会话缓存）
+
+- 用户诉求：原话「为什么这个漫画搜索界面每次都怎么慢，源还要再加载一遍」。诊断结论（四层缓存全部过短或缺失）：
+  1. 前端 `comicSources` / `comicCategories` 是纯内存变量，页面一刷新即失，每次进漫画频道源 chips、题材 chips 都要重新等接口（体感上的「源还要再加载一遍」）。
+  2. 源运行时缓存 `RUNTIME_TTL` 仅 20 分钟，过期后每个源要重新在 vm 里执行完整源脚本并跑 `entry.init()`（多数源 init 会发网络请求）；`SCRIPT_TTL` 仅 10 分钟。
+  3. 搜索任务缓存 TTL 仅 5 分钟，过期后同关键词也要全源重搜；12 个启用源并发无上限。
+  4. 分类缓存 TTL 仅 5 分钟，且每次 `get()` 都对含完整源脚本的全量源记录（23 源约 660KB）做 `JSON.stringify` 指纹，纯开销。
+- 实际变化（服务端）：
+  1. `dist/lib/venera-runtime.mjs`：`SCRIPT_TTL` 10 分钟 → 1 小时，`RUNTIME_TTL` 20 分钟 → 6 小时。安全性依据：`runtimeCache` 命中时校验脚本哈希（`cached.key === key`），脚本更新自动重建；后台保存源时 `persist()` 也会清搜索/浏览/分类缓存。
+  2. `dist/lib/comic-categories.mjs`：默认 `ttl` 5 分钟 → 30 分钟；指纹由整包 `JSON.stringify(records)` 改为轻量字段 `[id, enabled !== false, updatedAt || 0]`（脚本内容变更必然伴随 `updatedAt` 变化或 `persist()` 主动 `clear()`，不损失失效正确性）。
+  3. `dist/lib/comic-sources.mjs`：`createComicSearchJobs` 显式传 `ttl: 15 * 60 * 1000`（原默认 5 分钟）。
+- 实际变化（前端 `dist/app.js`）：
+  1. `loadComicSources()` / `loadComicCategories()`：进入时先从 `sessionStorage`（键 `yingji.comicSources` / `yingji.comicCategories`，TTL 30 分钟）预填，chips 立即渲染；**仍保留原有的后台请求刷新**（接口契约不变），成功后回写缓存。失败不写缓存（避免把空列表缓存 30 分钟）。
+  2. `scheduleComicSearch()`：搜索结果按 `[q, source, genre]` 为键缓存进 `sessionStorage`（键前缀 `yingji.comicSearch.`，TTL 15 分钟与后端对齐，最多 60 条），命中时跳过骨架屏直接渲染结果，随后仍正常轮询保持一致性。所有 `sessionStorage` 访问都有 try-catch 兜底（无痕模式 / 环境不支持时静默降级为原行为）。
+  3. 语义说明：漫画源是服务器级全局配置（`dist/data/comic-sources.json`，管理员导入/启停，`/api/comic/sources` 对所有用户返回同一份），sessionStorage 只是显示快照，不存在按用户隔离的源；权威数据始终在服务端。
+- 涉及文件：`dist/lib/venera-runtime.mjs`、`dist/lib/comic-categories.mjs`、`dist/lib/comic-sources.mjs`、`dist/app.js`。
+- 实际验证：
+  1. 语法：`node --input-type=module --check` 对 `dist/app.js` 通过。
+  2. 测试：`comic-search-ui` + `comic-home` + `comic-categories` + `comic-search-jobs` 合计 **89 通过 0 失败**。中途出现过一次失败（`分类重绘及迟到分类响应保持键盘焦点`）：第一版实现给两个 load 函数加了「缓存命中直接 return」，破坏了「调用即发起刷新」的原契约；改为「预填 + 仍后台刷新」后全部通过，该契约未变。
+  3. 4321 端口确认有服务在运行（`/api/comic/sources` 200）；运行中的是旧代码进程。
+- 未执行/风险：
+  1. **后端改动需重启 4321 服务才生效**（venera-runtime / comic-categories / comic-sources 的 TTL 变更）；前端改动刷新页面即生效（注意 `index.html` 的 app.js 版本号未变，若浏览器强缓存 app.js 需强制刷新）。本轮未重启用户正在使用的服务。
+  2. 管理员后台改源后，已打开的旧标签页最多 30 分钟内仍显示旧源/题材 chips（搜索与浏览数据请求本身实时）。若要求改源立即生效，后续可在保存源时同步前端版本号。
+  3. 同关键词搜索结果 15 分钟内展示会话内快照；切标签页/关标签页即失效。
+  4. 未做浏览器视觉验收与真实源搜索耗时对比（旧进程未重启，无法 A/B）；`npm test` 全量、lint 未执行。
+- 提交状态：未提交、未推送、未 `git add`，按工作区改动处理。
+
+### 2026-10-31 · 撤回：漫画货架每日快照入库（当日凌晨实作的整轮功能按用户要求全部移除）
+
+- 用户诉求：原话「这些都撤回」。指当天凌晨实作的「漫画货架每日快照（每天 06:05 定时刷新入库）」整轮功能；**不包含**同日凌晨更早的「漫画搜索链路缓存优化」（TTL 延长与浏览器 sessionStorage 缓存，保留）。
+- 撤回原因：功能实作后两次全量刷新验证均未成功落库（第一次 `db.transaction` 少一次调用导致静默零行；修复后第二次仍因源站凌晨网络差、源脚本并发互踩（temp is not defined）、题材并集 300+ 导致货架爆炸等问题大面积失败），货架始终回退实时链路，用户观察「首页货架还不是数据库的、一刷新内容也刷新了」，遂要求整体撤回。
+- 代码还原（逐处逆向编辑，不用 git checkout——工作区混有其他未提交改动）：
+  1. `dist/lib/comic-sources.mjs`：移除 comic-shelf-store / comic-shelf-schedule 两行 import；`configureVirtualPersistence` 还原；`restoreVirtualWork` 移除货架兜底恢复；`makeVirtualWork` 移除 register 参数；`persist()` 移除防抖重刷调用；整块删除 runShelfRefresh / collectShelfSourceRows / refreshComicShelfSnapshot / scheduleShelfRefresh / startComicShelfScheduler 与 SHELF_* 常量；`browseComicSources` 还原为纯实时会话。
+  2. `dist/server.js`：移除 startComicShelfScheduler 导入与调用。
+  3. `dist/lib/db.mjs`：schema 版本校验 11 → 10。
+  4. `dist/lib/migrations.mjs`：迁移注册表移除 [11,'011-comic-shelf.sql']。
+  5. `dist/migrate.mjs`：完成文案还原为「PostgreSQL schema version 10 ready」。
+  6. 删除文件：`dist/migrations/011-comic-shelf.sql`、`dist/lib/comic-shelf-store.mjs`、`dist/lib/comic-shelf-schedule.mjs`、`test/comic-shelf.test.mjs`（四者均为本轮新增）。
+- 数据库还原：本机开发库执行 DROP TABLE IF EXISTS comic_shelf_items 并删除 schema_migrations 中 version=11 记录；实测 max(version)=10、表不存在（否则还原后的 v10 校验会拒绝启动）。
+- 残留检查：全仓 grep comic-shelf|shelfStore|ShelfRefresh|ShelfScheduler|SHELF_ 命中 0 处。
+- 实际验证：app.js 语法检查通过；回归测试 comic-search-ui + comic-home + comic-categories + comic-search-jobs + comic-browse-pages + page-router 合计 **117 通过 0 失败**。单命令全链路验证：dev-postgres 启动 → server 启动 → /health/live 200 → /api/comic/browse 返回实时会话 HMAC 游标 → /api/comic/sources 12 源，全部正常。
+- 环境问题记录（非代码问题）：本会话内由工具启动的 PG / server 进程在命令结束后会被回收，无法跨命令存活；服务需由用户运行项目自带 `启动预览.ps1` 启动（其进程可长期存活）。另记录排障中踩到的环境坑：PS 5.1 会话 HTTP_PROXY/HTTPS_PROXY 与小写同名变量冲突导致 Start-Process 失败（启动前需 Remove-Item 四个代理变量）；--env-file 中文路径经会话传参会出现编码乱码；Start-Process -ArgumentList 对含空格参数不自动加引号（路径被拆参）。
+- 未执行/风险：本轮未改前端，浏览器端无需变化；若 4321 仍有含货架代码的旧进程在跑，重启一次 `启动预览.ps1` 即恢复纯净版本；PG/服务若已停止，运行 `启动预览.ps1` 即可。
+- 提交状态：未提交、未推送、未 `git add`，按工作区改动处理。
+
+### 2026-10-31 · 重做漫画题材货架：全部题材每日 04:00 入库、写完即切换、旧批次删除
+
+- 用户诉求：原话「现在漫画分类货架每次刷新网页里面分类内容就会变，改成每天6点自动刷新内容，然后内容存到数据库」，随后补充「之前做的不好，重新做，全部货架的都要存到数据库，每天6点刷新内容，每天4点自动存，还要什么bug记得修」以及「存到数据库就切换到新内容，旧的内容旧删掉」。最终语义：**04:00 抓取全部题材入库，入库完成立即切换为当天内容并删除旧批次；06:00 只做失败兜底重试**。凌晨那次 300+ 题材各自实时抓取、失败回落实时链路的旧实现按用户要求已撤回，本轮是重新设计后的版本。
+- 实际变化（数据库）：新增 `dist/migrations/011-comic-shelves.sql` 与四张表——`comic_shelf_batches`（批次与状态 building/ready/active/superseded/failed）、`comic_shelves`（批次内题材，含 ord/数量）、`comic_shelf_items`（作品快照 jsonb，按 work_id 建索引）、`comic_shelf_state`（单行指针指向当前批次）。`dist/lib/migrations.mjs` 注册 11；`dist/lib/db.mjs` 启动校验 10→11；`dist/migrate.mjs` 文案改为「schema version 11 ready」。
+- 实际变化（服务端）：新增 `dist/lib/comic-shelves.mjs`（抓取→入库→切换→读取→调度）与 `dist/lib/comic-shelf-genres.mjs`（纯函数题材聚类）。题材来自 `/api/comic/categories` 的并集（实测 302 个），先按繁简归一合并（302→282），再按「有多少源提供」排序；每个题材复用现有 `browseComicSources()` 抓一页，取前 12 部并立即落库，**单题材失败只影响自己**，完成 ≥2 部才建货架。`buildComicShelfSnapshot()` 抓完即调用 `publishComicShelfSnapshot()`：把新批次标 active、上一批中这一批没抓到的题材整组复制过来（沿用旧内容）、重排 ord、重算数量，然后 `DELETE FROM comic_shelf_batches WHERE id<>当前`，旧内容连同快照一起删掉。
+- 实际变化（作品快照恢复）：`dist/lib/comic-sources.mjs` 的虚拟作品增加 `sourceId`；新增 `exportVirtualRecord(workId)` 导出可序列化快照、`configureShelfRestore(fn)` 注册兜底恢复；`restoreVirtualWork()` 先查 `reading_virtual_works`，再查货架快照，进程重启后仍能打开详情、目录和章节。
+- 实际变化（接口）：`dist/lib/reading-routes.mjs` 新增公开接口 `GET /api/comic/shelves`（不带 genre 返回当天批次索引 `{shelves:[{genre,name,count}],refreshedAt,batch}`，带 `genre` 返回该货架作品，支持 `source` 过滤，未知题材 404）；管理端新增 `GET /api/admin/comic/shelves`（状态）、`POST .../build`（202 启动抓取，不阻塞请求）、`POST .../publish`（手动切换）。`dist/server.js` 启动时调用 `startComicShelfScheduler()`：04:00 抓取、06:00 兜底（判断 `published_at` 是否已过当天 04:00），启动后 12 秒做一次 bootstrap（无数据、或今天还没换过内容时补抓）。
+- 实际变化（前端）：`dist/app.js` 的 `scheduleComicHome()` 改为「一次取索引 + 每个货架只读数据库」：不再调用 `/api/comic/categories` 和 `/api/comic/browse?genre=`，不再轮询 pending、不再 `Math.random()` 打散、不再只取 10 部；货架按 DB 顺序渲染，单个货架失败只在该行显示重试，索引失败整块重试，空批次提示「题材货架正在准备中」。为 157+ 货架的重绘加了 signature 判断，只有变化的货架才重建卡片；`dist/index.html` 的 app.js 版本升为 `20261031comic-shelf-db`。
+- 实际变化（文档/授权）：`deploy/permissions.sql` 补 `reading_virtual_works`（既有遗漏）与四张货架表的 GRANT/序列权限；`README.md`、`docs/postgres-migration.md` 的结构版本由过期的 8 更新为 11 并说明 011。
+- 涉及文件：新增 `dist/migrations/011-comic-shelves.sql`、`dist/lib/comic-shelves.mjs`、`dist/lib/comic-shelf-genres.mjs`、`test/comic-shelf-genres.test.mjs`、`test/comic-shelves.test.mjs`；修改 `dist/lib/migrations.mjs`、`dist/lib/db.mjs`、`dist/migrate.mjs`、`dist/lib/comic-sources.mjs`、`dist/lib/reading-routes.mjs`、`dist/server.js`、`dist/app.js`、`dist/index.html`、`deploy/permissions.sql`、`README.md`、`docs/postgres-migration.md`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 实际验证：
+  1. 迁移：`node --env-file=.local-postgres/app.env dist/migrate.mjs` 输出 `PostgreSQL schema version 11 ready`，`schema_migrations` max=11，四张 `comic_shelf*` 表存在。
+  2. 全量抓取（本机真实源，12 个启用源）：耗时 **6 分 15 秒**，302 个题材合并为 282，最终 **157 个货架、1848 部作品**入库并立即切换；批次 100 为 active，旧批次已删除。125 个冷门标签因不足 2 部作品不建空货架。
+  3. 接口：`/api/comic/shelves` 返回 batch 100、157 个货架；`?genre=冒险` 返回 12 部真实作品；`?source=` 过滤后 26 个货架；未知题材 404。157 个货架 + 1848 部作品全量读取（3 并发）共 **301ms、约 1.4MB**，单请求普遍 2–4ms。
+  4. 重启恢复：服务进程重启后直接请求货架作品的 `/api/reading/works/vw-*` 返回 200（2.6ms，快照来自数据库），`/sources` 200，爱看漫作品的章节接口 200（2 / 4 / 80 章）。
+  5. 测试：`comic-home` 17/17（改写 7 条快照用例：只读数据库、顺序稳定、索引重试、按源过滤、单货架失败、切页取消、空批次提示）、`comic-shelf-genres` 4/4、`comic-shelves` 1/1（独立测试库验证切换/沿用/删旧批次/数量一致/按源过滤/快照恢复）；回归 `comic-search-ui` 39、`comic-source-admin-ui` 29、`novel-source-ui` 7、`page-router` 6、`page-static-routes` 8、`history-ui` 13、`admin-works-scope` 3、`comic-browse-pages` 22、`comic-categories` 18、`comic-search-jobs` 7、`catalog-optimization` 7，**合计 181 项通过、0 失败**（`catalog-optimization` 中断言 `max(version)=11` 的既有失败本次转为通过）。
+- 已修的 bug：① 首页每个题材各自实时抓取并被前端再次随机打散，导致每次刷新内容都变；② 进程重启后从货架进入详情/目录报「作品缓存已过期」；③ 302 个题材 × 多源并发造成的首屏风暴（现在一次索引 + 3 并发读库）；④ `deploy/permissions.sql` 漏授 `reading_virtual_works`；⑤ 文档结构版本长期停在 8。
+- 未执行/风险：① 未做浏览器视觉/点击验收（本机 4321 已跑新代码，仅用接口与 vm 测试验证），手机宽度未实测；② 04:00 全量抓取约 6 分钟、约 1200+ 次上游请求，源站限流时会有题材沿用旧内容（这是刻意的降级）；③ `漫画人` 源章节接口仍返回 502「HTML 节点已释放」，属该源脚本/运行时既有问题，非本轮引入，未修复；④ 首次在空库启动会在 12 秒后自动抓一轮（约 6 分钟），期间首页显示「准备中」；⑤ 未跑全量 `npm test`、lint、typecheck、e2e（仓库未装 vitest）；⑥ 缓存 60 秒的当前批次指针意味着手动 publish 后最多 1 分钟内其他进程仍读旧批次（单进程部署无影响）。
+- 提交状态：未提交、未推送、未 `git add`；新增迁移与两个 lib 文件、两个测试文件均为未跟踪文件，数据库已在本机开发库执行 011。
+
+### 2026-10-31 · 漫画搜索提速：结果入库缓存 24 小时 + 增量渲染，不再每次等全部源
+
+- 用户诉求：原话「那漫画搜索页怎么搞，他是全部源的漫画，每次都要等源加载，也好卡，但是作品又太多也不好弄数据库」。要点：搜索必须跨全部源，冷启动慢、轮询时页面卡，且担心作品量太大不适合入库。
+- 诊断（实测）：① 新关键词一次冷搜索要 5–8 秒才凑齐（12 个源并发、单源超时 15 秒），且每次换词都重来；② 服务端结果只在内存缓存 15 分钟，重启即失效；③ 前端每 500ms 轮询一次，只要结果顺序变化就 `innerHTML` 重建最多 60 张卡片（图片重新布局，这是「卡」的主因）；④ 浏览器 sessionStorage 缓存同样只有 15 分钟，且只按完全相同的词命中。
+- 结论：**不需要把作品全量入库**。只缓存「关键词 + 源 + 题材 → 命中结果」，一条查询最多 60 部、约几十 KB；真正占空间的是被搜过的词，不是全站作品。
+- 实际变化（数据库）：新增 `dist/migrations/012-comic-search-cache.sql`——`comic_search_cache`（key 哈希、query/source/genre、payload 里的 workIds 顺序与源错误、hits、created_at、expires_at）与 `comic_search_works`（work_id → 作品快照，供详情/章节恢复）。TTL 24 小时，最多 400 条查询、30000 份作品快照，写入时按 5 分钟节流清理过期与超额。`db.mjs`/`migrations.mjs`/`migrate.mjs` 的 schema 版本升到 12。
+- 实际变化（服务端）：新增 `dist/lib/comic-search-cache.mjs`（读写/恢复/统计）；`dist/lib/comic-search-jobs.mjs` 增加可选 `onSettled(snapshot,key)`，全部源结束后回调一次；`dist/lib/comic-sources.mjs` 的 `searchComicSources()` 先查库（命中直接返回 `cached:true, pending:false`，不创建搜索任务），未命中才并发各源；单源搜索超时 15s→8s；新增 `configureSearchRestore()`，`restoreVirtualWork()` 按「阅读快照 → 首页货架 → 搜索缓存」顺序恢复。缓存模块用动态 `import()` 按需加载，纯逻辑测试与脚本不连库也能跑。
+- 实际变化（前端）：`dist/app.js` 的搜索轮询改为**只追加新命中的作品**（`shown` 集合 + `insertAdjacentHTML`），不再整块重建；sessionStorage 缓存 TTL 15 分钟→12 小时；结果区统计用已显示数量，命中缓存时标注「缓存结果」；`index.html` 版本升为 `20261031search-cache`。`dist/lib/reading-routes.mjs` 注册搜索缓存的快照恢复。
+- 涉及文件：新增 `dist/migrations/012-comic-search-cache.sql`、`dist/lib/comic-search-cache.mjs`、`test/comic-search-cache.test.mjs`；修改 `dist/lib/comic-sources.mjs`、`dist/lib/comic-search-jobs.mjs`、`dist/lib/reading-routes.mjs`、`dist/lib/db.mjs`、`dist/lib/migrations.mjs`、`dist/migrate.mjs`、`dist/app.js`、`dist/index.html`、`deploy/permissions.sql`、`README.md`、`docs/postgres-migration.md`、`test/catalog-optimization.test.mjs`（版本断言 11→12）、`test/novel-source-ui.test.mjs`（资源版本）。
+- 实际验证：
+  1. 迁移：`PostgreSQL schema version 12 ready`，两张 `comic_search_*` 表与索引存在。
+  2. 冷搜索「海贼王」：8.3 秒完成 12/12 个源、60 部；同一关键词再次搜索 **2ms**、`cached=true`、`pending=false`，不触发任何源请求。
+  3. 跨进程：用新 Node 进程（内存为空）按缓存 workId 恢复作品成功（`海贼王剧场版 红发歌姬 / 再漫画`），证明缓存结果点开详情不再 404。
+  4. 缓存统计：1 条查询、60 份作品快照；测试库验证「顺序不变、过期失效、作品快照过期读不到、空结果不写缓存」。
+  5. 测试：`comic-search-ui` 39、`comic-categories` 18、`comic-search-jobs` 7、`comic-browse-pages` 22、`comic-source-checks` 32、`comic-home` 17、`comic-shelves` 1、`comic-search-cache` 1、`catalog-optimization` 7，**合计 144 项通过、0 失败**。
+- 未执行/风险：① 冷搜索仍要 8 秒才「全部源结束」，但首批结果仍是 250–500ms 出现，之后逐源追加；② 缓存最长 24 小时，源站下架的作品仍可能出现在缓存里，点开若章节失效会由阅读器提示；③ 400 条查询上限按 LRU 淘汰，超出后老词重新实时搜索；④ 未做浏览器视觉/点击验收，手机宽度未实测；⑤ 未跑全量测试、lint、typecheck、e2e。
+- 提交状态：未提交、未推送、未 `git add`；新增迁移与 lib/测试文件均为未跟踪文件，本机开发库已执行 012。
+
+### 2026-10-31 · 修复启动脚本健康检查误判并启动预览
+
+- 用户诉求：原话「启动项目」。
+- 排查：脚本已经把服务拉起来了，但探活用 `$response.Content.Contains('映集')`；PowerShell 5.1 默认按非 UTF-8 解码响应，中文匹配必然失败，于是脚本报「预览未能启动」，实际 4321 已返回 200。另确认环境既有坑：PS 5.1 会话里 `HTTP_PROXY` / `http_proxy` 大小写同名变量会让 `Start-Process` 抛「已添加项」异常。
+- 实际变化：`启动预览.ps1` 两处 `Invoke-WebRequest` 加 `-UseBasicParsing`，探活改为匹配 ASCII 标记 `Content -match '/app\.js\?v='`，不再依赖中文解码。
+- 实际验证：清掉 6 个代理变量后启动，PostgreSQL 与预览服务均就绪；`/health/live` 200、首页 200、`/api/comic/shelves` 返回 batch 100 / 157 个货架、`/api/comic/search?q=海贼王` 命中缓存 60 部（`cached=true`、`pending=false`）。
+- 未执行/风险：本轮服务以本会话后台任务常驻 4321，未做长期守护；工具沙箱会回收脚本派生的子进程，正常桌面环境双击运行不受影响。未改 `preview-start.mjs` 与守护逻辑。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 分类/搜索页刷新不再重抓源：首页缓存复用、失败源冷却、单页超时收紧
+
+- 用户反馈：原话「刷新界面还是重新加载源而且作品很慢加载完，滑不动还没加载新的」。
+- 复现：用 Edge 实测 `/comic/categories`，首屏 24 张、页面可滚动、滚到底能加载到 48 张；服务端日志显示刷新后仍反复请求 `/api/comic/browse`，且每页要等数个 9 秒超时的源，期间滚动到底也不会出下一页。
+- 根因：① `comic-browse-pages` 在页面有任何源报错时会删除首页缓存（`firstPages`），所以每次刷新都重建会话、重新抓源；② 单源浏览超时 9 秒，空页重试上限 8 轮，慢源会把一页拖到几十秒；③ 浏览会话 TTL 只有 5 分钟。
+- 实际变化：`comic-browse-pages.mjs` 新增 `fresh` 选项（只有显式 `fresh=1` 才丢弃首页缓存），错误快照不再自动失效；空页重试上限 8→4。`comic-sources.mjs` 单源浏览超时 9s→5s，新增失败源 3 分钟冷却（期间直接快速失败，不再每页陪等），浏览会话 TTL 5 分钟→30 分钟，`browseComicSources` 透传 `fresh`，源配置变更时清空冷却。`reading-routes.mjs` 把 `fresh=1` 传给浏览。`app.js` 的「重新加载」按钮请求携带 `fresh=1`，普通刷新不带；`index.html` 版本升为 `20261031browse-cache`。
+- 实际验证（本机 4321）：`/api/comic/browse?all=1` 冷启动 7.4s（含首次分类加载）→ 同参刷新 **26ms** → `fresh=1` 强制重建 2.3s → 第 2 页 12ms；Edge 实测刷新后 1 秒内已渲染 24 张，滚动到底 3 秒内加载到 48 张。回归 `comic-browse-pages` 22、`comic-search-ui` 40、`comic-home` 17、`novel-source-ui` 7 全部通过（更新了空页重试次数、错误快照复用、browse 参数透传三处断言）。
+- 未执行/风险：冷启动首访仍要等慢源（单源最多 5 秒，先返回已到结果）；失败源在冷却的 3 分钟内不会贡献内容，列表里仍显示「N 个源暂不可用」；搜索单源超时仍是 8 秒，本轮未动；未做手机宽度验收。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 搜索结果长期保留：缓存 24 小时延长到 30 天，只在源变更时失效
+
+- 用户反馈：原话「那个搜索页怎么一会就重新加载源，其余来源加载中 7/9 · 2 个源暂不可用，不能一直保留吗，有源启用或不启用才加载，加载完就继续保留」。
+- 判断：符合「只有源启用/停用才重搜」的预期，但原缓存 TTL 只有 24 小时、浏览器 sessionStorage 只有 12 小时，过期后同词仍会重新并发各源；另外源被停用后，浏览器里旧结果不会自动移除。
+- 实际变化：`dist/lib/comic-search-cache.mjs` 的 TTL 24 小时 → **30 天**（仍受 400 条查询 / 30000 份作品快照的 LRU 上限约束，源新增、启停、删除时依旧整体作废并重搜）；`dist/app.js` 的 sessionStorage 搜索缓存同步为 30 天；搜索最终响应里若已不含页面上某些作品（停用源被摘除），一次性按服务端结果重绘，避免旧源残留；`index.html` 版本升为 `20261031search-keep`。
+- 实际验证：重启服务后 `火影忍者` 61ms、`海贼王` 22ms 直接 `cached=true`（跨重启仍有效）；新词 `灌篮高手` 首查 260ms 出首批、约 8 秒凑齐并落库，10 秒后同词再查 38ms 命中 30 部；新增用例「最终结果不含的作品会从页面移除」通过，`comic-search-ui` 40/40、`novel-source-ui` 7/7。
+- 未执行/风险：30 天是「长期保留」与「源站内容变化」之间的折中，作品下架或改名后缓存列表不会自动更新，需等源变更或手动清表；超过 400 个不同关键词后按创建时间淘汰最早的查询；未做浏览器视觉验收。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 选源改为浏览该源「全部作品」，不再直接给推荐流
+
+- 用户反馈：原话「还有分类筛选我选源怎么是给我放推荐页，我要的是放那个源所有作品」。
+- 诊断：`/api/comic/browse` 只在带 `genre` 时走 `runtime.category()`，选源但不选题材时一直走 `runtime.explore()`，所以看到的是源推荐流。实测 12 个启用源中 9 个提供名为「全部」的分类（拷贝漫画×2、Komiic、爱看漫、漫画柜、再漫画、优酷漫画、GoDa、漫画人），MangaDex / Lanraragi / CCC 追漫台没有。
+- 实际变化（服务端）：`comic-categories.mjs` 在原有过滤后的 `bySource` 之外保留 `rawBySource`（「全部」这类分类被题材过滤器排除，但仍可浏览）；`comic-sources.mjs` 新增 `ALL_CATEGORY_SCOPE`、`pickAllCategory()`、`resolveSourceAllCategory()`，`browsePages` 的 `listSources` 改为用 `rawBySource` 匹配题材，并支持用哨兵 `__all__` 聚合「各源的『全部』分类」。`/api/comic/browse` 新增 `all=1`：选源时解析该源的「全部」分类名再按其分页；无该分类、分类接口报错、或首页为空时自动降级为推荐首页，并在 `note` 里说明；不带 `source` 的 `all=1` 用各源「全部」分类聚合成「全部漫画」。响应新增 `mode`（all/genre/explore）与 `note`。
+- 实际变化（前端）：`fetchComicBrowsePage` 在无题材时带 `all=1`；标题按模式显示「源名 · 全部作品」或「源名 · 源推荐」；加载结束提示优先展示服务端 `note`；`index.html` 版本升为 `20261031source-all`。
+- 实际验证（本机 12 源逐个请求）：再漫画 20 部、爱看漫 24、GoDa 18、漫画人 21、CCC 24、Lanraragi 8、MangaDex 24（无「全部」→ 推荐 + 提示）；拷贝漫画「全部」分类超时后自动降级，返回 24 部推荐并提示；「全部漫画」第一页 24 部、第二页 24 部、`hasMore` 连续。回归 `comic-browse-pages` 22、`comic-search-ui` 39、`comic-home` 17、`novel-source-ui` 7 全部通过。
+- 未执行/风险：拷贝漫画「全部」分类要等 9 秒超时再降级，整次请求约 20 秒（源站问题）；漫画柜、优酷漫画、Komiic 本身不稳定（超时 / `temp is not defined` / fetch failed），选这些源可能仍报「推荐暂不可用」；「全部漫画」只聚合有「全部」分类的源，MangaDex 这类大目录源不在其中，属刻意取舍；未做浏览器视觉验收。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 新增/停用漫画源时作废搜索缓存，停用源立即从货架摘除
+
+- 用户提问：「如果我后面重新加一个源会怎么样」「还有启用的源后面不启用」。核对后发现两个真实缺陷：① 搜索结果缓存 24 小时，键里只有「关键词+源+题材」，新增源后旧关键词仍返回旧结果，新源作品最长 24 小时不会出现；② 停用/删除源后，首页货架快照里仍有它的作品，卡片能点开但章节因源停用而失败，最长要等到第二天 04:00 才消失。
+- 实际变化（搜索缓存）：`dist/lib/comic-search-cache.mjs` 新增 `clearComicSearchCache()`（清空 `comic_search_cache` 与 `comic_search_works`）；`dist/lib/comic-sources.mjs` 的 `persist()`（新增、仓库导入、启停、删除源的唯一写入口）在清内存缓存后调用它，失败只记日志、不影响源配置保存。
+- 实际变化（货架摘除）：`comic-sources.mjs` 新增 `configureShelfInvalidation(handler)`；`persist()` 对比写入前后的源集合，算出「被删除或由启用改为停用」的 id 并回调。`dist/lib/comic-shelves.mjs` 新增 `removeComicShelfSources(ids)`：删除这些源在当前批次的 `comic_shelf_items`，重算每个题材的 `item_count`，删掉空题材，并同步批次的 `shelf_count`/`item_count`；`reading-routes.mjs` 注册该回调。停用源的货架作品立即消失，不再等下一次抓取。
+- 实际验证：`comic-shelves` 测试新增「移除 src-b 后科幻整行消失、作品快照读不到、批次数量变为 1/1」并通过；`comic-search-cache` 测试新增「写入→整体清空→读不到」并通过；回归 `comic-source-checks` 32、`comic-categories` 18、`comic-search-ui` 39、`comic-home` 17 全部通过。重启 4321 后 `/health/live` 200、157 个货架、`海贼王` 搜索命中缓存 60 部。
+- 未执行/风险：**新增**源的作品与题材仍需等 04:00 抓取（或管理端手动 `POST /api/admin/comic/shelves/build`，约 6 分钟）才会出现在首页；停用源只会摘掉该源的货架作品，搜索缓存整体作废后首次搜索会重新并发各源，略慢。改动已重启预览服务生效。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 漫画首页选中来源后隐藏历史记录与收藏货架
+
+- 用户诉求：原话「在漫画首页选了分类筛选的源，就不用显示历史记录和收藏作品」。
+- 实际变化：`dist/app.js` 的 `renderComic()` 把 `#comic-personal` 的渲染条件从「首页」收紧为「首页且未选源」；`loadComicPersonal()` 与 `refreshComicPersonal()` 同样在 `comicSourceId` 非空时直接返回，避免为已移除的容器发请求；`index.html` 版本升为 `20261031hide-personal`。
+- 实际验证（Edge）：`/comic` 未选源时 `#comic-personal` 存在且含 2 个货架（历史/收藏）；`/comic?source=src-…` 时 `personal=false`、随机推荐仍在；在首页点开筛选并点某个源 chip 后，个人货架立即消失，切回「全部源」会重新出现。测试 `comic-home` 18/18（新增 4 条静态断言）、`novel-source-ui` 7/7、`comic-search-ui` 40/40。
+- 未执行/风险：历史记录与收藏本身没有按源归属，选源后是整体隐藏而不是只显示该源的记录；未做手机宽度验收。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 选中来源后题材筛选只显示该源的分类
+
+- 用户诉求：原话「我选了那个源，下面分类筛选应该只显示那个源的分类」。
+- 实际变化：`dist/app.js` 的 `renderComicFilters()` 在 `comicSourceId` 非空时，把题材 chips 过滤为 `item.sources.includes(comicSourceId)` 的分类；来源 chip 的点击逻辑新增「当前题材不被新源支持就回退到不限类型」，再同步地址并重渲染。`index.html` 版本升为 `20261031source-genres`。
+- 实际验证（Edge）：未选源时题材 chips 303 个（302 题材 + 不限类型）；选「拷贝漫画(多账号)」后 51 个（50 个该源分类 + 不限类型），抽查为 愛情 / 歡樂向 / 冒險 / 奇幻 / 百合。测试 `comic-search-ui` 41/41（改写「分类下拉只显示当前源支持的题材」并新增「切到不支持当前题材的源会清空题材」）、`comic-home` 18/18、`novel-source-ui` 7/7。
+- 未执行/风险：未选源时仍显示全部 302 个题材；切源清空题材会让结果列表回到该源「全部作品」，属预期；题材分类 30 分钟缓存，后台改源后最迟 30 分钟才反映到下拉；未做手机宽度验收。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 排查预览「服务繁忙」：重复启动导致 PostgreSQL 自关闭
+
+- 现象：预览面板整页显示「暂时无法加载 / 服务繁忙，请稍后重试 / 重试」。
+- 排查：`/health/live` 200，但 `/health/ready` 503、`/api/home`、`/api/movies`、`/api/filters` 全部 503；`netstat` 显示 4321 在听、55432 不在听。`%TEMP%/yingji-postgres-b66500455b6d-server.log` 末尾：`lock file "postmaster.pid" contains wrong PID: 31460 instead of 30928` → `performing immediate shutdown because data directory lock file is invalid`。
+- 根因：本轮多次重启预览，多次触发 `scripts/dev-postgres.mjs`，短时间内起了两个 postmaster 抢同一个数据目录的 `postmaster.pid`，旧实例因此立即关机；服务进程没退出，所以只剩 503。
+- 处理（无代码改动）：停掉旧后台任务 → 确认无 `postgres.exe`、无残留 `postmaster.pid` → 单实例执行 `node scripts/dev-postgres.mjs` + `dist/migrate.mjs`（输出 schema 12）→ 以单个后台任务常驻 PG + server。恢复后 `/health/ready` 200、`/api/home` 200（137ms）、`/api/comic/shelves` batch 100、搜索 `海贼王` 命中缓存 60 部。
+- 后续建议：本地预览同时只保留一个启动来源（`启动预览.ps1` 或一个后台任务），不要连续重复启动；出现「服务繁忙」先看 `/health/ready` 与 55432 是否在听。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 货架改为「源 × 题材」维度：选源后每个题材直接 12 部
+
+- 用户反馈：原话「还有什么方式好」，发生在选源后每个题材只有 3 部、准备把每类快照从 12 调到 36 时。用户选择「方案一 矩阵入库」，抓取预算「都可以」。
+- 诊断（用批次 100 的真实数据）：1848 部作品只覆盖 **6 个启用源**，MangaDex 独占 912 部；214 个「题材 × 源」组合里 **118 个是单源独占 12 部**，多源题材被跨源均分后每源只剩 3–4 部。结论：问题在维度设计（一页跨源抓再均分），不是数量，调大到 36 只能缓解且快照膨胀 3 倍。
+- 实际变化（数据库）：新增 `dist/migrations/013-comic-shelves-source.sql`。`comic_shelves` / `comic_shelf_items` 增加 `source_id`，主键改为 `(batch_id, source_id, genre)` 与 `(batch_id, source_id, genre, work_id)`，外键同步重建；升级时按作品快照里的 `sourceId` 回填老批次并把原题材行拆成「源 × 题材」行，**当前批次全程可读**，不需要等重建。批次 `shelf_count` 口径固定为「不同题材数」，不是源内行数。`migrations.mjs` / `db.mjs` / `migrate.mjs` 升到 13。
+- 实际变化（抓取）：`dist/lib/comic-shelves.mjs` 重写 `runBuild`：先取每个源自己的分类（`listComicCategoryGroups()` 暴露 `bySource` / `rawBySource`），用题材并集定显示名与顺序，再**按源摊平成抓取任务**（本机 12 源共 569 个「源 × 题材」）。每个任务调新增的 `fetchSourceGenreWorks()` 直接向该源该分类取一页，取 12 部落库；不再走浏览会话，也不受浏览失败冷却影响。源内串行、源间 4 并发；单源连续失败 2 次或占用超过 12 分钟就跳过它剩余题材；单次读取超时 12 秒。`ITEMS_PER_SHELF` 36→12。
+- 实际变化（读取与兜底）：`readComicShelfIndex` 不选源时按题材聚合（`MIN(ord)` 排序），选源只返回该源有作品的题材；`readComicShelfItems` 选源读该源那一行，不选源按 `ord, source_id` 交错去重。分类接口挂掉的源（拷贝漫画、优酷等）没有快照，索引返回单行「全部作品」并标记 `fallback`，读取时实时向该源取一页，失败给出「该源暂时不可用…」而不是空白页。`removeComicShelfSources` 改按 `source_id` 删除；发布沿用逻辑改按「源 + 题材」对齐。
+- 实际变化（纯函数与测试）：`clusterShelfGenres` 输出补 `key`；新增 `planSourceTasks(genres, bySource)`（繁简同义映射到同一货架、同源同名只抓一次），放进 `comic-shelf-genres.mjs` 保持可单测不连库。前端只改「查看全部」链接：`__all__` 兜底货架不再把假题材写进 URL；`index.html` 版本升到 `20261031shelf-by-source`。
+- 涉及文件：新增 `dist/migrations/013-comic-shelves-source.sql`；修改 `dist/lib/comic-shelves.mjs`、`dist/lib/comic-shelf-genres.mjs`、`dist/lib/comic-sources.mjs`（新增 `listComicCategoryGroups`、`fetchSourceGenreWorks`）、`dist/lib/migrations.mjs`、`dist/lib/db.mjs`、`dist/migrate.mjs`、`dist/app.js`、`dist/index.html`、`README.md`、`docs/postgres-migration.md`、`test/comic-shelves.test.mjs`、`test/comic-shelf-genres.test.mjs`、`test/comic-categories.test.mjs`、`test/catalog-optimization.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 实际验证：
+  1. 迁移：`PostgreSQL schema version 13 ready`；老批次 100 拆分后 214 行 / 157 题材 / 6 源，仍可直接读。
+  2. 全量抓取：**76 秒**、569 个任务，最终 **6 个源 2563 部**（MangaDex 76 货架 912 部、再漫画 39/424、爱看漫 37/444、GoDa 30/360、漫画人 26/308、CCC 10/115），每个货架基本都是 12 部；批次 167 已切换。
+  3. 接口：无源索引 158 个题材（45–82ms）；选再漫画 39 个题材、首个「冒险」12 部 10–20ms 且全部同源；无源「冒险」12 部来自 4 个源；货架作品详情 200（快照恢复）。
+  4. 浏览器（Edge）：选再漫画 → 39 行 424 张卡、首行 12 张、个人货架隐藏、随机 10 张；不选源 → 158 行 1849 张卡、个人货架在；选分类挂掉的源 → 单行「全部作品」，能拿到就正常展示，拿不到显示提示 + 重试。
+  5. 测试：`comic-shelves`（DB）、`comic-shelf-genres` 5、`comic-search-cache`、`catalog-optimization` 7、`comic-home` 18、`comic-search-ui` 41、`novel-source-ui` 7、`comic-browse-pages` 22、`comic-categories` 18、`comic-source-checks` 32、`comic-search-jobs` 7、`page-router` 6、`page-static-routes` 8、`history-ui` 13、`admin-works-scope` 3，**合计 189 项通过、0 失败**。
+- 已修的 bug：① 跨源抓一页再均分，导致选源后每题材只剩 3–4 部；② `test/comic-categories` 的空页预算断言仍按旧的 8+绑定数，实际实现早已是 4+绑定数（16/4），长期红着；③ 升级迁移会把当前批次清空的问题（改为按快照回填 sourceId 后再拆行）；④ 分类接口挂掉的源选进去是空白首页（改为「全部作品」兜底 + 明确提示）。
+- 未执行/风险：① 12 个启用源里只有 6 个能出内容——**拷贝漫画(多账号)、拷贝漫画、Komiic、漫画柜、优酷漫画** 的分类接口分别是超时、`fetch failed`、`temp is not defined`（优酷为源脚本自身报错），Lanraragi 无分类；这些源选进去走「全部作品」兜底，能否出内容取决于源当时是否可用，与本次改动无关，也未修复它们的脚本。② 再漫画 46 个分类里有 7 个返回空，不建空货架。③ 优酷漫画有 167 个分类，占任务量 30%，一旦它恢复会显著拉长抓取时间，目前 12 分钟单源预算会截断。④ 未跑全量 `npm test`、lint、typecheck、e2e；未做手机宽度验收。
+- 提交状态：未提交、未推送、未 `git add`；新增迁移为未跟踪文件，本机开发库已执行 013。
+
+### 2026-10-31 · 漫画货架刷新频率改为每周一次（周一 04:00）
+
+- 用户要求：原话「改成每周一次」。
+- 实际变化：`dist/lib/comic-shelves.mjs` 的调度从「每天 04:00 构建 / 06:00 兜底」改成「每周一 04:00 构建 / 当天 06:00 兜底」。新增周锚点计算——`weekBuildAnchor(reference,{weekday:1,hour:4})` 与 `nextWeekBuild(reference)` 放进纯函数模块 `dist/lib/comic-shelf-genres.mjs`，`comic-shelves.mjs` 只负责按锚点定时与判断「本周是否已换过内容」（`refreshedToday` → `refreshedThisWeek`，比较 `published_at >= 本周一 04:00`）。启动检查同步改成「本周构建时间已过但内容还没换过才补抓」，因此进程重启不会因为跨天而重复抓取。删除已无用的 `PUBLISH_HOUR`，兜底时间改由 `BUILD_HOUR + 2h` 表达；同步更新 `server.js`、`reading-routes.mjs`、`docs/postgres-migration.md` 里的「每天 04:00」表述。
+- 涉及文件：`dist/lib/comic-shelves.mjs`、`dist/lib/comic-shelf-genres.mjs`、`dist/server.js`、`dist/lib/reading-routes.mjs`、`docs/postgres-migration.md`、`test/comic-shelf-genres.test.mjs`。
+- 实际验证：新增用例「货架每周构建：锚点固定在周一 04:00，过了当天再顺延七天」（2026-10-31 周六 → 锚点 10-26 04:00、下次 11-02 04:00；周一 03:00 → 当天 04:00；周一 05:00 → 下周一），`comic-shelf-genres` 6/6 通过。服务重启后 `/health/ready` 200、货架仍为 158 个题材 / batch 167（发布于 14:51，落在本周锚点之后，启动检查正确地没有重复抓取）。
+- 未执行/风险：① 未等待到真实的周一 04:00 触发（只验证了锚点计算与启动不重复抓取），周一实际触发依赖系统时钟与 `setTimeout` 长延时；② 单次 `setTimeout` 最长 24.8 天，一周的延时时长远小于该上限，不受影响；③ 未跑全量测试，只跑了 `comic-shelf-genres`；④ 现有批次是今天（周六）抓的，下一次自动构建是 11-02 周一 04:00。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 搜索页提速：分类缓存改按源、冷词超时收紧
+
+- 用户反馈：原话「搜索页的适合加载好慢」→ 补充「就是点击搜索页，他是加载全部的」「选单个源也好慢」。
+- 定位：搜索/全部漫画页在取数前都要先 `categories.get()` 把**全部 12 个源**的分类抓一遍（4 并发、单源超时 9 秒，挂掉的源要等满 3 轮），单源页明明只需要自己那一个源，也要陪等整轮；另外 `browseComicSources()` 返回前还会再 `await categories.get()` 凑错误提示，首包被二次拖慢。实测冷启动下「单源全部作品」首包 1624ms、全部源首包 4378ms。冷词搜索则是单源超时 8 秒，两个必挂的源（漫画柜、拷贝漫画(多账号)）每次都等满，收敛恒定 8.1 秒。
+- 实际变化（分类缓存）：`dist/lib/comic-categories.mjs` 由「整包缓存 + 指纹」改为**按源存储**：每个源一条 `{stamp,expires,raw,items,error}`，新增 `getFor(ids,{wait})` 只加载/只等待指定源，`get({wait})` 支持等待上限，结果额外返回 `ready`（已读过的源 id）。失败源缓存 60 秒，成功 30 分钟；`clear()` 语义不变。
+- 实际变化（浏览取数）：`dist/lib/comic-sources.mjs` 的 `listSources` 改为接收 `sourceId`，只等目标源自己的分类——单源 1500ms、全部源 500ms 上限，超时后未读到的源先按推荐参与（确认没有「全部」分类的才排除；单源确实没有「全部」时退回该源推荐，不再空白页）。`browseComicSources()` 尾部凑错误提示的 `categories.get()` 改为 `wait:150`，不再二次阻塞；分类读取超时 9s→5s。`dist/lib/comic-browse-pages.mjs` 把 `sourceId` 透传给 `listSources`，并把会话指纹从「整份源记录（含数百 KB 脚本）」改成 `[id, updatedAt, enabled]`，避免每次请求白白序列化几 MB，也避免分类刚就绪就被判成「来源配置已变更」而 410。
+- 实际变化（搜索超时）：单源搜索超时 8s→5s，并新增超时记忆——超时过的源 10 分钟内只用 2s 超时快速失败，成功即清除。`dist/app.js` 的提示文案由「已搜索 X/Y 个源，继续搜索…」改为「其余 X/Y 个源仍在补充…」，轮询退避 400→800→1200ms（原来固定 500ms）。
+- 涉及文件：`dist/lib/comic-categories.mjs`、`dist/lib/comic-sources.mjs`、`dist/lib/comic-browse-pages.mjs`、`dist/app.js`、`dist/index.html`、`test/comic-categories.test.mjs`、`test/comic-browse-pages.test.mjs`、`test/novel-source-ui.test.mjs`（版本断言）。
+- 实际验证（本机真实源，进程重启后冷缓存）：
+  1. 浏览首包：全部源 **4378ms → 938ms**，单源 **1624ms → 259ms**；单源完成 668ms（20 部），热请求 2–6ms。
+  2. 题材页（冒险）首包 235ms、首批 21 部、完成 1458ms。
+  3. 冷词搜索收敛 **8157ms → 5164ms**；紧接着的下两个新词 3101ms / 2085ms（慢源记忆生效）；已缓存词 5–28ms。
+  4. 浏览器（Edge）：`/comic/categories` 约 2.4s 出 24 张卡；`?source=再漫画` 约 2.4s 出 20 张卡（含页面自身加载）。
+  5. 测试：`comic-categories` 19（新增「按源读取分类只加载目标源」）、`comic-browse-pages` 22、`comic-search-ui` 41、`comic-source-checks` 32、`comic-home` 18、`novel-source-ui` 7、`comic-shelf-genres` 6、DB：`comic-shelves` 1、`comic-search-cache` 1、`catalog-optimization` 7，**合计 154 项通过、0 失败**。
+- 已修的 bug：① 看单个源也要先抓全部源分类（首屏多等 1–7 秒）；② 浏览接口返回前二次等待全站分类；③ 浏览会话指纹序列化整份源脚本；④ 搜索被两个必挂源拖到 8 秒才「搜索完成」。原有「空页预算 8→4」的历史断言同步为 16/4。
+- 未执行/风险：① 分类等待上限（单源 1500ms、全部源 500ms）意味着**极冷启动的首屏可能混入个别源的推荐内容**（该源分类还没读到），刷新一次即完整；② 指纹改用 `updatedAt`，若历史数据有缺失 `updatedAt` 的源，改名/换脚本不会立刻失效会话（现有写入路径都会写 `updatedAt`）；③ 分类下拉超时上限 4 秒，极端情况可能少几个源的题材；④ 未跑全量 `npm test`、lint、typecheck、e2e，未做手机宽度验收。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 全部漫画改为提前预取：离底部 1200px 就加载，首屏自动补到两页
+
+- 用户反馈：截图是底部的「已显示可用漫画，其余来源正在后台加载…」，原话「就是这样，应该提前加载多行到一定距离再提前加载」。要的是**提前量**：不要等滚到最底才开始读下一页。
+- 实际变化（前端）：`dist/app.js` 新增常量 `COMIC_PREFETCH_PX=1200`；`scheduleComicBrowse` 的 `IntersectionObserver` 的 `rootMargin` 由 `240px` 提到 `1200px`（约 2–3 行），无 `IntersectionObserver` 时的滚动兜底阈值同步改成 `withinPrefetch()`。`load()` 记录加载前的条数，一页结束后若 `sentinel` 仍在预取距离内且确实新增了作品，就继续 `setTimeout(load,0)` 补页——首屏一次凑够缓冲，不再一次只有 24 张；没有新增则停止，避免空转。等待文案改为「已显示 N 部，其余来源仍在加载，下滑会自动补齐…」。
+- 涉及文件：`dist/app.js`、`dist/index.html`（版本 `20261031prefetch`）、`test/comic-search-ui.test.mjs`、`test/novel-source-ui.test.mjs`（版本断言）。
+- 实际验证：浏览器（Edge，视口 720px）打开 `/comic/categories` 首屏 **48 张（2 页）**，`sentinel` 落在 2318px（阈值 1920）后停止；向下滚 1300px 后自动补到 **72 张**，说明是「提前一段距离」触发而不是触底触发。测试：`comic-search-ui` **42/42**（新增「离底部还有一段距离就开始预取下一页，凑够缓冲才停」，并把测试桩的 `sentinel.top` 默认值从 1000 改成 5000 以模拟视口外）、`novel-source-ui` 7、`comic-home` 18、`comic-browse-pages` 22 全部通过。
+- 未执行/风险：① 高分辨率大屏可能一次预取 3–4 页（约 96 张），请求略增但仍在会话缓存内；② 首屏多取一页会让首屏请求数从 1 次变 2 次（每页 24 部）；③ 未做手机宽度验收。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 · 预取再提前：1200px → 2400px 起，并按实际页高保留两页缓冲
+
+- 用户反馈：原话「还是不够提前」（上一版 rootMargin 1200px，首屏 48 张）。
+- 实际变化（前端 `dist/app.js`）：`COMIC_PREFETCH_PX` 1200→**2400**；`withinPrefetch()` 改为**自适应**——预取距离取 `max(2400, 实际每页高度 × 2)`，页高由 `box.scrollHeight` 在一次加载前后的增量测得，手机两列时一页更高，缓冲会跟着变大，不再用固定像素硬编码。`load()` 里同时记录加载前后的高度并更新 `pageHeight`。等待文案按状态区分：正在拼装当前页时是「已显示 N 部，其余来源仍在加载…」，加载下一页时是「正在加载更多漫画…」。
+- 涉及文件：`dist/app.js`、`dist/index.html`（版本 `20261031prefetch4`）、`test/novel-source-ui.test.mjs`（版本断言）。
+- 实际验证（Edge，视口 720px）：打开 `/comic/categories` 首屏 **72 张（3 页）**，sentinel 3539px、阈值 3120px（=720+2400）；只向下滚 600px 就自动补到 **96 张**并把 sentinel 推到 3855px，说明触发点远早于「快到底」。测试 `comic-search-ui` 42、`novel-source-ui` 7、`comic-home` 18 全部通过。
+- 未执行/风险：① 一页 24 部、桌面约 1100–1700px，首屏 3 页意味着首屏会发 3 次分页请求；② 快速连续下滑仍可能在极端网络下追不上（每页仍要一次往返），但没有骨架占位；③ 未做手机宽度实测，页高自适应逻辑按 `scrollHeight` 推算，理论上生效但未验证。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 启动服务与启动器 Node 版本修正
+- 实际变化：① 本机 4321 预览服务与嵌入式 PostgreSQL 55432 重新启动（`preview-daemon.mjs` 常驻拉起，迁移校验 schema version 13 通过）；② `preview-run.cmd` 中的 Node 路径由 WorkBuddy 内置 `22.22.2-6` 改为系统 `C:/Program Files\nodejs\node.exe`（实测 v24.22.1，与 `dist` 的 `engines >=24` 及现有 node_modules 原生模块 ABI 匹配；本轮 server.js 在 Node 24 下正常加载 sharp 等模块）。
+- 过程记录：PG 上次未正常关机，端口开放后仍处崩溃恢复期（57P03），先前一次性拉起方式下 web 进程过早启动即退出；改用带迁移重试与看门狗的守护方式后正常。工具沙箱会在命令结束时回收其派生进程，`preview-start.mjs` 的 detached 进程在沙箱会话内不能存活，故本机调试期间服务依托常驻守护任务运行；脱离会话启动仍用 `preview-run.cmd`（双击或计划任务）。
+- 涉及文件：`preview-run.cmd`。
+- 实际验证：`/health/live`、`/health/ready`、`/` 均 200；`/api/shelves`、`/api/movies` 200 且返回真实数据（The Invite 等）。
+- 未执行/风险：守护随本会话存活，会话结束后 4321/55432 会停止，需用户手动运行 `preview-run.cmd` 恢复；`preview-start.mjs` 本身未改动，其在计划任务场景仍可用。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 漫画题材筛选与「查看全部」统一为数据库货架题材
+- 问题：首页货架「爱情·查看全部」打开分类页后，筛选面板不选中「爱情」，且面板选「爱情」只命中精确同名分类的个别源（当次仅 12 部）；面板题材 chips 来自各源实时分类（302 个碎片，含 愛情/#爱情/Romance 等变体），与数据库每周归并的货架题材（158 个）是两套体系。
+- 实际变化：
+  1. `dist/lib/comic-shelf-genres.mjs` 新增 `comicGenreMatchKey()`：在 normalizeGenreName 之上再去掉开头符号，「爱情/愛情/#爱情」归一命中；纯符号题材归一为空串。
+  2. `dist/lib/comic-shelves.mjs` 新增 `readComicShelfGenreMap(genre)`：从当前批次读「题材→各源源内分类名」映射，精确名未命中时按归一键兜底一次。
+  3. `dist/lib/comic-browse-pages.mjs` 的 `browse()` 与 `comic-sources.mjs` 的 `browseComicSources()`、`listSources` 增加 `genreMap` 透传；题材匹配改为「数据库映射名 ∪ 实时分类归一键匹配」，无映射名时回退实时分类。
+  4. `dist/lib/reading-routes.mjs`：`/api/comic/browse` 题材模式先取 `readComicShelfGenreMap` 再浏览；「全部」模式不变。
+  5. `dist/app.js`：筛选面板题材 chips 改用 `/api/comic/shelves` 数据库题材索引（选源时带 source 过滤，过滤 `__all__` 兜底项），删除 `comicCategories`/`loadComicCategories` 及其会话缓存；新增前端 `comicGenreKey()` 与后端同规则；chip 选中按归一键相等判断（深链繁简变体也高亮）；换源后异步按该源入库题材列表校验当前题材，不含则清空并同步地址，列表取不到时不误清。`/api/comic/categories` 接口保留但前端不再使用。
+  6. `dist/index.html`：`app.js?v=20261031shelfgenres`。
+- 涉及文件：`dist/lib/comic-shelf-genres.mjs`、`dist/lib/comic-shelves.mjs`、`dist/lib/comic-browse-pages.mjs`、`dist/lib/comic-sources.mjs`、`dist/lib/reading-routes.mjs`、`dist/app.js`、`dist/index.html`；测试 `test/comic-shelf-genres.test.mjs`、`test/comic-shelf-genre-map.test.mjs`（新增）、`test/comic-search-ui.test.mjs`、`test/comic-browse-pages.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 实际验证：定向测试 10 文件 **144/144 通过、0 失败**（新增归一键 6 断言、题材映射库测试、面板数据库题材/变体高亮/换源校验 5 项 UI 测试）。重载本机 4321 后实测：`/api/comic/browse?genre=爱情` 首页 24 部来自爱看漫/CCC追漫台/再漫画 3 源轮换、hasMore=true（修复前仅再漫画单源约 20 部）；Edge 无头截图 `/comic/categories?genre=爱情` 标题「爱情 · 漫画」、已加载 72 部；playwright 展开面板后题材 chips 159 个、「爱情」chip 选中高亮（selected 含「爱情」）。控制台仅外部图床连接重置与既有 hls 404，无新代码报错。
+- 未执行/风险：换源清题材由同步改为异步（有短暂延迟）；选源后面板题材列表按数据库快照过滤，未入库周但源端实际有的题材不再出现在该源的面板 chips（浏览仍可经归一键兜底）；`/api/comic/categories` 成为无前端消费的保留接口，后续如确认无用可再删；全量 lint/typecheck/e2e 未跑。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 修复题材面板一次请求失败后永久空白
+- 问题（用户截图）：筛选面板来源行正常、题材行只剩「不限类型」。原因：题材列表请求一旦失败（如服务重载窗口期打开页面），错误状态永久锁死自动加载，面板不再重试，空列表还可能写入会话缓存。旧分类加载器继承的缺陷。
+- 实际变化（`dist/app.js`）：① 题材列表加载失败后进入 10 秒冷却（`COMIC_GENRE_RETRY_MS`），冷却内不重复请求，冷却过后任何一次面板重绘自动重试，不再永久锁死；失败时清空列表与来源标记、记录失败时间。② 会话缓存空列表不读不写，避免异常空结果被记住 30 分钟。③ 面板自动加载触发条件去掉 error 硬拦截，改由加载器内部冷却控制。换源校验在列表为空（含冷却期）时不误清题材，行为不变。
+- 涉及文件：`dist/app.js`、`dist/index.html`（`app.js?v=20261031genreretry`）；测试 `test/comic-search-ui.test.mjs`（失败冷却语义）、`test/novel-source-ui.test.mjs`（版本断言）。
+- 实际验证：`node --check` 通过；`comic-search-ui`/`novel-source-ui`/`comic-home` 定向测试 70/70 通过；重载本机 4321 后首页引用 `app.js?v=20261031genreretry`，`/api/comic/shelves` 返回 158 个题材。
+- 未执行/风险：服务长时间不可用时，冷却过期后的每次面板重绘都会发起一次重试请求（有 10 秒间隔上限），不做指数退避；用户浏览器中旧版本页面需刷新一次才能拿到新脚本。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 阅读详情点击直出：封面复用 + 内容并行加载 + 视图过渡动画
+- 问题（用户要求）：列表页封面已加载过，点进详情不应重新加载图片，应只有资料与来源/章节需要加载，并希望有流畅的过渡动画；随后补充「内容也提前加载好，和图片一起加载，只是打开再显示」。
+- 原流程缺陷：点击卡片 → `openDetail(id)` 显示「正在加载影片详情…」占位 → 等 `/api/movies/<id>` 与 `/related` 两个请求（漫画/小说详情其实用不上后者）→ 才渲染详情壳，封面此时才出现。
+- 实际变化：
+  1. `dist/reading.js`：新增悬停预取缓存（`prefetchWork`，每作品一槽、上限 8、TTL 60 秒，预取 `/api/reading/works/<id>` 与 `/sources`，失败不留缓存）；`mountDetail` 与 `loadSources(false)` 优先消费预取结果，未命中自动回退实时请求；新增 `getWork(id)` 导出（读取卡片渲染时记住的作品）。
+  2. `dist/app.js`：点击卡片时从内存取作品对象——漫画/小说走乐观挂载：立即 `showModal` + `mountDetail(work)`，封面用列表同 URL（浏览器缓存命中，秒显不闪烁），资料与来源同刻并行后台加载；不再发 `/api/movies/<id>`/`/related` 两个冗余请求。深链（无内存作品）保持原流程。新增 `pointerover` 委托：悬停阅读卡片即预取（预取去重由 reading.js 缓存控制）。
+  3. `dist/reading.css`：View Transitions API——详情封面常态持有 `view-transition-name:work-cover`，点击瞬间给被点卡片封面内联同名，海报从网格位置平滑放大过渡到详情头（340ms 缓动）；`prefers-reduced-motion` 下降级为瞬时；不支持的浏览器直接打开（乐观挂载仍是秒显）。
+  4. 版本标记：`app.js?v=20261031detailvt`、`reading.js?v=20261031detailvt`。
+- 涉及文件：`dist/reading.js`、`dist/app.js`、`dist/reading.css`、`dist/index.html`；测试 `test/comic-search-ui.test.mjs`（新增接线断言）、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`（版本断言）。
+- 实际验证：定向测试 11 文件 **158/158 通过、0 失败**。playwright（Edge）实测：悬停卡片后预取请求发出；点击后下一帧弹窗已开、**无「正在加载影片详情」占位**、详情封面 src 与卡片一致且已解码显示（`coverReady:true`）、来源列表已就绪（预取命中，非加载态）；详情页完整渲染（封面/标题/简介/来源列表），控制台无新代码报错。视图过渡在回调下一帧执行属预期机制。
+- 未执行/风险：影视频道详情保持原流程未做乐观挂载（本地海报 + 单请求，收益小）；预取来源列表对未点击的悬停会多发一次轻量接口（漫画/小说均为注册表查询，无外网请求）；View Transitions 仅 Chromium/Safari 新版支持，旧浏览器退化为直接打开。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 历史卡片精简与章节进度条
+- 用户要求：① 去掉「浏览过作品 · 时间」文字；② 历史按最后打开排前面；③ 去掉「移除记录 ×」按钮；④ 后续追加：去掉卡片上「作者 · 漫画」meta 行；⑤ 海报底部加进度条显示看了多少章。
+- 排序核对：服务端 `/api/reading/library` 漫画/小说均 `ORDER BY last_visited_at DESC`，访客本地分支按 historyAt DESC，历史页与首页「继续阅读」货架顺序保持——本就按最后打开倒序，无需改动（已在浏览器核对）。
+- 实际变化：
+  1. 迁移 `014-reading-chapter-total.sql`（BEGIN/ALTER ADD chapter_total/INSERT version/COMMIT，与既有迁移同构）并登记进 `migrations.mjs` 硬编码列表；`db.mjs` schema 校验 13→14；`migrate.mjs` 完成文案改为动态输出版本。
+  2. `reading-routes.mjs`：stateOf/statesFor/两个 library 分支输出 `chapterTotal`；PUT /state 白名单与 INSERT/UPDATE 列加 chapter_total；清空历史两处 UPDATE 同步重置 chapter_total=0。
+  3. `reading.js`：阅读器保存进度时带上 `chapterTotal:reader.chapters.length`；卡片模板——删除 movie-time 行与移除记录按钮、删除「作者 · 漫画」meta 行；有阅读进度（chapterId+chapterIndex）时在海报底部内侧渲染进度条（标签「已看 N / M 章」，无总数时「已看 N 章」+满宽指示条）；来源徽章仅浏览卡显示，避免与进度条重叠；删除无引用的 timeLabel。
+  4. `app.js`：删除卡片移除按钮的 click 处理器（历史页顶部「清空记录」保留）；`reading.js?v=20261031readingbar`。
+  5. `reading.css`：新增 .reading-progress 系列（label+track+fill，海报内 bottom:8px，accent 渐变填充）；清理 .reading-card .movie-meta 与 .reading-card-progress 死规则；`media.css` 清理 comic-card-meta 两条死规则。
+- 涉及文件：`dist/migrations/014-reading-chapter-total.sql`（新增）、`dist/lib/migrations.mjs`、`dist/lib/db.mjs`、`dist/lib/reading-routes.mjs`、`dist/migrate.mjs`、`dist/reading.js`、`dist/app.js`、`dist/reading.css`、`dist/media.css`；测试 `test/history-ui.test.mjs`（重写两例）。
+- 实际验证：定向测试 14 文件 **165 通过 / 0 失败 / 8 跳过**（skip 与历史一致：需外网用例）；本机库迁移到 version 14、chapter_total 列存在；服务重载后 playwright 实测历史卡：进度条「已看 3 / 20 章」填充 15%、无「浏览过作品」、无移除按钮、无 meta 行。
+- 未执行/风险：旧历史记录没有总章数（打开阅读器后才会记录），先显示「已看 N 章」+满宽指示条，重新打开该作品读任意一章后变为精确百分比；移除单条历史入口随按钮移除，仅剩历史页「清空记录」；全量 lint/e2e 未跑。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：收藏卡片同样显示章节进度条
+- 用户要求：收藏那也要显示进度条。
+- 实际变化：`dist/reading.js` 卡片进度条去掉 `showHistory` 限定——只要有阅读进度（chapterId+chapterIndex）即渲染，历史、收藏、继续阅读货架统一生效。
+- 实际验证：`history-ui` 收藏卡（showHistory=false）断言进度条与「已看 3 / 20 章」通过；相关套件复跑通过。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：漫画详情自动选源并在下方直接展示章节内容预览
+- 用户要求（附两张参考图）：点开漫画应自动选中它所属的源，上方简介不变，下方直接显示第一话内容；点击内容后进入阅读器（顶栏章节名、可目录选集、上一话/下一话）。
+- 背景核对：漫画虚拟作品（`vw-`）的 `/api/reading/works/<id>/sources` 本就只返回它自带的单一来源；原流程却要用户手动「选择来源阅读 → 点来源 → 点章节」。本改动把这三步压成零步，阅读器本身的目录/换源/上下章/设置沿用既有实现（参考图第二张的功能早已具备）。
+- 实际变化：
+  1. `dist/reading.js`：
+    - 详情结构在简介与「阅读来源」之间新增「章节内容」预览区（`#reading-preview-section`，初始隐藏），标题栏含来源名、章节名与「在阅读器中打开」按钮。
+    - `loadSources` 来源列表渲染后新增规则：有保存进度且 entryId 匹配则选中该来源（原逻辑保留）；否则**来源只有一条时自动选中**（漫画恒成立，单源小说同样受益）。
+    - `selectSource` 成功加载章节后自动调用新增的 `loadPreview()`：优先取续看章节（账号进度/同源对齐），无进度取第 1 话；请求章节内容并渲染——漫画取前 4 页图片（复用 `.reader-page` 结构与代理回退），小说取前 12 段正文；底部渐变浮层显示「共 N 页/段，已预览前 X」与「在阅读器中继续」按钮；预览容器整体可点（含键盘 Enter/Space）调 `openReader` 进入完整阅读器；失败显示可重试空态；带 25 秒超时。
+    - `continueReading`：来源已选中且有目录时直接在第一章/续看章节打开阅读器，不再滚动到来源列表；按钮文案相应变为「开始阅读」（有进度仍为「继续阅读」）。
+    - 关闭阅读器后待进度保存完成刷新预览（显示刚读到的章节）；账号态服务端进度晚到时按续看章节重刷一次；`unmountDetail`/`loadSources`/目录失败路径同步清理预览状态与控制器。
+    - 新增 document 级图片 error 委托：预览图直连失败先换服务端代理，再失败亮重试按钮（与阅读器一致）。
+  2. `dist/reading.css`：新增 `.reading-preview*` 系列——限高（桌面 min(560px,72vh)、平板 66vh、手机 64vh）overflow hidden、圆角边框、hover 高亮、文本预览排版、底部渐变浮层与按钮、移动端间距适配。
+  3. 版本标记：`app.js` 内 import 改为 `reading.js?v=20261031autopreview`，`index.html` 的 `reading.css` 加同版本查询；`test/comic-home.test.mjs` 版本断言同步更新。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`、`dist/app.js`、`dist/index.html`、`test/comic-home.test.mjs`；验证截图 `漫画自动选源-详情预览验证.png`、`漫画自动选源-阅读器验证.png`、`漫画自动选源-目录验证.png`、`漫画自动选源-手机预览验证.png`。
+- 实际验证：playwright（Edge，深链与点击两种进入）实测——打开详情约数秒后来源自动选中、预览区显示第 1 话前 4 页图、按钮变「开始阅读」；点击预览进入阅读器（readerOpen:true、章节「第1话」、全章 17 页、无错误框）；目录展开 33 话且「第1话」高亮；390px 手机视口预览限高、浮层与按钮正常；相关前端测试 **85/85 通过**（comic-home/novel-source-ui/history-ui/comic-search-ui），reading-service+reading-history 带 `TEST_DATABASE_URL` 全过（此前两条失败纯因缺环境变量）。
+- 未执行/风险：全量套件一次跑出 11 失败均为既有/环境问题——4 个旧阅读来源测试引用已删除的 `reading-net.mjs`（历史已登记），catalog/comic 缓存数项为嵌入式 PG 中途被回收（57P01，单独复跑通过），「夸克后台」用例 stash 掉本次改动后同样失败（已核实与本次无关）；预览会随详情打开多发一次章节内容请求（漫画走源脚本，弱网源可能慢，已有超时与重试兜底）；预览只读不计进度，完整阅读仍在阅读器内记录。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：阅读器内「加入书架」按钮（等同收藏）
+- 用户要求（附参考 App 截图）：阅读器里要有「加入书架」浮按钮，书架即收藏——与详情页「收藏作品」是同一状态。
+- 实际变化：
+  1. `dist/index.html`：`#reader-shell` 内 footer 之后新增 `#reader-bookshelf` 按钮（悬浮胶囊，初始内容由 JS 渲染）；版本 `app.js?v=20261031bookshelf`、`reading.css?v=20261031bookshelf`。
+  2. `dist/reading.js`：新增 `updateReaderBookshelf()`（按 `getState().favorite` 渲染「加入书架/已在书架」+ bookmark 图标 + aria-pressed + title）与 `toggleReaderFavorite()`（等 stateReady 后 `saveState({favorite:!current})`，toast「已加入书架/已移出书架」，finally 恢复按钮并重渲染）；`openReader` 打开时调用渲染；绑定点击。`saveState` 内部既有 `updateDetailState()` 保证详情收藏按钮反向同步。
+  3. `dist/reading.css`：`#reader-bookshelf` 样式——absolute 右下（桌面 bottom 96px / 手机 80px），reader 主题变量取色 + 毛玻璃背景，`[data-kind=comic]`/`[data-kind=novel]` 选中态分别紫色/暖金色描边。
+  4. 版本断言同步：`test/comic-home.test.mjs`（reading.js?v）、`test/novel-source-ui.test.mjs`（app.js?v 由 detailvt 改 bookshelf）。
+- 涉及文件：`dist/index.html`、`dist/reading.js`、`dist/reading.css`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`；验证截图 `书架按钮-桌面验证.png`、`书架按钮-手机验证.png`。
+- 实际验证：playwright（Edge）实测链路——阅读器打开按钮显示「加入书架」→ 点击变「已在书架」(aria-pressed=true) → Esc 回详情收藏按钮自动变「已收藏」→ 详情再点取消恢复「收藏作品」，双向同步正确；手机视口按钮悬浮右下不挡阅读；语法检查通过；相关前端测试 **85/85 通过**。
+- 未执行/风险：全量套件未复跑（本次仅前端三文件+测试断言，无服务端改动）；书架按钮与章节末尾「上一章/下一章」导航在窄屏可能视觉相邻，均为浮层可接受；未提交。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：漫画详情改为内嵌整章阅读，收起来源与集数，点按出底部工具栏
+- 用户要求（附参考 App 截图）：① 点开漫画就是「封面/标题/简介 + 直接铺开的漫画内容」，自动选中该作品的源；② **不要进入阅读器**；③ 详情页下面的「阅读来源」「集数（章节列表）」先收起，位置以后另定；④ 点一下内容出现「上一话 / 下一话 / 目录 / 日间 / 设置」，参考图里圈出的这五项。
+- 实际变化：
+  1. `dist/reading.js`：详情新增内嵌阅读模式（`detail.inline = channel === 'comic'`）。打开详情后自动选源、自动取第 1 话（有进度取续看话）并**整章铺开**全部页，不再只显示前 4 页；漫画隐藏「阅读来源」「章节」两节，移除「在阅读器中打开」与点击跳阅读器的行为；`继续阅读` 改为在详情内定位（有进度回上次页，无进度滚到内容开头）。
+  2. 新增详情底部工具栏 `#detail-reader-toolbar`：上一话 / 本章进度滑块 + 页码 / 下一话，第二行目录 / 日间 / 设置。默认收起，**单击漫画内容展开、再点收起**（拖动滚动、点按钮、选中文字不触发）；`Esc` 依次关目录、设置、收起工具栏。
+  3. 目录改为整屏抽屉 `#detail-directory`（搜索、当前话高亮、点击换话并滚到内容开头）；日间切换内嵌阅读区背景（深色/纸白/暖纸，偏好与阅读器共用 `yingji.reader.preferences`）；设置浮层提供三种背景；滚动时节流保存章节与页码到既有阅读进度（访客存本地、账号存服务端）。
+  4. 阅读器（小说仍用）同步增强：新增同款底部工具栏与点按显隐、日间按钮、整屏目录抽屉；保留顶部栏与书架按钮（工具栏展开时书架按钮自动上移）。
+  5. `dist/lib/venera-runtime.mjs`：修复 `getElementById` 返回**数组**而非单个句柄的宿主缺陷——源脚本把数组塞进 `HtmlElement` 后取值得到 undefined，报「HTML 节点已释放」；修正后「漫画人」目录由 502 恢复为正常返回（76 话）。
+  6. `dist/lib/comic-sources.mjs`：章节目录统一为「第 1 话在前」——少数源按最新话在前返回，此前预览默认打开第 74 话、下一话反而倒退；按数值递减比例判断后反转并重排 `order`。
+  7. 预取改为共享 Promise：详情资料与来源列表复用同一请求（此前悬停后立刻点击会重复请求，晚到响应可能打断自动选源）；目录失败时不再整块隐藏「章节内容」，改为就地显示原因与重试按钮；`app.js` 增加同一作品重复打开的保护。
+  8. `dist/reading.css`：新增内嵌阅读、底部工具栏、目录抽屉、设置浮层、日间背景样式；桌面端章节标题与正文同宽居中。
+  9. 版本标记：`app.js?v=20261031inline`、`reading.js?v=20261031inline`、`reading.css?v=20261031inline`；测试断言同步。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`、`dist/index.html`、`dist/app.js`、`dist/lib/venera-runtime.mjs`、`dist/lib/comic-sources.mjs`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`、`test/comic-search-ui.test.mjs`；验证截图（临时目录）`yj-inline-1/2/toolbar/next/directory/day.png`、`yj-final-390/1280.png`、`yj-search-inline.png`、`yj-resume.png`。
+- 实际验证：playwright（Edge）实测——深链与搜索页点击进入详情均自动选源并铺开整章（11 页），来源/集数两节隐藏，`readerOpen:false`；点按内容工具栏展开/收起正常，上一话在首话禁用，下一话切到「1话」44 页并从内容开头显示；目录抽屉 40 话、当前话高亮、点第 3 项切到「2话」；日间切换背景；关闭重开停在顶部并能用「继续阅读」回到上次页（约第 4–5 页）；390px 与 1280px 视口布局正常，无 JS 报错。接口验证：`漫画人` 作品目录由 502「HTML 节点已释放」恢复为 200 且首话为序章/第 0 话/第 1 话。测试：前端相关 7 文件 **109/109 通过**，漫画服务端纯逻辑 4 文件 **48 通过 / 1 跳过**。
+- 未执行/风险：小说详情仍走「预览 + 阅读器」老流程（本轮只按用户要求改漫画）；来源切换入口随「来源」一节一起隐藏，漫画当前每部只有单源，后续需要位置时再挂回；内嵌模式不渲染阅读器里的「换源」按钮；部分源（如漫画人）图片直连返回官方「请到原站浏览」占位图，属源侧防盗链，未在本轮处理；日间只改内嵌阅读区背景，详情头部仍为深色；全量测试未跑（DB 依赖用例在本机缺 `TEST_DATABASE_URL` 时仍失败，属既有环境问题）；为加载运行时修复重启过一次本机预览服务（守护进程自动拉起）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：漫画详情改「大图 + 居中标题」头部、内容满宽与可调宽度
+- 用户要求（连续三条）：① 小屏漫画左右要铺满，大屏要能调漫画宽度；② 详情头部按参考重新排：封面在左上、右侧放名字与详细资料、只留收藏按钮，删掉「继续阅读」；③ 「上次读到」只在第一话场景出现，其余时候直接显示漫画内容；④ 最后附电影详情截图要求「改成这样」。
+- 实际变化：
+  1. 头部版式：手机（≤640px）按电影详情的样子做大图版——封面铺满、底部渐变压暗，标题/作者/题材/简介/收藏居中压在图上；桌面（>640px）保持「封面在左 + 右侧信息」的紧凑两栏，封面宽 `clamp(150px,19vw,250px)`。
+  2. 删除漫画详情的「继续阅读」按钮与「上次读到」提示（小说不受影响）；`renderDetailShell` 内相关绑定改为空值安全，避免元素被移除后报 `addEventListener of null` 中断后续接线。
+  3. 续读规则：读取到 `chapterIndex > 0` 的作品，打开详情时先落到内容区再按上次页码定位，不再停在封面简介；第一话（或无进度）仍从头部开始。
+  4. 宽度：≤900px 内容左右铺满（抵消详情内边距，章节标题保留 18px 内缩）；大屏在「设置」里新增「漫画宽度」四档（窄 720 / 标准 900 / 宽 1100 / 全宽），写入 `yingji.reader.preferences.inlineWidth` 持久保存，默认 900。
+  5. 封面加载失败兜底：图片 error 时给详情加 `is-no-cover`，手机端隐藏大图并收成紧凑头部，避免整屏空白。
+  6. 修正内嵌内容区在手机上的负边距（此前会溢出 18px）与章节区 `is-inline` 类只在成功路径添加的问题——改为渲染时即加，失败态也能满宽。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`；验证截图 `漫画详情-大图头部验证.png`、`漫画详情-内容满宽验证.png`、`漫画详情-宽度设置验证.png`。
+- 实际验证：playwright（Edge）390×844 与 1280×900——手机头部大图铺满、标题/作者/标签/简介/收藏可读，内容区宽 390（x=0）满宽；桌面头部封面 243px 两栏、内容 900 居中；设置里切 720/1100/全宽实测宽度 720/1100/1244，刷新后仍为 720；删除按钮后无 JS 报错；`chapterIndex>0` 的作品重开直接落在内容（scrollTop>0）。前端测试 7 文件 **109/109 通过**。
+- 未执行/风险：手机大图用的是竖版封面裁切（源站多为 2:3），宽屏下裁切较多；封面防盗链失败的源会走紧凑头部（无图）；「大屏可调宽度」只作用于正文，不影响头部大图；小说详情仍是旧版式；全量测试未跑（沿用既有环境限制）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：章节标题/返回按钮与底部工具栏成对显隐
+- 用户要求（附参考图）：详情页里「GoDa漫画 / 4 煊动蛊惑（中）」这行章节标题不该单独留在正文上方，应该和底部工具栏一起、一上一下；随后补充「那个返回按钮也是」。
+- 实际变化：
+  1. 漫画详情新增顶部栏 `#detail-reader-topbar`（来源小字 + 章节名），`position:fixed` 贴在顶部，与 `#detail-reader-toolbar` 共用 `is-open` 状态，点内容同时出现、再点同时收起。
+  2. 隐藏正文前的静态 `.reading-section-heading`（仍更新其文字，供顶部栏取值），正文紧接封面大图，不再留标题行。
+  3. 返回按钮（`.dialog-close`）跟随显隐：`#detail-dialog[data-reader-chrome=closed] .dialog-close` 淡出且不可点，只在漫画内嵌模式生效；挂载影视/小说详情时移除该属性，保持常驻返回。
+  4. 点按显隐的范围从 `#reading-preview` 扩大到整个 `#detail-dialog`（排除按钮/表单、目录抽屉与设置浮层内部），因此封面区也能点出控件。
+  5. 换话落点改为 `scrollToInlineStart()`：直接写 `scrollTop`，并在下一帧与 360ms 后各校正一次，避免图片陆续加载导致停在封面头部。
+  6. 版本 `app.js / reading.js / reading.css` 统一升到 `20261031chrome`，`comic-home`、`novel-source-ui` 断言同步。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`；验证截图 `漫画详情-顶部栏成对显隐验证.png`。
+- 实际验证：playwright（Edge，390×844 与 1280×900）——初始 `data-reader-chrome=closed`、返回按钮 opacity 0 且 pointer-events:none；点内容后顶部栏/返回/底部栏同时出现（chapter「0话」→「1话」随换话更新）；再点全部收起；点返回可正常关闭详情；随后打开电影详情返回按钮 opacity 1、无 `data-reader-chrome` 属性；无 JS 报错。前端测试 7 文件 **109/109 通过**。
+- 未执行/风险：控件收起时返回要靠「先点一下」出现，这是参考 App 的沉浸式行为，用户若觉得不便可改为返回常驻；顶部栏只显示来源与章节名，未放「详/⋮」等操作；封面缺失时顶部栏同样适用。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：返回按钮恢复为左上角常驻
+- 用户要求（附封面截图）：详情左上角要固定放一个返回按钮——上一轮把返回按钮并入「成对显隐」后，封面首屏没有返回入口。
+- 实际变化：删除 `#detail-dialog[data-reader-chrome=closed] .dialog-close` 的隐藏规则，返回按钮恢复常驻左上角（`position:fixed; top:10px; left:10px; 44×44`，沿用 `.round-btn` 圆形底），顶部栏出现时与其并排（顶部栏左内边距 60px，实测按钮右边缘 54、文字起点 60，无重叠）。版本升到 `20261031back`。
+- 涉及文件：`dist/reading.css`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`；验证截图 `漫画详情-返回常驻验证.png`。
+- 实际验证：playwright 390×844——封面首屏返回按钮 opacity 1、pointer-events auto、位置 (10,10)、44px；点内容出顶部栏后按钮与其并排不重叠；点击可正常关闭详情；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：返回按钮常驻后不再随控件收起，沉浸阅读时左上角始终有一个圆形按钮压在页面上（与参考 App 的「全隐藏」略有差异，按用户本轮要求取舍）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：宽屏改成电影详情版式（虚化背景 + 左海报 + 右资料）
+- 用户要求（附电影详情截图）：宽屏时候漫画详情要像电影详情那样。
+- 实际变化：
+  1. `reading.js`：漫画详情在 `.reading-detail` 最前面插入 `.reading-detail-backdrop`（同一张封面，宽屏虚化后当背景）；并把 `#reading-preview-section` 从 `.reading-detail` 内移到其后，背景虚化只包住头部，正文不再叠在大图里。
+  2. `reading.css`：≥641px 时头部 `min-height:min(74svh,600px)`、上下留白 `clamp(96px,11vh,150px)`，双层渐变把封面压暗；两栏 `clamp(200px,22vw,300px)` 海报 + 资料，标题 `clamp(32px,3.8vw,52px)`，标签改为描边胶囊，简介限 4 行；≤640px 仍走原来的大图居中版式，背景层隐藏。
+  3. 正文宽度规则简化：正文已在大图容器之外，≤900px `margin:0` 满宽，大屏按「设置 → 漫画宽度」居中。
+  4. 版本 `app.js / reading.js / reading.css` 升到 `20261031wide`，测试断言同步。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`；验证截图 `漫画详情-宽屏版式验证.png`。
+- 实际验证：playwright（Edge）1280×900——虚化背景铺满头部、左侧海报卡 282px、右侧标题/标签/简介/收藏，正文区独立在头部下方并保持 900 居中；390×844 仍为大图居中版式，正文 390 满宽（x=0）、章节标题内缩 18px；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：虚化背景用的是竖版封面放大，低分辨率封面会更糊；宽屏头部固定约 600px 高，超宽屏（≥1920）两侧留白较多；正文与头部之间是硬切换，未做渐隐过渡。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：返回按钮随封面滚动、顶部栏补返回、滑动自动收起控件
+- 用户要求（附封面与顶部栏截图）：① 左上角按钮放在封面那个位置，且**滑动时跟着走**（不要悬浮不动）；② 顶部栏左侧要加返回；③ 滑动漫画时把顶部栏、底部工具栏一起收起来。
+- 实际变化：
+  1. 详情弹窗自带的 `#close-detail`（`position:fixed`）在漫画模式下改为 `visibility:hidden`（保留程序化点击），另在 `.reading-detail` 内插入 `#detail-inline-back`（`.reading-inline-back`，绝对定位 `top:18px / left:clamp(18px,4vw,40px)`、40×40、纯白 28px 箭头、无圆形底），点击转调原按钮；它属于内容层，滚动时随封面一起滚走（实测滚动 900px 后 y=-882）。
+  2. 顶部栏 `#detail-reader-topbar` 改为横向布局：左侧新增 `#detail-reader-back` 返回按钮，右侧两行「来源 / 章节名」；点击同样关闭详情。顶部栏左内边距从 60px 收到 12px。
+  3. 滑动自动收起：`#detail-dialog` 的 scroll 监听里，若底部工具栏处于展开态则调用 `setDetailToolbar(false)`；换话（`scrollToInlineStart`）、续读定位（`restoreInlinePage`）、拖动进度条时不触发——用 `chromeIgnoreScrollUntil`（800ms）与 `inlineDragging` 双重豁免。
+  4. 版本 `app.js / reading.js / reading.css` 升到 `20261031scrollhide`，测试断言同步。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`；验证截图 `漫画详情-顶部栏返回验证.png`。
+- 实际验证：playwright（Edge，390×844）——首屏左上角纯白箭头位于 (18,18)、无圆形底，滚动 900px 后随内容滚出（y=-882），回顶恢复；点内容展开顶部栏（返回箭头 + GoDa漫画/0话）与底部工具栏，向上滑动 260px 两者自动收起；未滑动时点「下一话」不会误收；点顶部栏返回可关闭详情；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：滚动收起后要再点一下才出现（沉浸式预期）；封面头部与顶部栏各有一个返回入口，位置不同属有意设计；`chromeIgnoreScrollUntil` 为时间豁免，极慢的平滑滚动在 800ms 后才触发收起。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 修复：顶部栏返回点击无效（pointer-events 未恢复）
+- 现象（用户反馈）：点顶部栏左侧的返回箭头没有反应。
+- 原因：`.detail-reader-topbar` 为了隐藏时不吃点击写了 `pointer-events:none`，但 `.is-open` 只恢复了 `opacity/transform`，没恢复 `pointer-events`，整条顶部栏（含返回按钮）始终点击穿透。此前自动化用 `element.click()` 属于程序化触发，绕过了命中测试，才没暴露。
+- 实际变化：`.detail-reader-topbar.is-open` 增加 `pointer-events:auto`；版本升到 `20261031tapfix`。
+- 涉及文件：`dist/reading.css`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 实际验证：playwright 用**真实鼠标点击**（非 JS 调用）——顶部栏返回按钮中心 (30,31)，点击后 `#detail-dialog.open === false`；封面左上角返回 (38,38) 同样可关闭；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：无；此前的验证方式（`element.click()`）不能覆盖点击命中问题，后续交互类改动应优先用真实坐标点击。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 追加：只有第一话显示封面头部，其余直接进漫画内容
+- 用户要求（附封面截图）：封面/简介这块只要第一话的时候有，其他时候直接显示漫画内容。
+- 实际变化：
+  1. `renderDetailShell`：渲染时读取已保存进度，`chapterIndex > 0` 直接给 `.reading-detail` 加 `is-chapter-hidden`，首帧就不出现封面头部，避免闪一下再消失。
+  2. `loadPreview`：每次换话后 `.reading-detail` 的 `is-chapter-hidden` 按当前章节是否第一话同步切回来——从目录跳回第一话时头部会重新出现。
+  3. `reading.css`：`.reading-detail.is-chapter-hidden{display:none!important}`。
+  4. 版本升到 `20261031firstchapter`。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`；验证截图 `漫画详情-非首话直入内容验证.png`。
+- 实际验证：playwright 390×844——首话（0话）打开显示封面头部；目录跳到「2话」后头部 `display:none`、正文从顶部开始；关闭详情再打开仍是第 2 话且头部不出现、直接从内容开始；跳回第一话头部恢复；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：头部隐藏后，收藏按钮与简介只有在切回第一话时才能看到；顶部栏（点内容出现）目前只有返回与章节名，未加「详情」入口——如需随时查看作品资料可再加。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 优化：打开详情去卡顿 + 章节加载转圈 + 会话缓存
+- 用户要求：点开看过的漫画时打开动画很卡，优化；内容没加载出来时改成转圈。
+- 卡顿根因：列表卡片与详情封面都用了 `view-transition-name:work-cover`，两张图同时存在于快照里 → 浏览器报 `Unexpected duplicate view-transition-name` 并 aborted，全页快照本身在手机上也很重。
+- 实际变化：
+  1. `dist/app.js`：阅读卡片点击不再走 `document.startViewTransition`（这段过渡只对阅读作品生效，且每次都因重名被中止），改为直接打开；顺带删掉已无用的 `shouldMorphCover` 导出。
+  2. `dist/reading.css`：`.reading-detail-cover img{view-transition-name:none}`；`#detail-dialog[open]` 增加 180ms 纯透明度淡入（`prefers-reduced-motion` 下关闭），不使用 transform，避免影响内部 fixed 控件。
+  3. 加载态：新增 `.reading-spinner`（22px 旋转环）与 `spinnerHTML()`；漫画详情在渲染详情壳、读取来源、拉章节三个阶段都先显示转圈（此前是空白或旧图标）；`.reading-preview-inline .reading-loading` 占 68svh 居中，换话时不再闪空白。
+  4. 会话缓存：`chaptersCache` / `contentCache`（各 12 条、5 分钟 TTL）缓存章节列表与章节内容；同一页面内关闭再打开直接复用，命中时连转圈都不出现。
+  5. 滚动性能：`inlinePageInfo` 由逐页 `getBoundingClientRect` 改为 `offsetTop` 计算，进度/页码更新用 `requestAnimationFrame` 合并到一帧。
+  6. 版本升到 `20261031perf`，`comic-search-ui` 中关于视图过渡的断言改为「不再使用 startViewTransition / view-transition-name:none」。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`、`dist/app.js`、`dist/index.html`、`test/comic-search-ui.test.mjs`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`；验证截图 `漫画详情-加载转圈验证.png`。
+- 实际验证：playwright（Edge，390×844）——打开 120ms 内即可看到居中的转圈与「正在加载章节内容…」；控制台不再出现 transition duplicate/aborted；慢源作品（GoDa）同会话内连续打开耗时 2646ms → 920ms → 720ms；首页卡片首次 376ms、再次 117ms；页面无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：源站本身慢时首次打开仍需等待（现由转圈承接）；缓存只在当前页面会话内有效，刷新后重新拉取；`#detail-dialog` 淡入是全局的，电影详情也会淡入（符合预期）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 新增：漫画连续阅读（滚到底自动接下一话，提前预取）
+- 用户要求：自动下一章、不切换页面，直接往下滑就是；下一章内容提前加载好。
+- 实际变化：
+  1. 每话渲染成独立 `<section class="inline-chapter" data-chapter-id>`，多话纵向拼接在同一个滚动容器里；章节之间插一条 `.inline-chapter-divider`（话名 + 两侧细线）。
+  2. 首话渲染完成后立即 `prefetchNextChapter()`：按 `entry:chapter` 复用 `contentCache` 与 `pendingFetches`，同一话只请求一次。
+  3. 滚动监听里（rAF 合并帧）调用 `maybeAppendNext()`：距底部不足 1400px 时 `appendNextChapter()`，把下一话从缓存拼进来；追加时先在末尾显示「正在加载下一话…」转圈，失败静默保留当前话、下次滚动再试，末尾话不再请求。
+  4. `syncStreamChapter()`：以视口顶部（scrollTop+100）判断当前落在哪一话，跨过分隔线后自动更新顶部栏章节名、上一话/下一话禁用状态与阅读进度归属；`inlinePageInfo()` 的页码统计限定在当前话的 section 内。
+  5. `moveInlineChapter()`：目标话已拼进页面就直接滚过去；「下一话」尚未拼入时先追加再滚，保持连续阅读，不整页重载（`上一话` 未拼入时仍走 `loadPreview`）。
+  6. CSS：`.inline-chapter`、`.inline-chapter-divider`、`.inline-chapter-loading`。
+  7. 版本升到 `20261031stream`。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`；验证截图 `漫画详情-连续阅读验证.png`。
+- 实际验证：playwright（Edge，390×844）——首屏 1 个 section（0话，总高 3804），滚到距底 500px 时 **56ms** 内追加「1话」（预取命中），再滚追加第 3 话；跨越分隔线后顶部栏章节名由「0话」变「1话」、页码显示「第 4 / 44 页」、上一话恢复可用；「下一话」按钮在未拼入时追加后跳转（sections 3）；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：连续拼接会让 DOM 越来越长（几十话后内存与滚动性能需观察），暂未做“只保留前后各一话”的回收；进度滑块仍按整个已加载内容计算比例，而页码标签只显示当前话；章节缓存 5 分钟后失效，跨章节来回跳会重新请求。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 修复：连续阅读下进度条错乱
+- 现象（用户反馈）：底部「上一话 / 滑动条 / 下一话」的滑动条表现不对。
+- 原因：滑动条按整页 `scrollTop / (scrollHeight - clientHeight)` 计算，拼接多话后分母不断变大，位置与「第 X / N 页」标签不一致；拖动时也会跨到别的话。
+- 实际变化：
+  1. 新增 `chapterScrollRange()`：取当前话 section 的 `offsetTop` 与 `offsetHeight - 视口高`；滚动时按 `(scrollTop - top) / max` 计算比例，拖动时 `scrollTop = top + ratio * max`，滑条只在当前这一话内移动，页码标签与滑条位置一致。
+  2. 追加下一话导致文档变高时，滑条不再被拉回去（因为分母只看当前话）。
+  3. 触摸体验：进度 input 高度 22px，自定义 4px 轨道 + 16px 紫色圆点（含深色描边与阴影），禁用态半透明。
+  4. 版本升到 `20261031slider`。
+- 涉及文件：`dist/reading.js`、`dist/reading.css`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`；验证截图 `漫画详情-进度条验证.png`。
+- 实际验证：playwright（Edge，390×844）——首话 11 页：起点滑条 0，本章中点 500（第 5 / 11 页），拖到 250 后 `scrollTop=1644` 对应本章 25%（第 3 / 11 页），滚到本章底 1000（第 11 / 11 页）；追加下一话后滑条不再跳变；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：章节短于一屏时 `max=0`，滑条固定为 0、拖动无效（内容本来也滚不动）；页码按当前话统计，与滑条同源。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 修复：拖到章末再回前面后，滑动条跑到下一话
+- 现象（用户反馈）：把滑动条拖到最末尾，再拖回最前面，之后继续拖动就变成控制下一话了。
+- 根因：滚动回调里「先按旧章节算滑块、后同步当前话」，且拖动过程中仍会执行 `syncStreamChapter()`。拖到章末边界时一旦判定成下一话，`chapterScrollRange()` 立刻换成下一话的区间，滑块还停在 1000，于是下一次拖动就从下一话开头开始。
+- 实际变化：
+  1. 滚动回调顺序调整：先 `syncStreamChapter()` 定章节，再按（可能已更新的）当前话计算滑块比例与页码。
+  2. `syncStreamChapter()` 在 `inlineDragging` 为真时直接返回——拖动过程中章节锁定，不会把区间换掉。
+  3. 进度条 `change`（松手）后：先 `syncStreamChapter()`，再按当前话的区间重新校正一次滑块值，避免停在别的章节的百分比上。
+  4. 版本升到 `20261031slider2`。
+- 涉及文件：`dist/reading.js`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 实际验证：playwright 390×844——拖到 1000（章末，scrollTop 6738）后自动追加下一话；再滚回最前（0，第 1/11 页、章节名仍为「0话」）；再拖到 500 落在本章 3369px（第 5/11 页），不再跳到下一话；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：若用户是「滚动」而非「拖动」跨过章末，章节会正常切到下一话（预期行为）；章节短于一屏时 `max=0`，滑块仍固定 0。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 调整：章节回收只回收前面的，后面已加载的不再回收
+- 用户要求：先「漫画只保留前后各一话」，随后明确「后面的文章不要回收」。
+- 实际变化：
+  1. `pruneChapters()` 的保留集合由 `[当前-1, 当前, 当前+1]` 改为 `chapters.slice(index-1)` —— 即保留上一话、当前话以及**所有已加载的后续话**，只回收「当前话之前、且早于上一话」的旧章节。
+  2. 回收时用当前 section 的 `offsetTop` 变化量补偿 `scrollTop`（`scrollTop += 回收前 offsetTop - 回收后 offsetTop`），无论删掉多少，视口内容不跳动；回收后把 `detail.streamChapter` 修正为最后一个 section。
+  3. 回收期间给 `chromeIgnoreScrollUntil` 加 160ms 豁免，避免补偿滚动误触发控件收起。
+  4. 版本升到 `20261031keepnext`。
+- 涉及文件：`dist/reading.js`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 实际验证：playwright（Edge，390×844）——连续下滑到第 3 话的过程中自动追加 1/2/3 话，0 话与 1 话被回收，DOM 保持 2 个 section；继续下滑追加第 4 话（`[2话,3话,4话]`）；往回滚到第 2 话时 **4 话仍在 DOM 中**，再往前滚没有重新请求（网络面板仅多出下一话的预取）；回收时滚动位置不跳（scrollTop 未归零）；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：向后不再回收意味着长时间连续阅读时 DOM 会持续增长（用户明确要求保留）；章节短于一屏时滑动条仍固定 0；回收只发生在跨话瞬间。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-10-31 修复：有时点击不出现「下一话」工具栏
+- 现象（用户反馈）：漫画详情里点内容，有时不出现顶部栏 / 底部工具栏（上一话、进度、下一话、目录等）。
+- 根因：点按监听写在 `wireInlineReader()` 里，而它每次打开详情都会执行一次，监听又绑在常驻的 `#detail-dialog` 上——打开过 N 次就有 N 套 `pointerdown/pointerup`。一次点击触发 N 次 `toggleDetailToolbar()`：N 为偶数时开关两次等于没反应，N 为奇数才显示。实测连续打开 4 次呈现「开→无→开→无」。
+- 实际变化：
+  1. 点按监听移到模块级，只绑定一次；`pointercancel` 时清空起点（手势被滚动/缩放接管后不会再有 pointerup）。
+  2. 点按判定排除 `#detail-reader-toolbar`、`#detail-reader-topbar` 内部，避免点工具栏空白又把它关掉。
+  3. `wireInlineReader()` 挂载前先清掉同 id 的旧控件（顶部栏、工具栏、目录、设置），防御重复挂载。
+  4. 滚动自动收起改为「只认真实手势」：`wheel` / `touchmove` 标记用户滚动（260ms 窗口），只有用户滚动且相对展开位置位移 > 36px 才收起；图片加载、换话定位、滚动锚定等程序化滚动不再误收。展开后另有 160ms 宽限。
+  5. 版本升到 `20261031tap3`，测试断言同步。
+- 涉及文件：`dist/reading.js`、`dist/index.html`、`dist/app.js`、`test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`。
+- 实际验证：playwright（Edge，390×844 触摸 / 1280×900 鼠标）——同一页面连续打开 4 部漫画，每次点内容都能展开（此前偶数次无反应）；单次点击只产生 2 次 class 变更（顶部栏 + 底部栏各一次），确认不再多套监听；点工具栏空白不会关闭；真实滚轮与触摸滑动（CDP touch）仍会自动收起；点「下一话」后连续 10 次测量工具栏均保持展开、章节切到「1话」；桌面鼠标点击同样正常；无 JS 报错；前端 7 文件 **109/109 通过**。
+- 未执行/风险：手指在惯性滚动中轻点，浏览器可能先把这一下当作「停止滚动」而不派发点击，需要再点一次（系统行为）；`wheel`/`touchmove` 之外的自定义滚动容器不会触发自动收起。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 启动本机预览（无代码改动）
+
+- 用户诉求：原话「启动项目」。
+- 实际动作：先在会话内清除 `HTTP_PROXY` / `HTTPS_PROXY` / `http_proxy` / `https_proxy` / `ALL_PROXY`（会话代理会拦截本机端口探测），再用 Node 22.22.2 后台执行 `preview-daemon.mjs`：`dev-postgres` 拉起 55432 → 迁移脚本重试（前 12 次 exit 1 为 PG 恢复期，第 13 次成功，属脚本既有重试机制）→ `dist/server.js` 启动 4321。
+- 实际验证：`/health/live`、`/health/ready`、`/`、`/comic`、`/novel` 全部 200；`/api/movies`（The Invite 等）、`/api/hero`、`/api/shelves`、`/api/comic/sources`（12 个源）、`/api/comic/shelves`（batch 167，冒险/悬疑/治愈/科幻等各 12 部、`stale:false`）均 200；`/api/novel/sources` 返回空列表属预期（未导入小说源）；未登录 `/api/reading/library` 返回 401 属预期。线上 `/` 返回的 `app.js?v=20261031tap3` 与磁盘 `dist/index.html` 一致，确认跑的是最新代码而非旧进程。
+- 未执行/风险：本轮不改代码、不改数据库结构；守护进程是会话后台任务，会话结束可能被回收，需要长期常驻时仍以桌面双击 `启动预览.ps1` 为准；本机 curl 必须带 `--noproxy='*'`，否则会被代理干扰误判服务未启动。
+- 提交状态：无代码改动，未 `git add`。
+
+### 2026-11-01 · 漫画频道优化点核查（只读，未改代码）
+
+- 用户诉求：原话「这漫画还有上面优化的地方」（理解为「还有什么可以优化的地方」）。
+- 核查方式：本机 4321 实测接口耗时 + 真实 Edge（headless）加载图片比对，未改动任何源码。
+- 关键发现（图片直连策略）：`reading-routes.mjs` 的 `imageViewFor()` 对 venera 源的 https 图优先直连、失败才回退代理。逐源实测首话第 1 页：**漫画人源直连返回 200 但内容是 630×760 的「请到 www.dm5.com 官方进行正常浏览」防盗链提示图**，代理同一地址才是真实 1200×1708/323KB 页面；因为 HTTP 成功、`onerror` 不触发，读者看到的是每页同一张提示图（该源正文明显示异常）。另有 **爱看漫、GoDa漫画** 直连为 0×0（加载失败）后才由 `data-fallback` 回退代理，每页多一次白跑请求；MangaDex、再漫画直连正常。
+- 其他量化结论：`/api/comic/browse?all=1` 冷 3.2s / 热 98ms；`/api/comic/search?q=海贼王` 缓存命中 151ms；章节列表 190ms；代理图片 323KB/521ms、响应头 `private, max-age=600` 且不落盘（重看仍回源）；`/app.js` 返回 `Cache-Control: no-cache` 但**无 ETag/Last-Modified**，每次导航重下 29.7KB(gzip)；`material-icons-round.woff2` 为完整字体 169.6KB。
+- 未执行/风险：未修复、未改测试；上述数据为当次样本，源站行为随时可能变化；暗色/手机端未逐项复测。
+- 提交状态：无代码改动，未 `git add`。
+
+### 2026-11-01 · 修复漫画正文图片直连拿到防盗链提示图
+- 用户目标：承接同日核查结论，先解决「漫画人源正文图全是提示图」与「直连失败白跑一次」。
+- 根因：`imageViewFor()` 对所有 Venera 源的 https 图一律优先直连，只靠前端 `onerror` 回退。漫画人（dm5）对无 Referer 的直连返回 HTTP 200 的防盗链提示图（630×760/13KB），真图在代理侧（1200×1708/323KB）；因为状态成功、`onerror` 不触发，读者看到每页同一张提示图。爱看漫、GoDa 等源直连直接失败，每页多一次无效请求。
+- 实际更改：
+  1. 新增 `dist/lib/reading-image-direct.mjs`：按源探测「直连是否等于代理内容」，比对图片宽高（差异 >10% 判为防盗链图），读不出尺寸时退化为体积判断（直连 < 代理 40%）；结论含 `reason`/`checkedAt`/源配置指纹 `stamp`，落盘 `dist/data/comic-image-direct.json`，TTL 24 小时；同源并发只探一次；源脚本变化（指纹不同）自动重探。
+  2. `dist/lib/reading-routes.mjs`：`imageViewFor()` 增加 `allowDirect` 参数，未确认的源一律给代理地址（内容必然正确）；新增 `chapterImageView()` 在章节正文里按结论生成地址，未探测过的源当场探一页、最多等 2.5 秒，超时先按代理返回、探测转后台继续（避免大源整章走服务端转发）。
+- 数据/兼容性影响：无数据库变更；`dist/data/` 已被 `.gitignore` 忽略，状态文件不进版本库；服务端 `/data/` 路径本就 403。首次打开某源第一章最多多等 2.5 秒（每源每天一次），之后按结论走。
+- 验证：`node --check` 两个文件通过；`comic-browse-pages` 22/22、`comic-source-checks` 32/32、`novel-source-ui` 7/7 全通过；重启 4321 后实测——漫画人首话地址为 `/api/reading/images/...`，真实浏览器加载 3 页均为 **1200×1708**（改前为 630×760 提示图）；再漫画直连 400×1333 结论「尺寸一致」仍走直连，首话 286ms；爱看漫直连失败（连接超时）判为代理；`/`、`/comic`、`/novel`、`/api/comic/sources` 均 200。
+- 未执行/风险：未补自动化测试（该模块依赖真实 HTTP 与 sharp，现有测试无对应用例）；探测判据是「宽高差异 >10%」，若某源提示图与真图同尺寸会漏判；`private, max-age=600` 与图片落盘缓存、静态 ETag 等其余优化项本轮未做；日志里 `unhandledRejection: fetch failed`（CopyManga 后台刷新超时）为既存问题，与本轮无关。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 图片零落盘 + 协商缓存（响应 1C1G/50GB 部署约束）
+- 用户目标：原话「我的服务器就存他们的账号历史记录和收藏就可以，不然开销太大了」「我的服务器是1c1g50gb」。据此放弃图片磁盘缓存方案，改为纯浏览器缓存。
+- 决定（不做的部分）：不做图片落盘缓存、不做服务端内存图片缓存、不做 WebP 转码（1 核机器上 sharp 单张约 150ms 会拖慢其它请求）。图片只走「直连源站」或「服务端流式透传」，不落盘。
+- 实际更改：
+  1. `dist/lib/static.mjs`：为 js/css/html/svg/woff2 等静态资源补 `ETag`（`W/"size-mtime"`）与 `Last-Modified`，支持 `If-None-Match`/`If-Modified-Since` 返回 304；`Cache-Control` 策略不变（js/css 仍是 no-cache，保证改名立即生效）。
+  2. `dist/lib/reading-routes.mjs` 图片代理：票据本身就是「源 + 图片地址 + 请求头」的确定性哈希，因此把响应头由 `private, max-age=600` 改为 `private, max-age=31536000, immutable` 并带 `ETag`；命中 `If-None-Match` 时**在查库、请求源站之前**直接返回 304。
+- 数据/兼容性影响：无数据库、无新增文件、无额外内存占用；旧缓存 URL 仍有效（票据哈希未变）；浏览器可能长期保留旧图，漫画页内容基本不变，可接受。
+- 验证：`node --check` 两个文件通过；实测 `/app.js` 带 ETag 再请求返回 **304 / 0B**（改前每次 29.7KB gzip）；漫画人代理图首次 200 / 358ms / 323KB，带 ETag 再请求 **304 / 1ms / 0B 且未请求源站**；测试 `page-static-routes` 8/8、`comic-browse-pages` 22/22、`novel-source-ui` 7/7 通过；`/`、`/comic`、`/novel` 均 200。
+- 未执行/风险：浏览器首次访问仍要走完整下载；`immutable` 一年内不会回源，若源站同一地址换图会看到旧内容；1C1G 机型上防盗链源（漫画人）仍需服务端中转字节，多人并发会占上行带宽，本轮未做限流或源级灰度；`dist/assets` 现有 146MB 为影视海报本地化产物，与漫画图片无关。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 历史/收藏自带作品快照，源失效后仍能看出是哪部作品、第几话
+- 用户目标：原话「这个历史记录名字和第几话得存好，不然那个源坏了都不知道是什么漫画」。
+- 原因：`reading_states` 只存 `work_id / chapter_title / chapter_index`，作品名与封面靠 `JOIN reading_virtual_works` 取快照。源被停用、快照丢失或小说条目被删后，这条历史会**整条消失**（内连接），用户连自己看过什么都看不到。
+- 实际更改：
+  1. 迁移 `015-reading-work-snapshot.sql`：`reading_states` 新增 `work_title / work_author / work_poster / work_source / work_source_id / work_channel`，并从 `reading_virtual_works.snapshot->'work'`（漫画）与 `reading_entries`（小说）回填历史数据；`migrations.mjs` 注册 15，`db.mjs` 启动校验 14→15。
+  2. `reading-routes.mjs`：新增 `workSnapshotOf()`，在 `PUT /api/reading/works/:id/state` 与 `PUT .../history` 写进度时同步落作品名、作者、封面、来源名与频道（用 `COALESCE(NULLIF(...))` 避免旧记录被空值覆盖）；`/api/reading/library` 的漫画与小说查询改为 `LEFT JOIN`，快照/条目缺失时用 `staleWork()` 拼占位作品（标题取库里存的 `work_title`，`unavailable:true`）。
+  3. `reading.js` 卡片：作品名下面新增一行「第 N 话 · 章节名」（小说显示「第 N 章」），来源失效时显示「来源信息已失效」标签；`reading.css` 补 `.reading-chapter-line`、`.reading-stale-badge`。
+  4. 资源版本 `20261031tap3` → `20261101history`（`index.html`、`app.js`），测试断言同步。
+- 数据/兼容性影响：迁移对历史数据只做回填、不删改；旧客户端请求不受影响；`reading_states` 每行多约 300 字节文本（1 万条约 3MB）。
+- 验证：迁移执行输出 `schema version 15 ready`；实库 32 条状态中 31 条成功回填标题（示例：`X-龙时代 / GoDa漫画 / 16 你是我的骄傲（中）/ 46·260`）；用事务删掉某条快照后复查查询——记录仍在、标题回退到 `work_title`、`snapshot` 为空，回滚后快照恢复；测试 `reading-history` 1/1、`comic-home` 19/19、`novel-source-ui` 7/7、`page-static-routes` 8/8、`comic-browse-pages` 22/22、`reading-service` 3 通过 8 skip 0 失败；`/comic/history`、`/novel/history`、`/comic` 均 200，线上 `reading.css` 已含新样式、`index.html` 版本为 `20261101history`。
+- 未执行/风险：没有真实账号登录做浏览器视觉验收（历史页需登录，仅用测试夹具与静态断言覆盖）；快照丢失的旧记录点进去仍会提示「作品缓存已过期，请重新搜索」，本轮只保证列表里看得见作品名；32 条状态中 1 条无标题（多见于极早期记录），列表显示「未知作品」。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 浏览器刷新后漫画图片不再重下
+- 用户反馈：原话「看漫画时候点刷新，浏览器漫画缓存没了」，追问确认是「浏览器刷新后图片重新下载」。
+- 根因：① 列表封面直接用源站地址，多数源不返回缓存头（实测爱看漫、再漫画的封面响应没有 `Cache-Control`），刷新一次几十张小图全部重下；② 正文图虽已加 `immutable`，但票据是对「源 + 原始地址 + 请求头」取哈希，源站地址带临时签名（`key` 等），重新签名后地址变化 → 票据变化 → 浏览器当成新图。
+- 实际更改：
+  1. `dist/lib/reading-routes.mjs` 的 `ticketFor()` 改用 `stableImageURL()` 计算哈希：剔除 `key/sign/signature/sig/token/expires/expire/exp/ts/t/auth/auth_key/authkey/nonce/timestamp` 等易变参数，同一张图恒定得到同一个 token；票据里仍保存原始地址用于回源。
+  2. 新增 `withCoverTickets()`：把 `/api/comic/browse`、`/api/comic/search`、`/api/comic/shelves` 返回里带 `sourceId` 的 https 封面改写成本地代理地址（构造新对象，不污染搜索/货架缓存），封面响应同样带 `private, max-age=31536000, immutable` 与 ETag。
+- 数据/兼容性影响：接口字段仍是 `poster`，只是值从源站地址变成 `/api/reading/images/<token>`；旧页面/旧缓存地址仍可用；封面多一次服务端中转（单张 16–50KB）。
+- 验证：封面 200/16KB，带 ETag 再请求 **304 / 2ms**；真实 Edge 独立 profile 连续两次加载同一封面，服务端日志只出现 1 次请求（刷新不再回源）；漫画人、爱看漫、再漫画、GoDa 四源封面经代理均 200；测试 `comic-home` 19、`comic-search-ui` 46、`novel-source-ui` 7、`comic-browse-pages` 22、`page-static-routes` 8、`reading-history` 1 全部通过。
+- 未执行/风险：直连源（MangaDex、再漫画）的**正文图**仍由浏览器直连源站，不受我们的缓存头控制，但源站带 ETag，刷新最多是 304 校验、不会整图重下；`immutable` 一年内不回源，源站若在原地址换图会看到旧图（需换地址才更新）；封面改走服务端后每张多一次转发，1Gbps 带宽下可忽略。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 历史卡片阅读进度条加强可见性
+- 用户反馈：原话「这个历史进度条看的不明显啊」。
+- 实际更改：
+  1. `dist/reading.css`：进度条由 4px 半透明轨道改为 **8px** 轨道——`#050408d9` 深底 + 内描边 + 内阴影，填充用强调色渐变并加外发光；标签改成 `#08070bd9` 深底 + 描边、字号 10.5px、右侧加粗百分比；新增 `.reading-progress::before` 底部 78px 渐变压暗，浅色封面（如白底漫画）和深色封面都有底衬。
+  2. `dist/reading.js`：标签文案由「已看 46 / 260 章」压缩为 `46/260`（完整文案保留在 `title`），右侧显示 `18%`；手机网格约 108px 宽时不再截断。
+  3. 资源版本 `20261101history` → `20261101progress`，测试断言同步。
+- 附带修正：上一步用脚本改写 `reading.js` / `reading.css` / `reading-routes.mjs` 时被转成全 CRLF，触发 `comic-search-ui` 一条多行断言失败（该断言按 `\n` 匹配）；已按 `.gitattributes` 的 `* text=auto eol=lf` 统一回 LF，测试恢复。
+- 验证：Edge 真机渲染 172 / 136 / 108px 三种卡片宽度截图（外层 `历史进度条-加强验证.png`），数字与百分比均完整、进度条对比清楚；测试 `comic-home` 19、`comic-search-ui` 46、`novel-source-ui` 7、`page-static-routes` 8 全部通过；线上 `/` 返回 `app.js?v=20261101progress`，`reading.css` 已含 `.reading-progress::before`。
+- 未执行/风险：底部暗角会压暗封面下沿约 78px（有意为之），封面底部若有关键文字会被遮暗；进度条只在有阅读进度时显示，未读作品不显示。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 进度条改为海报底边细彩条（按用户参考图）
+- 用户反馈：原话「这样子」并附参考截图——海报最底边一条彩色细线表示进度，不显示文字标签。
+- 实际更改：`dist/reading.css` 的 `.reading-progress` 由「8px 圆角轨道 + 文字标签 + 底部暗角」改为 **贴底全宽 4px 彩条**（`left:0;right:0;bottom:0;height:4px`，未读部分 `#00000059`，填充为频道强调色并带轻微外发光，右端 2px 圆角），依靠海报容器 `overflow:hidden` + 圆角自动裁切；删除 `.reading-progress-label`、`.reading-progress-track`、`.reading-progress::before` 三条旧规则；`dist/reading.js` 卡片只输出一条 `<span class="reading-progress-fill">`，章数与百分比移入 `title`，hover 才显示。资源版本 `20261101progress` → `20261101bar`。
+- 数据/兼容性影响：无；「第 N 话 · 章节名」那行文字不受影响，仍在标题下方。
+- 验证：Edge 渲染 172 / 136 / 108px 三种卡片宽度（外层 `历史进度条-底边彩条验证.png`），彩条紧贴底边、随圆角裁切、宽度与进度一致；测试 `history-ui` 14、`comic-home` 19、`comic-search-ui` 46、`novel-source-ui` 7 全部通过（同步更新了 `history-ui` 里对定位的断言）。
+- 未执行/风险：4px 在 108px 小卡上仍可见，但没有文字后只能看相对长度，无法读出「第几话」具体数字（需要精确数字可 hover 看 title，或看标题下方的章节文字行）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 阅读器加「换源」按钮（源失效时的出口）
+- 用户诉求：原话「阅读源失效时，我们打开漫画就没有内容了，这时候我们就需要换漫画源，加一个换源的按钮」，并附底栏「目录 / 夜间 / 设置」参考图。
+- 现状：全屏阅读器顶栏其实已有「换源」，但点击会**直接关掉阅读器**跳回详情；详情内嵌阅读器的底栏只有目录/日间/设置，用户看不到换源入口。
+- 实际更改：
+  1. `dist/index.html`：全屏阅读器底栏新增 `#reader-tool-source`（换源），并新增 `#reader-sources` 面板（标题、说明、来源列表、回详情链接）；`dist/reading.js` 新增 `toggleSourceSheet / renderReaderSources / switchReaderSource`——列出同作品其他来源并标出当前来源，切换时拉取新来源章节，先按当前话标题找同名章节、找不到按相同序号，再 `loadChapter` 继续阅读；顶栏「换源」和「这一章加载失败 → 选择其他来源」都改成打开该面板，不再退出阅读器。
+  2. 详情内嵌阅读器底栏新增 `#detail-tool-source`（换源），点击执行 `scrollToSources()`：漫画详情默认把「阅读来源」整块收起，这里先 `removeAttribute('hidden')`、再滚到视野内、高亮 1.6 秒并聚焦搜索框；预览加载失败处同时补了「换个来源」按钮。
+  3. `dist/reading.css`：新增 `#reader-sources` 面板、`.reader-source-row`、`.reading-source-section.is-highlight` 高亮动画；并修复 `.reading-detail-inline` 下来源/章节区块被 `.reading-detail-backdrop`（`z-index:0` 的虚化背景）压成半透明的问题，补 `position:relative;z-index:1`。
+  4. 资源版本 `20261101bar` → `20261101swap4`（中途 swap/swap2/swap3 为迭代），测试断言同步。
+- 数据/兼容性影响：无数据库改动；来源列表沿用 `/api/reading/works/:id/sources`，停用源不会出现。
+- 验证：Edge 实测（719×770）——详情底栏出现「目录 / 换源 / 夜间 / 设置」四个按钮；点「换源」后「阅读来源」从收起变为展开、滚到视野内并高亮，列表显示「再漫画 · 搜神·伍奇」；中途发现展开后内容被虚化背景压暗，补 z-index 后恢复正常；测试 `comic-home` 20、`comic-search-ui` 46、`history-ui` 14、`novel-source-ui` 7 全部通过（新增一条换源结构断言）。
+- 未执行/风险：全屏阅读器里的换源面板只做了代码与静态断言，未在浏览器里逐个点选（漫画详情默认走内嵌阅读器，要进全屏需从章节列表进入）；换源按标题或序号对齐，两源章节命名差异大时会落到相近序号；只列启用中的来源。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 换源改为浮窗，打开即按书名自动搜索
+- 用户诉求：原话「不要放这个位置，点换源按钮就来个浮窗换源，自动搜索这个书名，不需要我搜，然后就展示有这个书的源就可以了」，并附「阅读来源」区块截图——不要滚动展开那块，要弹窗。
+- 实际更改：
+  1. 删除「滚到阅读来源区块并高亮」的做法，改为全局浮窗 `#source-picker`（标题 + 状态 + 来源列表）。**第一版用普通 div，被详情 dialog 挡住**：详情是 `showModal()` 的 `<dialog>`，处于浏览器顶层，普通元素 z-index 再高也压不过；改成 `<dialog>` + `showModal()` 后正常，背景遮罩点一下即关。
+  2. 点「换源」（详情底栏 / 全屏阅读器底栏 / 顶栏 / 章节加载失败提示 / 预览失败提示）统一调用 `openSourcePicker(mode)`：先用已有来源秒开，再自动 `POST /api/reading/works/:id/sources/search`（`q` 取当前书名）向所有启用源搜索，按结果重绘并提示「共 N 个来源有这个作品」「M 个来源暂时不可用」。
+  3. 选中来源：详情模式调用 `selectSource()`；阅读器模式调用 `switchReaderSource()`（先按当前话标题、再按序号对齐后继续读），浮窗随即关闭；空态提供「重新搜索」按钮。
+  4. 清掉阅读器内旧的 `#reader-sources` 侧栏、`toggleSourceSheet/renderReaderSources` 与对应样式，换源只有浮窗一条路。
+- 验证：Edge 实测（719×770）——详情底栏点「换源」浮窗弹出，标题「换源 · 搜神」、提示「共 1 个来源有这个作品」、行内「再漫画 / 当前来源 · 搜神·伍奇」；点击该行浮窗关闭并回到来源；遮罩/关闭按钮可关。测试 `comic-home` 20、`comic-search-ui` 46、`history-ui` 14、`novel-source-ui` 7、`page-static-routes` 8 全部通过。
+- 未执行/风险：搜索按源串行执行，冷门书名可能要等几秒（等待期间先展示已有来源，不会空白）；全部源失败时只剩「重新搜索」；手机端为底部弹层（`max-height:82vh`）；浮窗层级必须留在 `<dialog>` 顶层，后续不要再改回 div。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 目录抽屉收窄 + 不再挡住底栏工具
+- 用户反馈：原话「这个目录挡住（换源按钮）、还有这个太宽了，从左到右渐变右边变浅」，附章节目录与底栏截图。
+- 原因：详情内嵌阅读器的目录抽屉（`.detail-reader-drawer`）是 `z-index:60` 全高、380px 宽，底栏工具栏 `z-index:40` 被压在下面——目录开着时「换源/目录/夜间」都点不到；50px 的大阴影扩散到右侧漫画页上，看起来像有条从左到右的渐变。
+- 实际更改（`dist/reading.css`）：① 抽屉宽度 380px → **320px**（`min(320px,86vw)`），全屏阅读器的 `#reader-directory` 与换源抽屉同步收窄，阴影从 50px 收到 24px、透明度降低；② `.detail-reader-toolbar` 的 `z-index` 从 40 提到 **70**，目录开着时底栏四个按钮仍然可点；③ 抽屉底部补 `padding-bottom + 106px`，避免最后一行章节被工具栏盖住。
+- 验证：Edge 实测（719×770）——打开目录后底栏「目录/换源/夜间/设置」完整可见可点；抽屉背景纯色无渐变观感；目录开着点「换源」正常弹出换源抽屉（列表「再漫画 / 当前来源」）；测试 `comic-home` 20、`comic-search-ui` 46、`history-ui` 14 通过。
+- 未执行/风险：抽屉开着时底栏会盖住列表底部约 106px（已用内边距补偿，最后一行滚动后仍完整可见）；换源抽屉与目录同侧，先开目录再点换源时目录被盖在下面，关掉换源即恢复。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 小屏收起底栏时目录抽屉跟着收起
+- 用户诉求：原话「小屏时候这个目录应该跟底栏一起收回，大屏时候不用」。
+- 实际更改（`dist/reading.js`）：新增 `compactViewport()`（`matchMedia('(max-width:640px)')`，与 CSS 断点一致）；`setDetailToolbar(false)`（内嵌详情阅读器）与全屏阅读器 `setToolbar(false)` 在小屏时同步把目录抽屉（`#detail-directory` / `#reader-directory`）置为 hidden。大屏（>640px）目录保持不动，滚动/点按只收底栏。
+- 数据/兼容性影响：无。
+- 验证：`node --check` 通过；测试 `comic-home` 21（新增断言：断点与两处收起逻辑）、`comic-search-ui` 46、`history-ui` 14 通过；资源版本 → `20261101drawer3`。
+- 未执行/风险：未在真实窄窗口浏览器里逐帧验证（工具窗口固定 719px，宽于断点）；打开目录后若用户手动点内容收起底栏，目录同样会收起——这正是期望行为；设置面板不随底栏收起（浮层小，保持原样）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 目录抽屉右上角改为「固定」图钉，大小屏统一随底栏收起
+- 用户诉求：原话「右上角关闭改成固定住目录的按钮吧，大屏也和小屏一样收回就行」。
+- 实际更改：
+  1. 两个目录抽屉（详情内嵌 `#detail-directory-close`、全屏阅读器 `#reader-directory-close`）右上角的 × 改为**图钉按钮**（`push_pin`）：点一下 `directoryPinned = true`，按钮高亮、图标转 45° 表示钉住，目录不随底栏收起；再点一下解除固定并收起目录。`aria-pressed` 同步。
+  2. 「大屏也和小屏一样收回」：删除上一轮的 `compactViewport` 断点判断，**未固定时收起底栏一律同时收目录**（全屏与内嵌两处一致）；通过「目录」按钮手动关闭也会解除固定。阅读器状态带 `directoryPinned`（`openReader` 时重置为 false）。
+  3. `dist/reading.css` 增加 `.is-pinned` 高亮与图标旋转样式。
+- 数据/兼容性影响：无；固定状态仅当前作品/会话内有效，不落盘。
+- 验证：Edge 实测（719×770）——打开目录点图钉后按钮变紫、图标转 45°；点内容收起底栏，目录**保持**；再点图钉解除后点内容，目录收起、底栏四个按钮恢复；测试 `comic-home` 21（断言更新为图钉逻辑并禁用 compactViewport 残留）、`comic-search-ui` 46、`history-ui` 14、`novel-source-ui` 7 全部通过；资源版本 → `20261101pin`。
+- 未执行/风险：图钉钉住时抽屉会一直占据屏幕左侧，需要手动解除或关闭作品；换章时目录列表重绘但固定状态保持。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 续读慢于新开作品：落点图片改立即加载 + 后续章节预热
+- 用户反馈：原话「就是我看到第6章，后面打开加载有点慢，而一章其他没看过的打开的是第一章的就很快」。
+- 根因：① 续读恢复到第 N 页时，该页 `<img>` 仍是 `loading="lazy"`——要等滚动进入视口才开始下载，而新作品打开的第一章前 2 页本来就是 eager，观感快很多；② 「下一话预取」只预取了内容清单（图片地址），图片本身没预热，翻到下一话还要整章重拉。
+- 实际更改（`dist/reading.js`）：
+  1. `restoreInlinePage(index)`：滚动定位后，把落点页前后 2 页的 `img.loading` 改为 `eager`，落点那张加 `fetchPriority='high'`（内嵌详情连续阅读）。
+  2. 全屏阅读器 `loadChapter` 的续读分支：锚点页前后 2 页同样改 eager + `fetchPriority`。
+  3. 新增 `preloadChapterImages(pages, count)`：静默 `new Image()` 预热（带 `no-referrer` 与 fallback），`prefetchNextChapter` 在取到下一话内容清单后预热前 3 张图；全屏阅读器章节加载完成后也预取下一话清单 + 前 2 张图。图片带 `immutable` 强缓存，预热过翻页即秒开。
+- 数据/兼容性影响：无；每章后台多预热 2–3 张图（约 0.5–1MB，1Gbps 带宽可忽略）。
+- 验证：`node --check` 通过；测试 `comic-home` 22（新增断言：两处 eager 落点 + `preloadChapterImages` + 两处预取调用）、`comic-search-ui` 46、`history-ui` 14、`novel-source-ui` 7 通过；资源版本 → `20261101warm`。
+- 未执行/风险：未做真实弱网下的计时对比（工具窗口固定尺寸）；全屏阅读器只在加载完成后预热下一话，连翻多话时每话各预热一次；图片预热对「直连源」直接回源，源站限流时预热可能失败（有 fallback 走代理）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 收藏/历史续读：先出上次位置的正文，目录与后续章节排后面
+- 用户诉求：原话「不是不是，就是加入收藏的书，先加载好历史位置的漫画内容，其他的后面加载」。
+- 根因：正文请求被目录挡住——`selectSource` 必须等 `/chapters` 返回才 `loadPreview()`，而长篇目录（源站一次返回详情+完整目录）实测 1.7~7.4 秒；服务端对目录零缓存，同一部作品反复打开每次重付这段等待。另有一处浪费：未读作品首开时 `getVirtualWork` 补全详情调一次 `loadInfo`，取目录再调一次，同一份数据打两遍源站。
+- 实际更改：
+  1. `dist/lib/venera-runtime.mjs`：新增 `chapterCache`（目录，10 分钟 / 120 条）与 `pagesCache`（章节图片，5 分钟 / 200 条），配 `cacheSet/cacheHit/single/memo`（并发合并同一份在途请求，超限 FIFO 淘汰）；`loadChapters`、`loadImages` 走缓存并返回副本；新增 `primeChapters(comicId, info)`；`loadInfo` 保持实时读取（源脚本常拿它当实时通道），只做并发合并。
+  2. `dist/lib/comic-sources.mjs`：`getVirtualWork` 补全详情后调用 `runtime.primeChapters(...)`，把详情里自带的目录直接存进目录缓存。
+  3. `dist/lib/reading-routes.mjs`：章节图片接口在进程内 `chapterIndex` 丢失（重启/深链）时，用目录重建映射后再取正文，不再直接 404 逼用户点重试。
+  4. `dist/reading.js`：
+     - `selectSource` 抢跑：有上次进度且来源一致时，先用保存的 `chapterId` 调 `loadPreview(null,{quiet:true})` 拉正文，不等目录；目录到达后若正文已在位，只补章节列表、顶部栏与上下话按钮，不重拉正文。
+     - `showChapters` 顺序调整：先发正文请求再渲染章节；内嵌模式的章节区块延后 40ms 绘制；目录抽屉收起时不提前渲染整本目录。
+     - `loadPreview(target, {quiet})` 新增 quiet：抢跑失败静默，等目录回到按正常流程重来。
+     - 续读改走 `warmNextLater()`：下一话预取推迟 1.6 秒，先保证当前话带宽（保留昨日"续读预热"的收益，只把时机后移）。
+     - 目录本地留档 `yingji.reading.chapters.v1`（localStorage，7 天 / 24 部）：整页刷新或服务重启后仍能先把完整目录铺出来，再后台校准。
+     - 文案分层：目录阶段「正在读取章节目录…」，正文阶段「正在加载「章节名」…」。
+  5. `dist/index.html`、`dist/app.js`：资源版本 → `20261101resume`。
+- 实测（本机 4321，Node 24 + PG 55432）：长篇《X-龙时代》260 话目录 2917ms → 命中缓存 3ms；同章节图片 314ms → 2ms；5 个并发目录请求 441ms 合并为一次源站请求；服务重启后按已保存章节号直取正文返回 200（长篇 3211ms / 短篇 426ms，替代原先「目录 2~7s + 正文 0.3s」两段串行）。
+- 验证：`node --check` 覆盖 `venera-runtime.mjs` / `reading-routes.mjs` / `reading.js`；测试 `venera-browse` 8/8、`comic-home` + `history-ui` + `comic-search-ui` + `novel-source-ui` 89/89 通过。过程中发现把 `loadInfo` 一并缓存会让 `venera-browse` 的实时通道断言失败（源脚本用它读实时状态），已改为只缓存目录与章节图片。
+- 未执行/风险：未在真实浏览器里逐步点验抢跑路径（本机预览服务调试期间被重启过，工具窗口也非用户视口）；目录缓存 10 分钟内新上架章节不会立刻出现（客户端下次打开会后台校准并重画）；localStorage 只留 24 部 / 7 天；从未打开过的作品（无进度）首开仍要等源站 2~7 秒，属源站固有延迟；抢跑依赖保存的 `chapterId`，若源站改版重排章节会先静默失败再回落到目录流程；本机预览服务现由会话内后台进程托管，会话结束可能停止，需用 `preview-run.cmd` / `启动预览.ps1` 重新拉起。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 收窄目录留档范围并压低缓存上限（不占本机资源）
+- 用户诉求：原话「也不应该全部漫画都这样」「可以，不要占我的机子内存和硬盘就行」。
+- 实际更改：
+  1. `dist/reading.js`：`storeChapters` 只在「收藏 或 读到过某一话」（`state.favorite || state.chapterId`）时写入 localStorage；纯浏览的书不再落盘。`CHAPTER_STORE_MAX` 24 → 12 部。
+  2. `dist/lib/venera-runtime.mjs`：`CHAPTER_CACHE_MAX` 120 → 80 部、`PAGES_CACHE_MAX` 200 → 150 条（都是 FIFO 有界 Map，超限淘汰最早写入项，进程退出即释放）。
+  3. `test/comic-home.test.mjs`、`test/novel-source-ui.test.mjs`：资源版本断言由写死 `20261101warm` 改为「`?v=` 格式必须存在」+「index.html 的 app.js 版本与 app.js 内 `reading.js?v=` 一致」，以后升版本不必再同步改测试。
+  4. `dist/index.html`、`dist/app.js`：资源版本 → `20261101trim`。
+- 资源占用估算：localStorage 最多 12 部目录（长篇 260 话约 21KB，常规 5~8KB，上限约 250KB）；服务端目录缓存 80 部约 1.5~2MB、章节图片缓存 150 条约 0.5MB，均为内存且有界，重启归零。
+- 验证：`node --check` 通过；`comic-home` + `history-ui` + `comic-search-ui` + `novel-source-ui` + `venera-browse` 共 97/97 通过；重启预览服务后 `/` 与 `/comic` 均 200（5ms）。
+- 未执行/风险：存量 localStorage 里早先全量写入的条目不会被立即清除，靠 12 部上限的 FIFO 与 7 天 TTL 自然淘汰；纯浏览作品第二次打开仍要等目录（这是本次收窄的预期代价）；用户需硬刷新才能拿到 `20261101trim`。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 目录缓存下沉到浏览器：服务端只做并发合并 + 章节 id 自解释
+- 用户诉求：原话「目录缓存存到用户的浏览器上面」。背景是上一轮检测发现：章节映射只存进程内存，服务重启后「正文抢跑」要先重建目录，实测 3.2 秒，等于失效。
+- 实际更改：
+  1. `dist/lib/reading-routes.mjs`：章节 id 改为自解释格式 `c-<base64url(条目id + '\n' + 源站章节号)>`，服务端凭 id 就能取正文，不再依赖任何映射表；新增 `decodeChapterId` / `resolveRawChapterId`，旧格式 `chapter-<hash>` 仍登记在 `chapterIndex` 里兜底（TTL 6 小时 → 30 分钟、上限 6000 → 2000 条，只服务老记录过渡）。
+  2. `dist/lib/venera-runtime.mjs`：目录/章节图片缓存从「长期复用」降级为「把同一瞬间的并发请求合并成一次源站访问」——两个 TTL 都收到 90 秒，条目上限 80 → 8 部、150 → 30 条，服务端几乎不留东西。
+  3. 长期目录复用交给浏览器 localStorage（`yingji.reading.chapters.v1`，12 部、7 天，仅收藏/读过的书落盘，上一轮已加），本次未改前端，`reading.js` 与版本号不变。
+- 实测（冷进程，重启后立刻请求《X-龙时代》第 47 话）：新 id 直接取正文 **959ms**、二次 15ms；同一话旧 id 兜底 1478ms（需重建目录）。改动前同场景为 3211ms。
+- 验证：`node --check` 通过；带 `TEST_DATABASE_URL` 跑 `venera-browse` + `reading-service` + `reading-history` + `history-ui` + `comic-home` + `comic-search-ui` + `novel-source-ui` 共 109 项：101 通过、8 跳过、0 失败；重启后 `/` 与 `/comic` 均 200。
+- 未执行/风险：已存在的旧 `chapterId`（`chapter-` 格式）首次请求仍走一次目录重建（约 1.5 秒），保存新进度后自动升级为新 id；浏览器 localStorage 里的旧目录 id 同理，下次校准会换新；服务端 90 秒缓存意味着同一本书间隔超过 90 秒再打开要重新问源站目录（但界面有本地目录先铺，正文靠自解释 id 直取，不受影响）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · XIU2 小说书源合集导入检查（受兼容性阻碍，未入库）
+
+- 用户目标：把用户给出的 XIU2/Yuedu `shuyuan` 链接导入小说频道。
+- 实际动作：下载到外层独立临时目录，解析为 22 个书源；逐个调用现有 `importLegadoSource()` 离线校验，0 个通过、22 个被拒绝。17 个在搜索/作品信息/目录/正文规则中含 JavaScript，其余 5 个也需要尚未支持的链式选择器、POST 搜索、清理或分页等能力；未通过删除未知字段或执行外部脚本伪造兼容。
+- 实际更改：新增 `docs/novel-source-import-report.md`，记录每源首次拒绝字段、主要能力差距及边界；追加本日志并同步外层 `.workbuddy/memory/2026-11-01.md`。应用代码、阅读引擎、数据库结构与数据均未改动，实际导入 0 个；原有未提交工作保持不动。
+- 验证：`node --test test/legado-source.test.mjs test/novel-source-ui.test.mjs` 实跑 16/16 通过，0 失败、0 跳过；`git diff --check` 通过（已有文件行尾转换警告）。本机 4321 连接失败，未尝试认证导入或实际阅读，未重启服务。
+- 文档检查：首次从外层目录运行 `node yingji-cinema/scripts/check-docs.mjs` 扫描到历史副本及参考目录，报 88 处旧链接错误；随后在仓库目录重新执行的结果另行补记，不把此结果称为通过。
+- 未完成/风险：用户要求的可用书源导入尚未完成；需先扩展声明式规则兼容能力并逐源验证，不能绕过登录/Cookie/未公开接口限制，也未确认各源站点可用性及内容授权。未执行全量格式/lint/typecheck/测试/e2e。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · XIU2 合集批量导入、后端兼容扩展及真实小说阅读（接续实施）
+
+- 用户要求：在初次检查后明确要求让书源可导入、可正常使用，并允许更换引擎或直接调整后端。本节替代上一节的当前状态，不抹去初次检查结果。
+- 后端实际改动：新增 `dist/lib/legado-declarative.mjs`、`legado-import.mjs`，扩展 `legado-source.mjs`、`legado-worker.mjs`、`legado-net.mjs`；实现默认链式选择器、索引/切片、有限 XPath、CSS/JSONPath、清理、GET/POST 表单、GBK 等编码、目录/正文分页与循环终止、空内容及人机验证提示。请求选项仅解析数据，不执行 JS；正则/HTML 解析在最多 2 个可终止 worker 内运行，队列/页面/章节/体积均有上限。同源、公网检查与 DNS 钉扎未放宽。
+- 批量导入与保存：`reading-routes.mjs` 支持单项/数组 JSON 和 `legadoUrl`；按地址稳定 ID 更新，事务与锁保护，坏规则不覆盖原有兼容配置。不兼容项保存为停用并附 `config.importError`，接口禁止直接启用。新增 `scripts/import-novel-sources.mjs`，默认离线、`--verify` 实测、`--apply` 才写库；验证只记录数量/状态，不打印或持久化正文。
+- 后台界面：`dist/admin.html` / `admin.js` 增加 URL 输入、2 MiB 文件限制、逐项结果、停用原因、可选字段省略警告和联网验证状态；部分失败保持弹窗，错误转义；已保存停用的规则错误不再重复计成保存失败。保持校验与可读验证的文案区别。
+- 本机实际数据：用项目现有脚本启动本机 PG 后，`--verify --apply` 导入 22/22 个源；数据库复核 1 个启用、21 个停用。就爱文学搜索“书生”返回 50 项、目录 64 章、首章 85 段正文；4 个兼容候选因联网失败停用、独步小说网保持上游关闭、16 个规则尚不兼容停用存档。无数据库结构或迁移变化，不宣称 22 个全部可读。
+- 封面修复：浏览器实测发现 HTTP 封面被 CSP 拦截，`reading-providers.mjs` 增加经同源/IP 钉扎的 Legado 二进制封面代理，拒绝 HTML/SVG；`reading-routes.mjs` 在小说搜索/详情/收藏历史重建票据，不放宽 CSP、不加图片或正文落盘。源站已失效的封面仍为占位图。
+- 深链修复：手机刷新小说详情时复现 `/api/movies/novel-*` 404；`dist/app.js` 的无列表缓存详情改按路由频道调用 `/api/reading/works/:id`，小说/漫画错误文案改为作品；影视详情及相关推荐保持原接口。`dist/index.html` 与 app 内阅读模块版本同步升到 `20261101novel`。
+- 依赖与文档：将现有 MIT `iconv-lite@0.6.3` 登记为 `dist/package.json` 直接依赖（锁文件只增加登记）；核对安装包 LICENSE，未升级版本。`scripts/generate-notices.mjs --static-encoding` 生成其完整许可并追加 `THIRD_PARTY_NOTICES.md`，不覆盖历史依赖声明；更新 `docs/DEPENDENCIES.md`、`docs/README.md` 与 `docs/novel-source-import-report.md`。同步外层 `.workbuddy/memory/2026-11-01.md`；外层 `.claude/launch.json` 登记本机预览，未进入 Git 仓库。
+- 自动化测试：新增 `test/legado-batch.test.mjs`、`legado-import-service.test.mjs`、`reading-detail-route.test.mjs`，扩展 `legado-source.test.mjs` / `novel-source-ui.test.mjs`。最新小说专项 43/43 通过、0 失败/跳过，包含真实 HTTP + 隔离 PG 的认证、批量、重复导入、保护、内网 URL 拦截及超过旧 64 KiB 的合集；另一次深链/漫画首页/后台回归 43/43 通过。
+- 全量测试（首次）：348 项，334 通过、6 失败、8 跳过；6 处分别是 schema 测试仍期望 13 而实际 15、4 个旧阅读测试引用缺失模块（reading-net / reading-pepper-source / reading-public-sources / reading-sfacg-source）、夸克旧接口测试期望 200 而当前 404。本轮未改这些测试来掩盖旧问题；最终复跑结果另补。
+- 其他验证：11 个本轮关键 JS/MJS 文件 `node --check` 通过；正确仓库目录执行文档链接检查通过（48 个 Markdown）；`git diff --check` 通过，仅原有行尾转换警告。最初外层目录检查产生的 88 处旧副本链接错误不计为仓库检查结果。后端安全抓取器实际读取用户合集 URL，解析 22 项、6 个声明式兼容、16 个不兼容。
+- 浏览器验收：本机 4321 实际启动，桌面搜索/详情/正文/下一章通过；390×844 手机视口直接刷新详情后可恢复“第二章：谋生”，访客续读保留，无横向溢出；封面已不直连不安全 HTTP。已恢复桌面视口。未改真实账号密码，后台真实管理员弹窗视觉验收未做，管理员接口由隔离数据库 HTTP 测试覆盖。
+- 未完成/风险：本轮只确认就爱文学样本可读，不保证全部作品或永久可用；其他源涉及脚本/登录/未公开接口、访问挑战或站点失效，未实现绕过。未做生产部署、压力测试、所有作品逐章测试，未执行历史 Next.js 的 format/lint/typecheck/Vitest/Playwright。部分源站封面自身失效仍 502 后显示占位图。前期预览工具暂时故障已恢复，现已通过应用实际验收。
+- 独立复核补充：修正无提取后缀 `@css:` 规则被误当成属性、JSONPath 下一页地址未跟进导致目录/正文静默截断、双栈域名因 IPv6 回答被整体拒绝的问题。查询显式只取 IPv4，仍校验全部 IPv4 回答并拒绝 IPv6 字面地址；新增 3 条回归，最终小说专项 46/46 通过、0 失败/跳过。
+- 复核前全量复跑：354 项，340 通过、6 失败、8 跳过；复核修复后最终全量 357 项，343 通过、6 失败、8 跳过，失败仍是同一组旧测试问题，没有新增失败。
+- 最终运行验收：重启到最新服务代码后，经实际 4321 HTTP 接口得到 1 个启用源、搜索 50 项、详情 200、目录 64 章、第二章纯文本正文 70 段、封面为同源代理地址；浏览器保留在小说搜索结果，未声称部分源站缺失封面已修复。最终文档链接检查 48 个文件通过，`git diff --check` 通过。
+- 提交状态：所有改动未提交、未推送、未 `git add`；保留开工前已有的其他会话修改。
+
+### 2026-11-01 · 小说内嵌阅读自动接下一章（对齐漫画的连续阅读）
+
+- 用户要求：原话「按照漫画里的功能，在小说里面也添加自动下一话，要无感的，具体参考漫画的功能」。
+- 背景：当日其他会话已把小说详情改成与漫画相同的内嵌连续阅读（`inline: true`），但正文分支只渲染单章，`appendNextChapter` 只处理图片章节，小说滚到底不会接下一章；且无分页图片时 `inlinePageInfo` 直接返回 position 0，小说内嵌进度恒为 0、续读无法还原章内位置。
+- 实际更改（`dist/reading.js`）：
+  1. 正文分支改用 `.reading-preview-pages` 包裹章节 section，设置 `detail.streamChapter`，加载后静默预取下一章（续读时延后 `warmNextLater`），并保存进度；rAF 中补一次 `maybeAppendNext`，章短于一屏也能自动接。
+  2. `appendNextChapter` 同时支持 text / images：文本章用 `inlineTextChapterHTML` 拼接；加载提示按频道显示「正在加载下一章 / 下一话」；预取命中时不插入任何加载条，滚到底直接就是下一章正文。
+  3. `inlinePageInfo` 无图片分页时按 `chapterScrollRange` 计算章内滚动比例，修复小说进度恒 0；`restoreInlinePosition` 的章内续读因此可用。
+  4. 全屏阅读器（「在阅读器中打开」与兼容旧入口）补同套连续阅读：`readerChapterHTML`、`appendReaderNextChapter`、`syncReaderStreamChapter`、`pruneReaderChapters`、`readerProgressRange`；进度条与保存按当前章计算，下一章按钮优先滚到已拼接章节，最后一章显示结束提示，并提前预取下一章正文。
+- 样式（`dist/reading.css`）：新增 `.reader-chapter-divider`、`.reader-chapter-loading`、`.reader-stream-end` 与纸白 / 暖纸主题的分隔线配色；内嵌连续阅读沿用 `.reading-preview-pages` 的主题背景。
+- 资源版本：`dist/app.js` 内 reading.js 引用与 `dist/index.html` 的 app.js / reading.css 统一升到 `20261101novelnext`。
+- 自动化测试：新增 `test/novel-continuous.test.mjs` 9 项（内嵌正文容器、自动接章、预取不闪加载条、跨章同步与回收、章内进度、按钮滚动已拼接章节、结束提示、浅色主题分隔线、版本一致性）；`comic-home` 同步更新全屏阅读器预取断言为 `readerFetchContent`。`novel-continuous` + `comic-home` + `novel-source-ui` + `reading-detail-route` + `history-ui` 实跑 65/65 通过。
+- 浏览器验收（本机 4321，就爱文学《书生凶猛》共 64 章）：内嵌阅读从第一章滚到底自动接第二、三章；连续下滚到第六章时 DOM 只保留 5/6/7 三章（旧章回收、位置不跳），标题与「第 N / 64 章」跟随切换；跨章处显示「第六章：小红帽与大灰狼」分隔线，正文无缝续排；章内滚动后保存 `chapterTitle=第六章`、`position=1`；「上一章」直接滚回已拼接的第五章、不重新请求；重新打开详情恢复到第五章章内位置。控制台无 JS 异常（仅有源站封面 502 与未登录 401 等既有资源错误）。
+- 未执行/风险：后台标签页的 rAF 会被浏览器节流，滚动同步在后台暂停、前台恢复后正常（验收中确认属环境行为）；未在手机触摸滚动与三种阅读主题下逐项截图；未对超长篇做压力测试。全量复跑：366 项，353 通过、5 失败、8 跳过；失败仍是 4 个引用缺失模块的旧阅读测试与夸克旧接口 404（schema 版本断言已被其他会话改为 15，本轮未改这些测试）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 小说界面改用漫画骨架（首页/搜索/筛选）
+
+- 用户要求：小说源已经可用，小说界面要借鉴漫画界面。
+- 现状核对：小说此前套用影视库骨架（`renderMedia`），因此多出「发现/全部作品/我的收藏/历史记录」标签栏、频道大 banner、悬空的「重置筛选」按钮，卡片网格走虚拟网格与漫画不同的列宽；筛选面板还混入对小说无意义的「分类/地区」。漫画走独立 `renderComic`：随机推荐轮播 + 个人书架 + 按题材货架 + 独立 `comic-result-grid`。
+- 数据能力核对：库里 22 个 Legado 源仅「就爱文学」启用，其 `rule` 只有 `ruleToc/searchUrl/ruleSearch/ruleContent/ruleBookInfo/bookSourceUrl/bookSourceName`，**没有 `exploreUrl`/`ruleExplore`**；后端也只暴露 `/api/novel/sources` 与 `/api/novel/search`。因此漫画式的「随机推荐」和「按题材货架」在小说不成立，本轮只统一界面骨架与版式，不伪造分类数据。
+- 实际更改（`dist/app.js`）：新增 `renderNovel` / `renderNovelFilters` / `scheduleNovelSearch` / `loadNovelPersonal` / `isNovelHome`，在 `render()` 中为小说非历史/收藏视图单独拦截，不再走 `renderMedia`。首页只保留「继续阅读」「我的收藏」两个漫画同款区块；搜索页使用独立 `#novel-results` 网格与「搜索结果 + 数量」标题；标签栏在小说页不再出现；筛选面板收成单行「来源」chips。
+- 细节修复：筛选面板原挂在 `#filters` 之前会跟随 `#library` 一起被隐藏，改为挂在 `#media-home` 之前；`isNovelHome` 不再依赖 `view` 分支，避免 `view=categories` 时把空搜索渲染成骨架屏；`scheduleNovelSearch` 增加空关键词保护。
+- 样式（`dist/media.css`）：新增 `.novel-result-grid` 规则，源站封面统一按 2:3 裁切并隐藏溢出，与漫画卡片等高对齐。
+- 版本号：`index.html` 的 app.js、media.css 与 app.js 内 `reading.js` import 同步升到 `20261101novelui`。`test/comic-home.test.mjs` 里写死的 `media.css?v=20261031history-tabs` 改为只断言带版本号（与同文件已有注释意图一致），未放宽其他断言。
+- 验证：`node --check dist/app.js` 通过；带 `TEST_DATABASE_URL` 跑 comic-home / comic-search-ui / novel-source-ui / page-static-routes / history-ui 共 **107 项全部通过**（修正前 1 失败，为该版本号断言）。浏览器实测（Edge 1440×900）小说首页已无标签栏与 banner；`/novel?q=剑` 返回 50 部、7 列同款网格、卡片统一 155×233（2:3）、右侧显示「50 部 · 部分来源不可用」；筛选浮层显示「来源 / 全部源 / 就爱文学」；小说详情页结构（封面+标题+作者+开始阅读/收藏+来源+正文预览）未改动。
+- 未做/风险：小说没有目录区块与题材标签，与漫画详情仍有差异，源于 Legado 源能力而非样式；未做手机 390px 视口验收；未跑全量测试（仍是此前已知的 6 处旧测试失败与 8 跳过）；历史/收藏视图仍走 `renderMedia` + 虚拟网格，与漫画的 `loadComicPersonal` 是两套实现，仅视觉同源。备份保留 `dist/app.js.bak-20261101`、`dist/media.css.bak-20261101`。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 小说详情页对齐漫画版式（目录提前、来源收起）
+
+- 用户要求：接着上一节继续，把小说详情做成漫画那样（原话「做啊，和漫画一样就行」）。
+- 核对结果：小说详情的章节目录**原本就有**（`reading-chapter-section`，实测 17 章、4 列、带章节搜索与倒序），不是缺失；真正的问题是区块顺序——「阅读来源」整块夹在正文预览和章节目录之间，把目录压到页面很下面，首屏看不到。漫画详情走 `reading-detail-inline`，来源与目录两节都收起，序列是「封面/信息 → 整章内容」。
+- 实际更改（`dist/reading.js`）：在 `mountDetail` 的频道分支里补 `else`（小说）分支——把 `.reading-source-section` 移到 `#reading-chapter-section` 之后并默认 `hidden`；在章节目录标题右侧新增「换源」按钮（`data-reading-switch`，带 `aria-expanded`），点击才展开来源区、重新拉取来源并滚动定位；「倒序」与「换源」并进 `.reading-heading-actions` 按钮组，避免被 `space-between` 均分拉开。
+- 配套修复：新增 `revealSourceSection()`，「开始阅读」找不到已选来源时、阅读器「返回来源」时先展开来源区再滚动——否则对 `hidden` 元素 `scrollIntoView` 无效、点了没反应。该函数在没有「换源」按钮时直接返回，漫画详情的既有行为不变。
+- 样式（`dist/reading.css`）：新增 `.reading-heading-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}`。
+- 版本号：`index.html` 的 app.js / reading.css 与 app.js 内 `reading.js` import 升到 `20261101novelui3`（reading.css 为 `20261101novelui2`）。
+- 验证：`node --check reading.js` 通过；浏览器实测（Edge 1440×900）区块顺序为 预览 → 章节目录 → 来源(hidden)，目录标题右侧「倒序 / 换源」并排靠右，点「换源」后 `sourceSection.hidden=false`、`aria-expanded=true`；漫画详情仍为 `inline=true`、来源与目录均 hidden、无换源按钮，未受影响。
+- 测试：阅读相关 8 个文件 **116 通过 / 0 失败 / 8 跳过**。本轮全量（带 DATABASE_URL + TEST_DATABASE_URL，357 项）显示 12 个失败，逐项复核为环境问题——`catalog-*` 三类需要 `DATABASE_URL`（已补，随后通过）、其余为多个测试文件并发共用同一个库互相干扰；把 `comic-shelf-genre-map` / `comic-shelves` / `migration` / `comic-search-cache` 单独跑 **5/5 通过**。4 个缺失模块的旧阅读测试与夸克旧接口测试仍失败，为本轮之前已登记的旧问题，未作修改掩盖。
+- 未做/风险：小说详情的正文预览仍保留模糊遮罩与「在阅读器中继续」，未改成漫画那种整章直接铺开（文字正文铺开会把目录推得更远）；来源区收起后，若某作品全部来源失败，用户需自己点「换源」才能看到具体报错；未做 390px 手机视口验收。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 小说首页补齐随机推荐/题材货架/题材筛选，详情改内嵌滚动
+
+- 用户诉求：原话「小说界面改成和漫画那一样，小说的随机推荐，和首页分类货架没有，下拉筛选分类也没有，点开小说里面也要一样。」追问后确认两点：分类内容接受「题材关键词检索生成」、详情页要改成漫画那种正文直接滚动。
+- 数据来源核对：唯一启用的书源「就爱文学」`rule` 里没有 `exploreUrl`/`ruleExplore`，源站也没有可解析的分类页（`/sort/`、`/class/` 均 404），所以不做「源站真实分类」，改为按题材关键词向各源检索后归档成货架。实测该源对「玄幻/都市/仙侠」均返回 50 条、1–3 秒。
+- 后端（`dist/lib/reading-routes.mjs`）：
+  1. 抽出模块级 `novelWorksFromSearch(sources, query, {limit})`，搜索、货架、随机推荐共用同一套「入库 reading_entries + 同书名同作者合并成同一 work」逻辑，保证卡片点开能进详情。
+  2. 新增 `GET /api/novel/shelves`（无 `genre` 返回 12 个题材索引，带 `genre` 返回该架 12 部）与 `GET /api/novel/browse`（随机抽 3 个题材混合后返回，供「随机推荐」）。
+  3. 新增 `novelShelfRecord` 进程内缓存（30 分钟、最多 200 架、同键并发合并），并加 `withNovelSearchSlot` 把检索压到 **2 并发**——源站解析线程池只有 2 个槽位，首页一次要填十几架，全放出去会让后面的请求排队超时、整架变空（首次实现就是这个问题，缓存前 15 个并发导致多架空白）。
+  4. 检索失败的错误文案带上具体原因，不再统一显示「搜索暂不可用」。
+- 前端（`dist/app.js`）：`renderNovel` 重写成与 `renderComic` 同一骨架——`#novel-random`（随机推荐跑马灯 + 暂停/换一批）+ `#novel-personal`（继续阅读/我的收藏，选源后隐藏）+ `#novel-shelves`（题材货架，每架「查看全部」跳题材结果）；`renderNovelFilters` 增加题材 chips（12 个，与后端词表一致）；`isNovelHome` 改为「无搜索词且无题材」才算首页；选题材走 `scheduleNovelSearch(genre)` 显示该题材 50 条结果；`initNovelRandomMotion` / `paintNovelRandom` / `loadNovelRandom` / `scheduleNovelHome` 与漫画同名函数一一对应，货架用签名比对做差量重绘，缓存未失效时不重复抓源站；`toggleFilters`、Esc 关闭、`data-novel-genre` 点击都接到小说分支。
+- 前端（`dist/page-router.js`）：`pageURL` 原先只在漫画媒体下保留 `source` 参数，改成除影视外都保留，否则小说选源后刷新会丢源。
+- 详情（`dist/reading.js`）：`mountDetail` 统一 `inline: true`，`renderDetailShell` 删掉小说专用的「来源藏进换源按钮」else 分支，漫画那套「封面大图头部 + 虚化背景 + 封面内返回按钮 + 底部工具栏」对小说一并生效；文本正文在内嵌模式下包 `.inline-chapter`，进度条、目录高亮、上一章/下一章都按章节区块算；新增 `restoreInlinePosition` 按「本章滚动比例」还原续读位置；进度标签在小说下显示「第 N / M 章」而不是「第 1 页」；设置面板「漫画宽度」文案改为「正文宽度」。
+- 样式（`dist/reading.css`）：新增内嵌正文规则（左右留白、15px/2.15 行高、`--inline-width` 限宽、paper/sepia 主题下的文字色），手机断点降到 14px。
+- 版本号：`index.html` 的 app.js、reading.css 与 app.js 内 `reading.js` import 升到 `20261101novelui4`。
+- 验证：
+  - `node --check` 四个改动文件通过。
+  - 接口实测（本机 4321）：`/api/novel/shelves` 返回 12 个题材；`?genre=玄幻` 冷启动 10.0s / 命中缓存 3ms，返回 12 部且封面为同源代理地址；`/api/novel/browse` 返回 19–24 部。
+  - 浏览器实测（Edge 1440×900）：小说首页随机推荐 24 张卡片、12 个题材货架全部渲染；详情页直接打开时 toolbar、封面内返回按钮、顶部栏均在，章节区加载失败是本机网络问题（见下）；用 mock 的目录+正文响应验证文本内嵌：`.inline-chapter` 1 个、正文 3 段、进度标签「第 1 / 2 章」，截图见 `yingji-cinema/小说首页-随机推荐与货架验证.png`、`yingji-cinema/小说详情-内嵌阅读验证.png`。
+  - 测试：`novel-source-ui / comic-home / page-router / history-ui` 59/59 通过；带 `TEST_DATABASE_URL` 跑 `reading-service / reading-detail-route / reading-history / legado-source / comic-search-ui` 60 通过 3 失败（3 项均为未带库时缺 `TEST_DATABASE_URL`，补库后复跑 0 失败、8 跳过）。
+- 未执行/风险：
+  1. **本机网络导致真实源站验证不完整**：系统代理把 `92xs.info` 解析成 fake-ip `198.18.0.10`，而 `legado-net` 只允许公网 IPv4，于是货架/目录/封面全部返回「书源地址不是允许的公网 IPv4 地址」。这是环境问题不是本轮改动，但意味着**真实数据端到端（首页→点开→读正文）没有在浏览器里跑通**，只用 mock 验证了渲染。用户网络正常时才会加载真实内容。
+  2. 分类是「题材关键词检索」近似，不是源站真实分类；某个题材若源站搜不到就会显示该架的空状态。
+  3. 首页 12 架冷启动约 15–20 秒才能填满（14 次源站检索 / 2 并发），命中 30 分钟缓存后 3ms；随机推荐与货架会共用这 2 个并发槽位，首次打开偏慢。
+  4. 封面裂图比例不低（实测 4 张里 1 张 502、10s 超时），属源站慢/防盗链，未在本轮处理。
+  5. 小说详情改成内嵌后，「继续阅读」「上次读到」按钮与提示不再出现（与漫画一致），续读靠打开时自动滚到上次位置；文本模式不自动拼接下一章，读到章末要点「下一章」。
+  6. 未做 390px 手机视口验收；未跑全量测试。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 修复「之前还能用的源」被判不可用 / 搜索结果不全
+
+- 用户诉求：原话「前面还能播放的检测修复」。定位为两类现象的同因：之前还能搜到内容的源，现在搜索/检测被判成不可用；搜索结果不完整。
+- 根因（实测复现）：`legado-net` 的 `fetchLegadoText` 默认 10 秒超时，而源站（就爱文学）这次响应常在 8–20 秒之间，`legadoAdapter` 调用时又没传 `timeoutMs` —— 慢响应直接被砍成「书源请求超时」，接口返回 0 条或只回一部分；`parseLegadoPage` 的解析超时只有 2 秒，首页十几架并发解析时会撞上；后台小说源的「测试」按钮走 `probeSource`，对 legado 只做规则校验（`validationOnly: true`），**根本不联网**，源站已经挂了还显示「规则校验通过」。
+- 后端改动：
+  1. `dist/lib/legado-source.mjs`：`createLegadoAdapter` 增加分阶段超时 `STAGE_TIMEOUT`（搜索/目录 25s、作品信息 15s、正文 20s、其余 20s），`parseLegadoPage` 默认解析超时 2s → 5s。
+  2. `dist/lib/reading-providers.mjs`：`probeSource(source, { online = true })` 对 legado 默认**真跑一次搜索**，返回 `online/searchCount/elapsedMs/sampleTitles`；一条都没搜到时报「来源可以访问，但搜索没有返回任何作品」；网络类错误与规则类错误分别归到 `SOURCE_UNREACHABLE` / `SOURCE_PROBE`，文案区分「来源暂时访问不通」与「来源检测失败」。`online: false` 保留原来的离线校验，供脚本与单测使用。封面代理的 legado 分支超时 10s → 20s。
+  3. `dist/lib/comic-source-checks.mjs`：漫画源检测默认单步超时 8s → 15s，避免「慢但可用」的源被判不可用后再被一键停用。
+- 前端改动：
+  1. `dist/admin.js`：小说源「测试」成功时提示「可用：搜索到 N 部（如 A、B）· X 秒」，不再是干巴巴一句「可用」。
+  2. `dist/app.js`：小说搜索与题材货架的空态分两种——源报错显示「来源暂时不可用：<具体原因>」并给「重试」，没报错才是「这个题材暂时没有作品」；空架不再统一显示成故障。
+  3. `index.html` / `app.js` 内资源版本升到 `20261101novelui5`。
+- 测试：`test/legado-source.test.mjs` 里 `probeSource(source)` 的断言改为显式 `{ online: false }` 并新增「默认联网会 reject」的断言（行为变更，不是放宽）；`legado-source / novel-source-ui / comic-home / comic-source-checks` 共 **89 项全部通过**。`reading-providers.test.mjs` 仍因引用已删除的 `dist/lib/reading-net.mjs` 整个文件失败，是此前登记的旧问题，本轮未处理。
+- 运行验收（本机 4321，真实源站）：
+  - `GET /api/novel/search?q=剑` → 200、**2.1s、50 条、无错误**（改动前同一请求 10.0s、0 条、「书源请求超时」）。
+  - 小说首页：随机推荐 24 张、货架合计 115 张卡片、12 架中 10 架有内容（「游戏」「灵异」两个题材源站确实没有命中）。
+  - 详情页真实数据：《都市特警》154 章，正文 7 段直接内嵌在详情页，进度标签「第 1 / 154 章」。
+  - `probeSource` 直调：`online: true`、50 部、1047ms、示例「心剑辛剑星剑/剑剑超神/剑行剑缘」。
+- 未执行/风险：搜索结果上限仍是源站首批 50 部，没有翻页（Legado 源普遍不支持可靠翻页，漫画那套游标分页无法照搬）；源站本身间歇性慢（观测到 3s / 8s / >20s 三种情况），超时放宽后最坏情况是首页逐架慢慢出现，而不是立刻空架；漫画源检测只是放宽超时，未做「瞬时网络错误 vs 规则失效」的分类，检测后一键停用仍可能停掉正在抖动的源；未做 390px 手机视口验收，未跑全量测试。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 加载性能优化（首页 / 详情 / 目录 / 正文 / 封面）
+
+- 用户诉求：原话「加载好慢，优化一下」→「还有打开小说里面内容也慢，加载目录也是，借鉴漫画的逻辑」→「章节都加载完了，内容还没加载，内容要先加载好」。
+- 实测瓶颈（本机 4321，真实源站）：
+  1. 首页 12 个题材 = 12 次真实搜索（源站单次 5–20 秒），后端限 2 并发 → 冷启动 **25 秒**才填满；
+  2. 随机推荐另抽 3 个题材，与货架互相抢并发槽；
+  3. 每架 50 条逐条 INSERT（几百次数据库往返）；
+  4. 封面一屏二三十张一起打源站 → 大面积 502；
+  5. 目录/正文**完全没缓存**，每次打开都重抓：目录 8.6 秒、正文 1.7 秒；「章节列表出来了正文还在转圈」就是这么来的。
+- 后端改动：
+  1. `dist/migrations/016-novel-shelf-cache.sql`（新）：题材货架快照表；`dist/lib/reading-routes.mjs` 增加 `readShelfSnapshot/writeShelfSnapshot`（内存 30 分钟 → 库 24 小时 → 源站），库里快照超出新鲜期时先用旧数据、后台刷新（stale-while-revalidate）。作品对象新增 `posterRaw/sourceId`：票据只在本进程有效，落库存原始地址、读回重新开票，否则重启后整页封面 404。
+  2. `dist/migrations/017-reading-cache.sql`（新）+ `dist/lib/reading-cache.mjs`（新）：目录缓存 6 小时、正文缓存 24 小时，内存一层 + `reading_cache` 表一层，写时顺手清过期。
+  3. `dist/lib/reading-routes.mjs`：目录与正文接口先读缓存（响应带 `cached: true`），未命中再抓源站并回填；检索并发 2 → 4（网络可并行，真正的瓶颈是 2 个解析线程槽，排队不超时）；检索结果改为攒批多值 INSERT（每 100 条一次）；每架检索量 50 → 24 条；`/api/novel/browse` 先吃已抓过的货架缓存，不够一屏才补 1–2 个题材；新增 `warmNovelShelves()` 导出。
+  4. `dist/server.js`：启动 15 秒后后台预热前 6 个题材（已有新鲜快照时几乎不发请求）。
+  5. 图片代理：按源 4 路排队（`withImageSlot`）+ 失败重试一次（400ms 后）+ 进程内图片缓存（400 张 / 24MB，LRU）。首页二三十张封面不再一股脑打源站。
+- 前端改动：
+  1. `dist/app.js`：首屏只抓前 3 架，其余用 `IntersectionObserver`（提前 900px）懒加载；未加载的货架**保留占位**（整架 `display:none` 会让懒加载永远等不到视口）；随机推荐延后 1.2 秒再请求，直接吃刚抓好的货架缓存；随机推荐渲染后按 1.2 秒间隔空闲预取前 6 本的「来源 → 目录 → 首章正文」。
+  2. `dist/reading.js`：`warmChapters` 拿到目录后顺带 `warmContent` 预取「续读章节或第一章」正文（与详情页共用 `pendingFetches`，不会重复请求）；目录本地留档对所有打开过的书生效（原来只存收藏/读到过的）；内存目录/正文缓存 5 分钟 / 12 条 → 30 分钟 / 60 条。
+  3. 资源版本升到 `20261101novelui9`。
+- 实测结果（同一台机器、同一源站）：
+  - 首页冷启动（12 架）**25.2s → 3 架 5.8s**；重启后命中快照 **173ms**；`r2` 之后的请求 2.6ms / 99ms。
+  - 首页渲染：首屏 1.2 秒内出 93 张卡片，滚动 6 秒后 12 架全满 139 张。
+  - 目录：第一次 8.65s（733 章）→ 第二次 **6.3ms**（`cached: true`）。
+  - 正文：第一次 1.74s → 第二次 **4.4ms**（`cached: true`，28 段）。
+  - 详情打开：首页停留 30 秒后点随机推荐第一本，正文 **点击即出**（0ms 轮询命中，预取链路生效）。
+  - 封面：12 张并发从「大面积 502」变为排队加载，单张 0.7–1.3s。
+- 未执行/风险：
+  1. **首次打开一本从没看过的书，目录仍要 8–19 秒**——源站目录页本身就这么慢，缓存与预取都只能覆盖「第二次」；用户停留 ≥15 秒再点随机推荐里的书才享受预取。
+  2. 预取会给源站增加请求：随机推荐 6 本 ×（来源+目录+正文），启动预热 6 个题材；源站限流时会互相拖慢。
+  3. 货架快照 24 小时、目录 6 小时、正文 24 小时，源站改版/作品下架期间可能短暂显示旧内容。
+  4. `schema_migrations` 版本从 15 升到 **17**（新增 016/017），旧库必须先跑 `npm run db:migrate` 才能启动。
+  5. 未做 390px 手机视口验收；未跑全量测试（`novel-source-ui / comic-home / legado-source` 48 项通过）。
+- 提交状态：未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 生产部署（单机 Node + PostgreSQL + nginx 反代）
+
+- 用户要求：把当前 `dist` 站点与 Node 服务部署到生产域名；删除服务器上的其他 Web 项目；不配置防火墙；必须使用反向代理。
+- 部署架构：Ubuntu 24.04 单机；Node.js 24.22.2（NodeSource）；PostgreSQL 18.6（PGDG，与本地 embedded-postgres 18 一致）；`yingji.service` 以 `yingji` 系统用户运行 `dist/server.js`，只监听 `127.0.0.1:4321`；nginx 1.24 为唯一入口，复用既有 Let's Encrypt 证书并启用 HTTP/2，80→443 跳转，反代到 `127.0.0.1:4321`，设置 `X-Real-IP` 供应用 `TRUST_PROXY=loopback` 使用。
+- 代码改动：
+  1. `dist/lib/images.mjs`：生产图片存储从「只允许 S3」放宽为 `ASSET_STORAGE=s3|local`；`local` 要求 HTTPS `PUBLIC_ASSET_BASE`，上传写入 `YINGJI_ASSETS_DIR`（部署时设为 `dist/assets`，由站点自身 `/assets/` 提供）。单机无对象存储时的必要改动，默认 S3 行为不变。
+  2. `deploy/app.env.example`：补充 `ASSET_STORAGE=local` 的单机用法注释（未改任何示例密钥）。
+- 服务器配置（不在仓库内）：`/etc/yingji/app.env`（0640，含数据库密码、会话密钥、本地图片存储配置）；`/etc/systemd/system/yingji.service`（在仓库模板上增加 `ReadWritePaths=/opt/yingji/dist/assets`，使后台上传可写）；`/etc/nginx/sites-available/<生产域名>`（反代配置，保留 certbot 续期所需 80 端口 ACME 路径）。
+- 数据迁移：通过 SSH 反向隧道用服务器上的 `pg_dump` 直接读取本机 PostgreSQL 18，`pg_restore` 导入服务器库；结果为 168 部影片、1 个管理员、22 个阅读源、结构版本 17。`dist/assets` 1,612 个文件随代码上传。未复制 `dist/data/secret.key`，生产使用独立 `SESSION_SECRET`。
+- 账号：保留原 `admin` 账号，重置为随机密码并置 `mustChangePassword=1`、递增 `tokenVer` 使旧会话失效；首次登录须改密。密码不在仓库、日志或本文档中。
+- 清理：按用户确认，只删除 `workbuddy2api` 两个项目（`/opt/workbuddy2api`、`/opt/workbuddy2api-hub`、两个 systemd 服务、`/var/lib/workbuddy2api`、对应 nginx 站点与鉴权 map）；保留 `nezha-agent` 与 `xboard-node`。未改动 ufw/iptables 或云安全组。
+- 验证：
+  - `/health/ready` 返回 `{"ok":true}`；首页、影视库、漫画、小说、后台 HTML 均 200；HTTP 301 跳 HTTPS；HTTP/2 生效；HSTS 与安全响应头存在。
+  - `/api/movies` 返回 168 部影片，海报地址按 `PUBLIC_ASSET_BASE` 输出为生产域名下的 `/assets/...`，资源实测 200。
+  - `POST /api/auth/login` 用重置后的管理员密码返回 200，`mustChangePassword=true`，会话 Cookie 正常写入。
+  - `certbot renew --dry-run --cert-name <生产域名>` 全部模拟续期成功；`nginx -t` 通过。
+  - 浏览器实测：影视首页轮播/货架/海报正常；漫画首页随机推荐与题材货架正常渲染；后台登录页可访问。
+  - 部署后可用内存约 450 MiB，磁盘 7.1G/45G；应用日志无 error/fatal。
+- 未完成/风险：
+  1. **漫画与小说的上游内容源在日本服务器不可达**：小说源 `www.92xs.info` TCP 连接超时，漫画源 `www.ikmmh.com` 返回 403。影视库数据在本地库，不受影响；漫画/小说的实时搜索、目录与正文在服务器上会显示「重试」。这是源站地区限制/线路问题，不是应用部署错误，未在本轮绕过。
+  2. 图片改为本地存储，未接 CDN；多实例部署时需改回 S3，否则各实例图片不共享。
+  3. 未做压力测试、未做 390px 手机视口验收、未跑全量测试；未验证服务器重启后的自启（三项服务均已 enable）。
+  4. 生产服务器上的 nginx/systemd 配置不在仓库内，后续修改需同时更新本文档。
+- 提交状态：`dist/lib/images.mjs`、`deploy/app.env.example` 与本文档改动未提交、未推送、未 `git add`。

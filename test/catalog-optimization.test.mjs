@@ -62,7 +62,7 @@ test('大批写入使用有界变更记录，日志只保留最近 512 条；缺
 });
 test('重复和并发迁移不覆盖新版触发器，优化索引及版本保持完整',async()=>{
  await Promise.all([applyMigrations(db),applyMigrations(peer)]);
- assert.equal((await db.prepare('SELECT max(version) v FROM schema_migrations').get()).v,11);
+ assert.equal((await db.prepare('SELECT max(version) v FROM schema_migrations').get()).v,17);
  assert.equal((await db.prepare("SELECT count(*) c FROM pg_indexes WHERE indexname LIKE 'idx_movies_hot_%'").get()).c,2);
  await db.exec("UPDATE movies SET summary='迁移后' WHERE id='hot:00001'");const change=(await db.prepare('SELECT change FROM catalog_changes ORDER BY revision DESC LIMIT 1').get()).change;
  assert.equal(change.kind,'movies');assert.equal(change.items[0].card,false);

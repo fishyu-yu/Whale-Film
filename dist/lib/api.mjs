@@ -81,9 +81,10 @@ function sanitizeMovie(input, existing) {
     m.runtime = 0;
   }
   const channel = input.channel ?? m.channel;
-  if (!['movie', 'tv', 'anime', 'comic', 'novel', 'music'].includes(channel)) return { error: '频道无效' };
+  /* 漫画/小说已不再入库（没有对应表），作品管理只维护影视三类。 */
+  if (!['movie', 'tv', 'anime'].includes(channel)) return { error: '频道只能是电影、电视剧或动漫' };
   m.channel = channel;
-  m.type = channel === 'tv' ? 'tv' : ['anime', 'comic', 'novel', 'music'].includes(channel) ? channel : 'movie';
+  m.type = channel === 'tv' ? 'tv' : channel === 'anime' ? 'anime' : 'movie';
   if (input.genres !== undefined || !('genres' in m)) m.genres = toStrArray(input.genres ?? m.genres);
   if (input.countries !== undefined || !('countries' in m)) m.countries = toStrArray(input.countries ?? m.countries);
   for (const key of ['poster', 'backdrop', 'logo']) {
@@ -342,7 +343,7 @@ export async function handleApi(req, res, pathname) {
       movie.id=existing?.id||String(body.movie?.id||'admin:'+crypto.randomUUID());
       const table=tableFor(movie.channel);
       /* 类型变更意味着换表：先清掉原表记录，避免同一作品同时留在两张表里。 */
-      if(existing&&existing.channel!==movie.channel)await db.prepare(`DELETE FROM ${tableFor(existing.channel)} WHERE id=?`).run(existing.id);
+      if(existing&&existing.channel!==movie.channel){const from=tableFor(existing.channel);if(from)await db.prepare(`DELETE FROM ${from} WHERE id=?`).run(existing.id);}
       movie.order=existing?.ord??movie.order??((await db.prepare(`SELECT max(ord) m FROM ${table}`).get()).m??-1)+1;
       await writeMovie(movie);
       return {movie:rowToMovie(await db.prepare(`SELECT * FROM ${table} WHERE id=?`).get(movie.id)),created:!existing};

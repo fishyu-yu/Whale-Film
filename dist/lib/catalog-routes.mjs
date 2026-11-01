@@ -19,7 +19,7 @@ export async function handleCatalogRoutes(req,res,pathname,{json,readBody}){
   /* 首页固定铺开全部频道，不再依赖后台货架配置。 */
   const dependency={kind:'home',queries:[],heroIds:[],fallbackHero:false,ready:false};
   const home=await cached(db,'home:channels',300000,async()=>{
-   /* 影视首页只铺影视三频道；漫画/小说/音乐在各自频道内展示，不混进来。 */
+   /* 影视首页只铺影视三频道；漫画/小说在各自频道内展示，不混进来。 */
    const channels=[
     {id:'movie',name:'电影',channel:'movie'},
     {id:'tv',name:'电视剧',channel:'tv'},

@@ -103,10 +103,6 @@ body.admin-page .site-header{position:relative!important;justify-content:center;
 .admin-tabs button{border:0;background:none;color:#9b9ba0;border-radius:50px;padding:8px 24px;font-size:13px;font-weight:550;cursor:pointer;transition:background .2s,color .2s;white-space:nowrap}
 .admin-tabs button:hover{color:#fff;background:#ffffff0d}
 .admin-tabs button.active{background:#efefef;color:#171717}
-.admin-media-switch{display:flex;gap:6px;margin:0 0 18px;padding:5px;border:1px solid var(--line);border-radius:50px;background:#1717179c;width:fit-content;max-width:100%;overflow-x:auto}
-.admin-media-switch button{border:0;background:none;color:#9b9ba0;border-radius:50px;padding:7px 20px;font-size:13px;font-weight:550;cursor:pointer;transition:background .2s,color .2s;white-space:nowrap}
-.admin-media-switch button:hover{color:#fff;background:#ffffff0d}
-.admin-media-switch button.active{background:#efefef;color:#171717}
 .movies-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .movies-toolbar h2{margin:0}
 .hero-search{position:relative;margin:2px 0 16px}
@@ -195,6 +191,20 @@ dialog#comic-check-dialog::backdrop{background:#000a;backdrop-filter:blur(12px)}
 #comic-check-dialog button:disabled,#btn-check-comic-sources:disabled{opacity:.45;cursor:default}
 #comic-check-dialog button:focus-visible,#tab-comic-sources button:focus-visible{outline:2px solid #ddd;outline-offset:4px}
 #comic-check-dialog button:not(:disabled):active{transform:scale(.98)}
+.comic-source-bulk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 12px;padding:12px 0;border-top:1px solid #ffffff14;border-bottom:1px solid #ffffff14}
+.comic-source-select{display:inline-flex;flex-direction:row;align-items:center;gap:9px;font-size:12px;cursor:pointer;min-width:0}
+.comic-source-select input,.comic-source-check-cell input{width:16px;height:16px;margin:0;flex-shrink:0;accent-color:#b7b7bd;cursor:pointer}
+.comic-source-select input:disabled,.comic-source-check-cell input:disabled{cursor:default;opacity:.45}
+.comic-source-select input:focus-visible,.comic-source-check-cell input:focus-visible{outline:2px solid #ddd;outline-offset:4px}
+.comic-source-bulk>span{font-size:12px;color:#9b9ba0;margin-right:auto}
+.comic-source-bulk>.ghost-btn{padding:6px 12px;font-size:12px}
+.comic-source-check-cell{width:38px;white-space:nowrap}
+.comic-check-quick{margin:12px 0}
+.comic-check-result-list{max-height:360px}
+.comic-check-result-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.comic-check-result-head>.comic-source-select{flex:1;min-width:140px;overflow-wrap:anywhere}
+.comic-check-result-head .role-badge{font-size:10px;white-space:nowrap}
+.comic-source-bulk button:not(:disabled):active,#comic-sources-wrap button:not(:disabled):active{transform:scale(.98)}
 #comic-sources-wrap{overflow-x:auto;margin-top:16px}
 #comic-sources-wrap td strong,#comic-sources-wrap td small{display:block;overflow-wrap:anywhere}
 #comic-sources-wrap td small{font-size:11px;color:#9b9ba0;margin-top:4px}

@@ -44,8 +44,18 @@ export function serveStatic(req, res, pathname) {
       : ['.jpg', '.jpeg', '.png', '.webp', '.svg', '.ico', '.woff2'].includes(ext) ? 'public, max-age=604800'
       : 'no-cache';
     const canGzip = ['.html', '.json', '.js', '.css', '.svg'].includes(ext) && (req.headers['accept-encoding'] || '').includes('gzip');
+    /* 协商缓存：js/css 用 no-cache 保证改名立即生效，但带上 ETag 后浏览器命中
+       只回 304，不再重下整个文件（1C1G 小机器上省的是带宽而不是磁盘）。 */
+    const etag = 'W/"' + stat.size.toString(16) + '-' + Math.floor(stat.mtimeMs).toString(16) + '"';
+    const lastModified = stat.mtime.toUTCString();
+    const validators = { 'ETag': etag, 'Last-Modified': lastModified, 'Cache-Control': cacheControl };
+    const inm = req.headers['if-none-match'];
+    const ims = req.headers['if-modified-since'];
+    const notModified = inm ? inm.split(',').map(tag => tag.trim()).includes(etag)
+      : (ims ? Date.parse(ims) >= Math.floor(stat.mtimeMs / 1000) * 1000 : false);
+    if (notModified) { res.writeHead(304, validators).end(); return; }
     if (!canGzip) {
-      res.writeHead(200, { 'Content-Type': mime[ext] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl });
+      res.writeHead(200, { 'Content-Type': mime[ext] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', ...validators });
       if (req.method === 'HEAD') { res.end(); return; }
       /* 监听错误：文件被删/权限变化/客户端中断时不至于让未捕获异常击穿进程 */
       const stream = fs.createReadStream(file);
@@ -61,7 +71,7 @@ export function serveStatic(req, res, pathname) {
       gzipCache.set(key, gz);
       if (gzipCache.size > 30) { const first = gzipCache.keys().next().value; gzipCache.delete(first); }
     }
-    res.writeHead(200, { 'Content-Type': mime[ext] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': cacheControl, 'Content-Encoding': 'gzip' });
+    res.writeHead(200, { 'Content-Type': mime[ext] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', ...validators, 'Content-Encoding': 'gzip' });
     res.end(req.method === 'HEAD' ? undefined : gz);
   });
 }

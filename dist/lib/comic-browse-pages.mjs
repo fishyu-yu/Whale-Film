@@ -76,7 +76,7 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
       if (!eligible.length) break;
       await Promise.all(eligible.map(async ({ source, position }) => {
         const bindings = session.genre && Array.isArray(session.records[position].category) ? session.records[position].category.length : 0;
-        const attemptLimit = 8 + bindings;
+        const attemptLimit = 4 + bindings;
         if ((attempts.get(position) || 0) >= attemptLimit) {
           source.done = true;
           errors.push(`${session.records[position].name}：连续空页或重复分组过多，已暂停该源；请重新读取首页重试`);
@@ -136,11 +136,9 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
     session.seen = seen;
     session.bytes += bytes;
     session.pages.set(index, { result, completed: state.sources.length, total: state.sources.length });
-    // 部分失败后「重新加载」必须创建新会话，而不是五分钟内反复返回同一失败快照。
-    if (errors.length) for (const [key, id] of firstPages) if (id === session.id) firstPages.delete(key);
     return structuredClone(result);
   }
-  async function browse(sourceId = '', { cursor = null, pageSize = 24, progressive = false, genre = '' } = {}) {
+  async function browse(sourceId = '', { cursor = null, pageSize = 24, progressive = false, genre = '', fresh = false, genreMap = null } = {}) {
     const scope = genre ? JSON.stringify([sourceId, genre]) : sourceId;
     const rawSize = Number(pageSize);
     if (!Number.isSafeInteger(rawSize) || rawSize < 1) throw fail(400, 'pageSize 必须是正整数');
@@ -155,15 +153,19 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
       index = Number(match[2]);
       if (!session) throw fail(410, '推荐分页已过期，请重新读取首页');
     }
-    const records = (await listSources({ genre })).filter(source => source.enabled !== false)
+    const records = (await listSources({ genre, sourceId, genreMap })).filter(source => source.enabled !== false)
       .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-    const fingerprint = JSON.stringify(records);
+    /* 指纹只取标识字段：记录里含整份源脚本，整包序列化每次请求都要白耗几 MB；
+       分类缓存是否已就绪不算配置变更，否则首屏刚拿到部分分类就会被判成「来源配置已变更」。 */
+    const fingerprint = JSON.stringify(records.map(record => [record.id, record.updatedAt || 0, record.enabled !== false]));
     if (session && session.fingerprint !== fingerprint) {
       remove(session.id);
       throw fail(410, '来源配置已变更，请重新读取首页');
     }
     if (!session) {
       const key = JSON.stringify([scope, size, fingerprint]);
+      /* 只有显式要求 fresh（用户点「重新加载」）才丢弃首页缓存；普通刷新继续复用。 */
+      if (fresh) { const stale = sessions.get(firstPages.get(key)); if (stale) remove(stale.id); }
       session = sessions.get(firstPages.get(key));
       if (!session) {
         while (sessions.size >= maxSessions) remove(sessions.keys().next().value);

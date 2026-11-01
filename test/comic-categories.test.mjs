@@ -193,12 +193,14 @@ test('全部空绑定正常终止，异常连续空页仍受分类预算限制',
     makeWork: (source, comic) => comic,
   });
   const stopped = await bounded.browse('', { genre: '冒险' });
-  assert.equal(calls, 20);
+  /* 每个源的重试预算是 4 + 该源已绑定的分类数（12）= 16，超过就停下，不再空转。 */
+  assert.equal(calls, 16);
   assert.equal(stopped.hasMore, false);
   assert.match(stopped.errors[0], /连续空页/);
   calls = 0;
   await bounded.browse('');
-  assert.equal(calls, 8);
+  /* 不带题材时没有绑定分类，预算就是 4。 */
+  assert.equal(calls, 4);
 });
 
 test('题材判定排除更新、榜单、状态、地区、形式和来源自建合集', () => {
@@ -255,7 +257,9 @@ test('启用源分类并集同名合并，独有保留、失败隔离及缓存�
   assert.deepEqual(result.errors, ['失败：分类暂不可用']);
   await categories.get(); assert.equal(calls, 3);
   categories.clear(); await categories.get(); assert.equal(calls, 6);
-  records = [{ id: 'a', name: '甲' }]; await categories.get(); assert.equal(calls, 7);
+  /* 按源缓存：新增的源才读，已缓存的源不重复抓。 */
+  records = [{ id: 'a', name: '甲' }, { id: 'd', name: '丁' }]; await categories.get(); assert.equal(calls, 7);
+  assert.deepEqual((await categories.get()).items.find(item => item.name === '冒险').sources, ['a', 'd']);
 });
 
 test('生产接线 synthetic 源联合筛选、详情题材与 enriched 数据不会被列表覆写', async () => {
@@ -307,4 +311,25 @@ test('外层渐进分页分类隔离且不回退推荐', async () => {
   assert.equal(second.items[0].id, '2');
   assert.deepEqual(calls, [['a', '冒险']]);
   assert.deepEqual((await pages.browse('', { genre: '不存在' })).items, []);
+});
+
+test('按源读取分类：只加载目标源，不触发全站分类抓取', async () => {
+  const calls = [];
+  const records = [{ id: 'a', name: '甲' }, { id: 'b', name: '乙' }, { id: 'c', name: '丙' }];
+  const categories = createComicCategories({
+    listSources: async () => records,
+    loadCategories: async source => { calls.push(source.id); return [{ name: '冒险' }]; },
+  });
+  /* 只看一个源就只抓它：原来无论点谁都会先把全部源抓一遍，首屏被拖到好几秒。 */
+  const one = await categories.getFor(['b'], { wait: 0 });
+  assert.deepEqual(calls, ['b']);
+  assert.deepEqual(one.bySource.b.map(category => category.name), ['冒险']);
+  /* 没请求的源不会出现在结果里，也不会被顺手抓一遍。 */
+  assert.equal(one.bySource.a, undefined);
+  assert.deepEqual(one.ready, ['b']);
+  /* 再读全部：只补没缓存的源。 */
+  const all = await categories.getFor(null, { wait: 0 });
+  assert.deepEqual(calls.sort(), ['a', 'b', 'c']);
+  assert.deepEqual(all.items, [{ id: '冒险', name: '冒险', sources: ['a', 'b', 'c'] }]);
+  assert.deepEqual(all.ready.sort(), ['a', 'b', 'c']);
 });

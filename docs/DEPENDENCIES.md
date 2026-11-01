@@ -29,6 +29,12 @@
 | tw-animate-css                                    | Luca Bosin (Wombosvideo)                                      | https://github.com/Wombosvideo/tw-animate-css     | MIT        | 1.4.0    | —       | 动画工具类                          | CSS 导入                      | 否   | 是                 | 否   | 无       |
 | server-only                                       | 未在包内声明作者（React 团队发布的标记包）                    | https://www.npmjs.com/package/server-only         | MIT        | 0.0.1    | —       | 防止服务端模块进入客户端            | npm 包                        | 否   | 是                 | 否   | 无       |
 
+## 当前静态应用的编码依赖
+
+- `iconv-lite@0.6.3`，MIT，作者 Alexander Shtuchkin，项目 https://github.com/ashtuchkin/iconv-lite 。从现有间接依赖登记为 `dist/package.json` 的直接依赖，锁定在 `dist/package-lock.json`。
+- 用途：小说书源 POST 表单关键词的 GBK / GB2312 编码，以及公开网页的 UTF-8 / GBK / GB18030 / Big5 解码。直接使用 npm 包，未修改第三方源码；保留许可与版权声明，不要求提供项目源码，无商业使用限制。
+- 已核对安装包的 `LICENSE`（MIT）；继续采用现有 0.6.3 版本，没有在本轮做版本升级。许可证声明由 `node scripts/generate-notices.mjs --static-encoding` 从已安装包生成并追加，不重写历史产品线的依赖清单。
+
 ## 复制进仓库的第三方源码
 
 | 名称                      | 来源                                                                                   | 许可证                              | 位置                                                                          | 修改                                                  | 说明                                               |
@@ -39,6 +45,13 @@
 | shadcn/ui 组件            | https://github.com/shadcn-ui/ui（CLI `shadcn@4.22.0`，preset radix-nova）              | MIT（© shadcn）                     | `src/components/ui/*`                                                         | 否                                                    | 由官方 CLI 生成；shadcn 的分发方式即复制源码到项目 |
 | Better Auth 数据模型      | `auth@1.7.10 generate --adapter prisma`                                                | MIT                                 | `prisma/schema.prisma` 中 User/Session/Account/Verification                   | 仅为 User 增加 CineFlow 反向关系                      | 生成代码                                           |
 | create-next-app 模板      | `create-next-app@16.4.2`                                                               | MIT                                 | 初始配置文件（`eslint.config.mjs`、`tsconfig.json` 等）                       | 是（配置调整）                                        | 脚手架                                             |
+
+### 2026-10-30 · dsh-novel 定点移植
+
+- 来源： https://github.com/xrn1997/dsh-novel ，作者 xrn1997，固定提交 `7bb2d428a271f2ae02572ac403c3d27ae5a0c062`，Apache-2.0。
+- 仅移植 `src/engine/jsonpath.ts`、`errors.ts`，产物位于 `dist/lib/vendor/dsh-jsonpath.mjs`、`dsh-errors.mjs`；移除类型并调整 ESM 导入，文件头标明修改。
+- 原始许可随静态服务目录保存在 `dist/lib/vendor/dsh-novel-LICENSE`；该提交根目录无 NOTICE。未安装 npm 包或 DSH、未引入其宿主、JS 沙箱或服务层依赖。
+- 维护风险：上游年轻、维护者集中；此处只承诺经过本地测试的声明式子集，不承诺完整 Legado 兼容。网络与调度由本项目单独实现，未复用上游 services。
 
 ## 开发依赖（不随生产镜像分发）
 

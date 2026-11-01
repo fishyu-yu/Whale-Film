@@ -4,15 +4,16 @@ import {cached,movieDependency} from './public-cache.mjs';
 import {tableFor,ALL_MEDIA} from './db.mjs';
 export {cached,movieDependency,clearPublicCache} from './public-cache.mjs';
 
-/* 影视、漫画、小说分表后，按请求的频道选择实际查询来源。
-   未指定频道时默认只查影视，避免任何漏传参数的请求把其他作品混进来；
-   需要跨四类检索的地方显式使用 ALL_MEDIA（详情、批量查找）。 */
+/* 现在只有影视落库，漫画/小说频道没有对应表：这类请求回落到 movies，
+   再由 channel 过滤得到空结果，而不是把整张影视表当成漫画返回。
+   需要跨频道检索的地方显式使用 ALL_MEDIA（详情、批量查找）。 */
 export function mediaSource(sp){
  const single=(sp.get('channel')||'').trim();
- if(single)return tableFor(single);
+ if(single)return tableFor(single)||'movies';
  const list=(sp.get('channels')||'').split(',').map(value=>value.trim()).filter(Boolean);
  if(!list.length)return 'movies';
- const tables=[...new Set(list.map(channel=>tableFor(channel)))];
+ const tables=[...new Set(list.map(channel=>tableFor(channel)).filter(Boolean))];
+ if(!tables.length)return 'movies';
  return tables.length===1?tables[0]:'('+tables.map(table=>'SELECT * FROM '+table).join(' UNION ALL ')+')';
 }
 export class InputError extends Error{constructor(message,status=400){super(message);this.status=status;}}
@@ -29,7 +30,7 @@ export async function queryMovies(db,sp,options={}){
  if(!options.includeHidden)clauses.push("m.poster<>''");
  for(const [key,column,max]of [['channel','channel',50],['language','language',50],['genre','genres',30],['region','countries',30]]){
   const value=(sp.get(key)||'').trim().slice(0,max);signature[key]=value;if(!value)continue;
-  if(key==='channel'&&!['movie','tv','anime','comic','novel','music'].includes(value))throw new InputError('频道无效');
+  if(key==='channel'&&!['movie','tv','anime','comic','novel'].includes(value))throw new InputError('频道无效');
   clauses.push(['genre','region'].includes(key)?'m.'+column+' @> ?::text[]':'m.'+column+'=?');args.push(['genre','region'].includes(key)?[value]:value);
  }
  for(const key of ['year','yearBefore']){const raw=sp.get(key)||'';signature[key]=raw;if(!raw)continue;const n=Number(raw);if(!Number.isInteger(n)||n<1889||n>2100)throw new InputError('年份需为1889至2100之间的整数');clauses.push(key==='year'?'m.year_sort=?':'m.year_sort>0 AND m.year_sort<?');args.push(n);}

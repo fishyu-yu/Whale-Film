@@ -6,6 +6,7 @@ export function createComicSearchJobs({
   failureTtl = 10 * 1000,
   maxEntries = 128,
   initialWaitMs = 250,
+  onSettled = null,
   setTimer = setTimeout,
   clearTimer = clearTimeout,
 } = {}) {
@@ -54,6 +55,11 @@ export function createComicSearchJobs({
       })).then(() => {
         job.expires = now() + (job.succeeded || !job.total ? ttl : failureTtl);
         first();
+        /* 全部源结束后回调一次，供上层把结果落库；失败不影响搜索结果本身。 */
+        if (onSettled) {
+          try { onSettled(snapshot(job), key); }
+          catch (error) { console.error('[comic-search] onSettled failed:', error?.message || error); }
+        }
       });
     } else {
       // 按最近访问顺序淘汰已完成条目，运行中的任务始终复用。

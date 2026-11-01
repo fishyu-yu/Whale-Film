@@ -186,7 +186,10 @@ test('错误快照不复用于重新加载，恢复的来源可立即重试', as
   const first = await api.browse();
   assert.equal(first.errors.length, 1);
   offline = false;
-  const fresh = await api.browse();
+  /* 普通刷新继续复用首页缓存；只有显式 fresh（点「重新加载」）才重建并重试失败源。 */
+  const cached = await api.browse();
+  assert.equal(cached.errors.length, 1);
+  const fresh = await api.browse('', { fresh: true });
   assert.deepEqual(fresh.items.map(item => item.id), ['a0', 'b0']);
   assert.equal(fresh.errors.length, 0);
 });
@@ -195,7 +198,8 @@ test('重复空页有次数上限，不进入无界请求链', async () => {
   const api = fixture({ a: Array.from({ length: 30 }, () => []) });
   const page = await api.browse();
   assert.equal(page.hasMore, false);
-  assert.equal(api.calls.length, 8);
+  /* 空页重试从 8 次收紧到 4 次：单页最多等 4 轮，避免慢源把整页拖到几十秒。 */
+  assert.equal(api.calls.length, 4);
   assert.match(page.errors[0], /连续空页/);
 });
 
@@ -209,7 +213,8 @@ test('五分钟过期、容量逐出以及配置导入停用删除失效', async
   await api.browse('b');
   await assert.rejects(api.browse('a', { cursor: fresh.nextCursor }), { status: 410 });
   for (const changed of [
-    [{ id: 'a', name: '新导入', script: '新脚本' }],
+    /* 重新导入会写新的 updatedAt，指纹靠它识别。 */
+    [{ id: 'a', name: '新导入', script: '新脚本', updatedAt: 1 }],
     [{ id: 'a', name: 'a', enabled: false }], [],
   ]) {
     api.setSources([{ id: 'a', name: 'a' }]);
@@ -255,7 +260,8 @@ test('生产接线只在browse分支传参数和状态码，persist使分页失�
   assert.match(branch, /pageSize: url\.searchParams\.get\('pageSize'\) \?\? 24/);
   assert.match(branch, /\[400, 410, 503\]/);
   assert.match(branch, /progressive: url\.searchParams\.get\('progressive'\) === '1'/);
-  assert.match(source, /browsePages\.browse\(sourceId, \{ cursor, pageSize, progressive, genre \}\)/);
+  assert.match(source, /browsePages\.browse\(sourceId, \{ cursor, pageSize, progressive, genre, fresh, genreMap \}\)/);
+  assert.match(branch, /readComicShelfGenreMap\(wantedGenre\)/);
   assert.match(branch, /genre: String\(url\.searchParams\.get\('genre'\)/);
   assert.match(source, /categories\.clear\(\)/);
 });

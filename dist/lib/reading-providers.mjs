@@ -2,10 +2,12 @@
    只接受管理员保存的约定字段，网络请求限定在来源自身地址与官方白名单。 */
 import net from 'node:net';
 import dns from 'node:dns/promises';
+import { validateLegadoRule, legadoAdapter, checkedUrl } from './legado-source.mjs';
+import { fetchLegadoText } from './legado-net.mjs';
 
-const ENGINES = new Set(['suwayomi', 'mangadex', 'peppercarrot', 'wikisource', 'sfacg', 'any-reader']);
+const ENGINES = new Set(['suwayomi', 'mangadex', 'peppercarrot', 'wikisource', 'sfacg', 'any-reader', 'legado']);
 const KINDS = new Set(['comic', 'novel']);
-const KIND_OF_ENGINE = { peppercarrot: 'comic', sfacg: 'novel' };
+const KIND_OF_ENGINE = { peppercarrot: 'comic', sfacg: 'novel', legado: 'novel' };
 const MAX_BYTES = 8 * 1024 * 1024;
 
 class SourceError extends Error {
@@ -138,6 +140,8 @@ export function validateSource(input = {}) {
       const kept = Object.entries(headers).filter(([, value]) => typeof value === 'string').slice(0, 6);
       if (kept.length) clean.headers = Object.fromEntries(kept);
     }
+  } else if (engine === 'legado') {
+    clean.rule = validateLegadoRule(config.rule);
   } else if (engine === 'any-reader') {
     if (config.trusted !== true) throw new SourceError('请确认信任该来源规则后再保存', 'SOURCE_INVALID');
     const rule = config.rule;
@@ -191,7 +195,33 @@ function absUrl(base, value) {
 
 /* ---------- 对外接口 ---------- */
 
-export async function probeSource(source) {
+/* online=false 只校验规则（离线导入工具与单元测试用）；后台「测试」按钮走默认的联网检测。 */
+export async function probeSource(source, { online = true } = {}) {
+  if (source.engine === 'legado') {
+    const rule = validateLegadoRule(source.config.rule);
+    if (online === false) return { sources: [{ id: rule.bookSourceUrl, name: rule.bookSourceName, lang: '' }], validationOnly: true };
+    /* 只校验规则等于没检测：网络、源站改版、被墙都会显示「通过」。
+       这里真跑一次搜索，能拿到条目才算可用，失败时把具体原因带回去。 */
+    const started = Date.now();
+    let result;
+    try {
+      result = await searchSource({ ...source, config: { ...source.config, rule } }, '剑');
+    } catch (error) {
+      const reason = String(error?.message || '搜索失败');
+      const transient = /超时|网络|ECONN|ENOTFOUND|ETIMEDOUT|socket|aborted|IPv4|内网/i.test(reason);
+      throw new SourceError((transient ? '来源暂时访问不通：' : '来源检测失败：') + reason, transient ? 'SOURCE_UNREACHABLE' : 'SOURCE_PROBE');
+    }
+    const items = (result?.items || []).filter(item => item && String(item.title || '').trim());
+    if (!items.length) throw new SourceError('来源可以访问，但搜索没有返回任何作品，可能已改版或限制了搜索', 'SOURCE_EMPTY');
+    return {
+      sources: [{ id: rule.bookSourceUrl, name: rule.bookSourceName, lang: '' }],
+      validationOnly: false,
+      online: true,
+      elapsedMs: Date.now() - started,
+      searchCount: items.length,
+      sampleTitles: items.slice(0, 3).map(item => item.title),
+    };
+  }
   if (source.engine === 'suwayomi') {
     const data = await suwayomi(source, 'sources', {});
     return { sources: (data.sources?.nodes || []).map(node => ({ id: String(node.id), name: node.displayName || node.name, lang: node.lang || '' })) };
@@ -236,6 +266,7 @@ export async function searchSource(source, query) {
   if (source.engine === 'peppercarrot') return searchPepper(text);
   if (source.engine === 'wikisource') return searchWikisource(text);
   if (source.engine === 'sfacg') return searchSfacg(text);
+  if (source.engine === 'legado') return legadoAdapter.search(source, text);
   throw new SourceError('该来源暂不支持搜索：需要在服务端启用解析依赖', 'SOURCE_UNSUPPORTED');
 }
 
@@ -253,6 +284,7 @@ export async function getSourceChapters(source, entry) {
   if (source.engine === 'peppercarrot') return pepperChapters(entry);
   if (source.engine === 'wikisource') return wikisourceChapters(entry);
   if (source.engine === 'sfacg') return sfacgChapters(entry);
+  if (source.engine === 'legado') return legadoAdapter.chapters(source, entry);
   throw new SourceError('该来源暂不支持读取目录', 'SOURCE_UNSUPPORTED');
 }
 
@@ -270,6 +302,7 @@ export async function getSourceContent(source, entry, chapter) {
   if (source.engine === 'peppercarrot') return pepperContent(entry, chapter);
   if (source.engine === 'wikisource') return wikisourceContent(entry, chapter);
   if (source.engine === 'sfacg') return sfacgContent(entry, chapter);
+  if (source.engine === 'legado') return legadoAdapter.content(source, entry, chapter);
   throw new SourceError('该来源暂不支持读取正文', 'SOURCE_UNSUPPORTED');
 }
 
@@ -285,6 +318,11 @@ const IMAGE_HOSTS = {
 };
 
 export async function fetchSourceImage(source, url, headers) {
+  if (source.engine === 'legado') {
+    const base = source.config.rule.bookSourceUrl;
+    const target = checkedUrl(url, base);
+    return fetchLegadoText(target, { origin: new URL(base).origin, binary: true, timeoutMs: 20000 });
+  }
   const target = new URL(url);
   const allow = IMAGE_HOSTS[source.engine];
   if (!allow) throw new SourceError('该来源不支持图片代理', 'SOURCE_UNSUPPORTED');

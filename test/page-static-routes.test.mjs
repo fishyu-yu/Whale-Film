@@ -29,7 +29,7 @@ test('静态服务通过真实 HTTP 支持页面深链且不扩大资源访问�
   t.after(() => new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve())));
 
   await t.test('根路径与各媒体合法页面、详情及末尾斜杠返回同一入口', async () => {
-    for (const pathname of ['/', ...['movie', 'comic', 'novel', 'music'].flatMap(media =>
+    for (const pathname of ['/', ...['movie', 'comic', 'novel'].flatMap(media =>
       ['', '/categories', '/history', '/favorites', '/search', '/detail/source%3Aid%20%E4%B8%AD'].flatMap(view =>
         [`/${media}${view}`, `/${media}${view}/`]))]) {
       const response = await request(server, `${pathname}?channel=movie&q=test`);
@@ -76,7 +76,7 @@ test('静态服务通过真实 HTTP 支持页面深链且不扩大资源访问�
   });
 
   await t.test('页面支持 gzip 且根路径静态资源仍按原类型提供', async () => {
-    const response = await request(server, '/music/favorites', { headers: { 'accept-encoding': 'gzip' } });
+    const response = await request(server, '/novel/favorites', { headers: { 'accept-encoding': 'gzip' } });
     assert.equal(response.status, 200);
     assert.equal(response.headers['content-encoding'], 'gzip');
     assert.equal(gunzipSync(response.body).toString(), index);

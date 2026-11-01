@@ -12,6 +12,11 @@ async function api(url, body) {
   const data = await r.json().catch(() => ({}));
   return { ok: r.ok, data };
 }
+async function apiDelete(url) {
+  const r = await fetch(url, { method: 'DELETE', headers: authHeaders() });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok, data };
+}
 async function uploadImage(file) {
   const buf = await file.arrayBuffer();
   const r = await fetch('/api/admin/upload', { method: 'POST', headers: authHeaders({ 'Content-Type': file.type || 'application/octet-stream', 'X-Filename': file.name }), body: buf });
@@ -32,8 +37,8 @@ let me = null;
   $('admin-chip-name').textContent = me.username;
   $('admin-logout').hidden = false;
   $('admin-tabs').hidden = false;
-  await Promise.all([loadMovies(), loadUsers(), loadComicSourcesAdmin()]);
-  document.querySelector(`#admin-tabs button[data-tab="${['movies','comic-sources','users'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'movies'}"]`)?.click();
+  await Promise.all([loadMovies(), loadUsers(), loadComicSourcesAdmin(), loadNovelSourcesAdmin()]);
+  document.querySelector(`#admin-tabs button[data-tab="${['movies','comic-sources','novel-sources','users'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'movies'}"]`)?.click();
 })();
 
 $('admin-logout').addEventListener('click', async () => {
@@ -54,13 +59,14 @@ $('admin-tabs').addEventListener('click', e => {
 
 /* ---------- 影片管理 ---------- */
 
-const channelNames = { movie: '电影', tv: '电视剧', anime: '动漫', comic: '漫画', novel: '小说', music: '音乐' };
-/* 后台按作品类型分别管理，四类作品各自独立存储与排序。 */
-const MEDIA_LABELS = { movie: '影视', comic: '漫画', novel: '小说', music: '音乐' };
-let adminMedia = 'movie';
+const channelNames = { movie: '电影', tv: '电视剧', anime: '动漫' };
+/* 作品管理只维护影视（电影/剧集/动漫）；漫画、小说不在后台作品管理中列出。 */
+const ADMIN_CHANNELS = 'movie,tv,anime';
 let movies = [], moviesPage = 1, moviesPages = 1, movieLoadVersion = 0;
 let usersPage = 1, usersPages = 1, userLoadVersion = 0;
 let comicSourceList = [];
+let comicSourceSelected = new Set(), comicSourceMutating = false;
+const comicSourceTests = new Set();
 
 /* ---------- 源驱动漫画源（本地 JSON，不写数据库） ---------- */
 
@@ -68,29 +74,303 @@ async function loadComicSourcesAdmin() {
   const { ok, data } = await api('/api/admin/comic/sources');
   if (!ok) { $('comic-sources-wrap').innerHTML = `<p class="users-empty">${escapeHTML(data.error || '加载失败')}</p>`; return; }
   comicSourceList = data.items || [];
+  comicSourceSelected = new Set([...comicSourceSelected].filter(id => comicSourceList.some(source => source.id === id)));
   renderComicSources();
 }
 
+function updateComicSourceSelection() {
+  const ids = comicSourceList.map(source => source.id), count = ids.filter(id => comicSourceSelected.has(id)).length;
+  const locked = comicSourceMutating || comicCheckApplying;
+  $('comic-sources-all').checked = !!ids.length && count === ids.length;
+  $('comic-sources-all').indeterminate = count > 0 && count < ids.length;
+  $('comic-sources-all').disabled = locked || !ids.length;
+  $('btn-comic-sources-invert').disabled = locked || !ids.length;
+  $('comic-sources-selected').textContent = `已选 ${count} / ${ids.length}`;
+  $('btn-comic-sources-enable').disabled = locked || !comicSourceList.some(source => comicSourceSelected.has(source.id) && source.enabled === false);
+  $('btn-comic-sources-disable').disabled = locked || !comicSourceList.some(source => comicSourceSelected.has(source.id) && source.enabled !== false);
+  document.querySelectorAll('[data-comic-source-select]').forEach(input => { input.checked = comicSourceSelected.has(input.dataset.id); input.disabled = locked; });
+}
+
+function invalidateComicCheckReport() {
+  comicCheckRevision++;
+  clearTimeout(comicCheckTimer);
+  comicCheckTimer = null;
+  comicCheckReport = null;
+  comicCheckSelected.clear();
+  comicCheckBusy = false;
+  $('btn-comic-check-results').hidden = true;
+  $('btn-check-comic-sources').disabled = false;
+  $('btn-check-comic-sources').textContent = '一键测试全部源';
+  $('comic-check-progress').textContent = '源配置已更新，请重新测试获取最新结果。';
+  if ($('comic-check-dialog').open) $('comic-check-dialog').close();
+}
+
+async function setSelectedComicSourcesEnabled(enabled, ids = [...comicSourceSelected]) {
+  if (comicSourceMutating || comicCheckApplying || !ids.length) return;
+  comicSourceMutating = true;
+  $('comic-source-bulk-error').hidden = true;
+  renderComicSources();
+  try {
+    const { ok, data } = await api('/api/admin/comic/sources/enabled', { ids, enabled });
+    if (!ok) throw new Error(data.error || '批量操作失败');
+    comicSourceList = data.items || [];
+    invalidateComicCheckReport();
+    toast(enabled ? '所选漫画源已启用' : '所选漫画源已关闭');
+  } catch (error) { showErr('comic-source-bulk-error', error.message || '网络错误，请重试'); }
+  finally { comicSourceMutating = false; renderComicSources(); }
+}
+
+$('comic-sources-all').addEventListener('change', event => {
+  if (comicSourceMutating || comicCheckApplying) return;
+  comicSourceSelected = new Set(event.target.checked ? comicSourceList.map(source => source.id) : []);
+  updateComicSourceSelection();
+});
+$('btn-comic-sources-invert').addEventListener('click', () => {
+  if (comicSourceMutating || comicCheckApplying) return;
+  comicSourceSelected = new Set(comicSourceList.filter(source => !comicSourceSelected.has(source.id)).map(source => source.id));
+  updateComicSourceSelection();
+});
+$('comic-sources-wrap').addEventListener('change', event => {
+  const input = event.target.closest('[data-comic-source-select]');
+  if (!input || comicSourceMutating || comicCheckApplying) return;
+  if (input.checked) comicSourceSelected.add(input.dataset.id); else comicSourceSelected.delete(input.dataset.id);
+  updateComicSourceSelection();
+});
+$('btn-comic-sources-enable').addEventListener('click', () => setSelectedComicSourcesEnabled(true));
+$('btn-comic-sources-disable').addEventListener('click', () => setSelectedComicSourcesEnabled(false));
+
 function renderComicSources() {
+  updateComicSourceSelection();
   if (!comicSourceList.length) {
     $('comic-sources-wrap').innerHTML = '<p class="users-empty">还没有导入漫画源。点右上角「+ 导入漫画源」，粘贴 VeneraNext 兼容的 .js 脚本或地址。</p>';
     return;
   }
-  $('comic-sources-wrap').innerHTML = `<table class="users-table"><thead><tr><th>名称</th><th>版本</th><th>状态</th><th>操作</th></tr></thead><tbody>${
+  const locked = comicSourceMutating || comicCheckApplying;
+  $('comic-sources-wrap').innerHTML = `<table class="users-table"><thead><tr><th class="comic-source-check-cell">选择</th><th>名称</th><th>版本</th><th>状态</th><th>操作</th></tr></thead><tbody>${
     comicSourceList.map(source => `<tr>
+      <td class="comic-source-check-cell"><input type="checkbox" data-comic-source-select data-id="${escapeHTML(source.id)}" aria-label="选择 ${escapeHTML(source.name)}" ${comicSourceSelected.has(source.id) ? 'checked' : ''} ${locked ? 'disabled' : ''}></td>
       <td><strong>${escapeHTML(source.name)}</strong><small>${escapeHTML(source.key || '')}</small></td>
       <td>${escapeHTML(source.version || '—')}</td>
       <td><span class="role-badge ${source.enabled ? 'admin' : ''}">${source.enabled ? '启用' : '停用'}</span></td>
       <td><div class="row-actions">
-        <button type="button" data-act="cs-test" data-id="${escapeHTML(source.id)}">测试</button>
-        <button type="button" data-act="cs-toggle" data-id="${escapeHTML(source.id)}">${source.enabled ? '停用' : '启用'}</button>
-        <button type="button" class="danger" data-act="cs-delete" data-id="${escapeHTML(source.id)}" data-name="${escapeHTML(source.name)}">删除</button>
+        <button type="button" data-act="cs-test" data-id="${escapeHTML(source.id)}" ${locked || comicSourceTests.has(source.id) ? 'disabled' : ''}>${comicSourceTests.has(source.id) ? '测试中…' : '测试'}</button>
+        <button type="button" data-act="cs-toggle" data-id="${escapeHTML(source.id)}" ${locked ? 'disabled' : ''}>${source.enabled ? '停用' : '启用'}</button>
+        <button type="button" class="danger" data-act="cs-delete" data-id="${escapeHTML(source.id)}" data-name="${escapeHTML(source.name)}" ${locked ? 'disabled' : ''}>删除</button>
       </div></td></tr>`).join('')
   }</tbody></table>`;
 }
 
-/* 批量检测只读；两个配置操作必须分别由用户确认触发。 */
+/* ---------- 小说源（Legado JSON，写入数据库） ---------- */
+
+let novelSourceList = [], novelSourceMutating = false, novelSourceFileLoading = false, novelSourceFileVersion = 0;
+const novelSourceTesting = new Set();
+const novelSourceFileLimit = 2 * 1024 * 1024;
+const novelSourceImportError = source => source.config?.importError || source.importError || '';
+
+async function loadNovelSourcesAdmin() {
+  const { ok, data } = await api('/api/admin/reading/sources');
+  if (!ok) {
+    $('novel-sources-wrap').innerHTML = `<p class="users-empty">${escapeHTML(data.error || '加载失败')}</p>`;
+    return;
+  }
+  novelSourceList = (data.items || []).filter(item => item.kind === 'novel');
+  renderNovelSources();
+}
+
+function renderNovelSources() {
+  const wrap = $('novel-sources-wrap');
+  if (!wrap) return;
+  if (!novelSourceList.length) {
+    wrap.innerHTML = '<p class="users-empty">还没有导入小说源。点右上角「+ 导入小说源」，粘贴阅读 3.0 / Legado 书源 JSON。</p>';
+    return;
+  }
+  wrap.innerHTML = `<table class="users-table"><thead><tr><th>名称</th><th>引擎</th><th>状态</th><th>操作</th></tr></thead><tbody>${
+    novelSourceList.map(source => `<tr>
+      <td><strong>${escapeHTML(source.name)}</strong><small>${escapeHTML(source.config?.rule?.bookSourceUrl || '')}</small>${novelSourceImportError(source) ? `<p class="form-error">未通过导入校验：${escapeHTML(novelSourceImportError(source))}。需修正规则后重新导入，不能直接启用。</p>` : source.config?.lastProbe ? `<small>${source.config.lastProbe.ok ? '已验证搜索、目录和正文' : '联网验证未通过：' + escapeHTML(source.config.lastProbe.error || '来源暂不可用')}</small>` : ''}${(source.config?.warnings || []).map(warning => `<small>${escapeHTML(warning)}</small>`).join('')}</td>
+      <td>${escapeHTML(source.engine)}</td>
+      <td><span class="role-badge ${source.enabled && !novelSourceImportError(source) ? 'admin' : ''}">${novelSourceImportError(source) ? '停用（规则不受支持）' : source.enabled ? '启用' : '停用'}</span></td>
+      <td><div class="row-actions">
+        <button type="button" data-act="ns-test" data-id="${escapeHTML(source.id)}" ${novelSourceMutating || novelSourceTesting.has(source.id) ? 'disabled' : ''}>${novelSourceTesting.has(source.id) ? '校验中…' : '校验规则'}</button>
+        <button type="button" data-act="ns-toggle" data-id="${escapeHTML(source.id)}" ${novelSourceMutating || novelSourceImportError(source) ? 'disabled' : ''}>${novelSourceImportError(source) ? '需重新导入' : source.enabled ? '停用' : '启用'}</button>
+        <button type="button" class="danger" data-act="ns-delete" data-id="${escapeHTML(source.id)}" data-name="${escapeHTML(source.name)}" ${novelSourceMutating ? 'disabled' : ''}>删除</button>
+      </div></td></tr>`).join('')
+  }</tbody></table>`;
+}
+
+function openNovelSourceDialog() {
+  $('novel-source-form').reset();
+  novelSourceFileVersion++;
+  novelSourceFileLoading = false;
+  $('novel-source-save').disabled = false;
+  $('novel-source-form-error').hidden = true;
+  $('novel-source-import-summary').hidden = true;
+  $('novel-source-import-summary').innerHTML = '';
+  $('novel-source-dialog').showModal();
+}
+
+function renderNovelSourceImportSummary(data, sources, errors) {
+  const disabledSources = sources.filter(source => source.enabled === false || novelSourceImportError(source));
+  const disabled = data.disabled ?? disabledSources.length;
+  const imported = data.imported ?? sources.length;
+  const total = data.total ?? sources.length + errors.length;
+  const failed = errors.filter(item => !item.disabled && !item.skipped).length;
+  const details = [
+    ...errors.filter(item => !item.disabled).map(item => `<li>第 ${escapeHTML(Number.isInteger(item.index) ? item.index + 1 : '?')} 项「${escapeHTML(item.name || '未命名书源')}」${item.skipped ? '保留原配置' : '导入失败'}：${escapeHTML(item.error || '未知错误')}</li>`),
+    ...disabledSources.map(source => `<li>「${escapeHTML(source.name || '未命名书源')}」已保存但停用：${escapeHTML(novelSourceImportError(source) || '接口返回停用状态，尚未验证可读；请检查规则与来源状态。')}</li>`),
+  ];
+  const summary = $('novel-source-import-summary');
+  summary.innerHTML = `<p>共 ${escapeHTML(total)} 项，已导入 ${escapeHTML(imported)} 项，停用 ${escapeHTML(disabled)} 项，失败 ${escapeHTML(failed)} 项。导入与规则校验不代表已联网验证可读。</p>${details.length ? `<ul>${details.join('')}</ul>` : ''}`;
+  summary.hidden = false;
+  return errors.length > 0 || disabled > 0 || disabledSources.length > 0;
+}
+
+async function testNovelSource(source) {
+  if (novelSourceTesting.has(source.id)) return;
+  novelSourceTesting.add(source.id);
+  renderNovelSources();
+  try {
+    const { ok, data } = await api(`/api/admin/reading/sources/${encodeURIComponent(source.id)}/test`, {});
+    if (!ok) toast(data.error || '校验失败');
+    else if (data.validationOnly) toast(`「${source.name}」规则校验通过（未联网测试）`);
+    else {
+      const count = Number(data.searchCount) || 0;
+      const seconds = Number.isFinite(data.elapsedMs) ? (data.elapsedMs / 1000).toFixed(1) + ' 秒' : '';
+      const sample = Array.isArray(data.sampleTitles) && data.sampleTitles.length ? `（如 ${data.sampleTitles.slice(0, 2).join('、')}）` : '';
+      toast(`「${source.name}」可用：搜索到 ${count} 部${sample}${seconds ? ' · ' + seconds : ''}`);
+    }
+  } catch (error) {
+    toast(error.message || '校验失败');
+  } finally {
+    novelSourceTesting.delete(source.id);
+    renderNovelSources();
+  }
+}
+
+async function toggleNovelSource(source) {
+  if (novelSourceMutating) return;
+  if (novelSourceImportError(source)) { toast('该书源未通过导入校验，请修正规则后重新导入'); return; }
+  novelSourceMutating = true;
+  renderNovelSources();
+  try {
+    const { ok, data } = await api(`/api/admin/reading/sources/${encodeURIComponent(source.id)}/enabled`, { enabled: !source.enabled });
+    if (!ok) toast(data.error || '操作失败');
+    else { toast(source.enabled ? '已停用' : '已启用'); await loadNovelSourcesAdmin(); }
+  } finally {
+    novelSourceMutating = false;
+    renderNovelSources();
+  }
+}
+
+async function deleteNovelSource(source) {
+  if (novelSourceMutating) return;
+  if (!confirm(`确认删除小说源「${source.name}」？已保存的该来源阅读记录会一并移除。`)) return;
+  novelSourceMutating = true;
+  renderNovelSources();
+  try {
+    const { ok, data } = await apiDelete(`/api/admin/reading/sources/${encodeURIComponent(source.id)}`);
+    if (!ok) toast(data.error || '删除失败');
+    else { toast('小说源已删除'); await loadNovelSourcesAdmin(); }
+  } finally {
+    novelSourceMutating = false;
+    renderNovelSources();
+  }
+}
+
+$('btn-new-novel-source').addEventListener('click', openNovelSourceDialog);
+$('btn-novel-sources-refresh').addEventListener('click', () => loadNovelSourcesAdmin().catch(error => toast(error.message)));
+$('novel-source-dialog').addEventListener('click', event => {
+  if (event.target.closest('[data-novel-source-close]')) { $('novel-source-dialog').close(); return; }
+  if (event.target === $('novel-source-dialog')) $('novel-source-dialog').close();
+});
+$('ns-file').addEventListener('change', async event => {
+  const version = ++novelSourceFileVersion;
+  novelSourceFileLoading = false;
+  const file = event.target.files?.[0];
+  if (!file) return;
+  $('ns-json').value = '';
+  if (file.size > novelSourceFileLimit) {
+    event.target.value = '';
+    showErr('novel-source-form-error', '文件超过 2 MiB，请拆分书源合集后重试');
+    return;
+  }
+  novelSourceFileLoading = true;
+  try {
+    const text = await file.text();
+    if (version !== novelSourceFileVersion) return;
+    $('ns-json').value = text;
+    $('novel-source-form-error').hidden = true;
+  } catch {
+    if (version === novelSourceFileVersion) showErr('novel-source-form-error', '读取文件失败，请直接粘贴书源 JSON');
+  } finally {
+    if (version === novelSourceFileVersion) novelSourceFileLoading = false;
+  }
+});
+$('novel-source-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = $('novel-source-save');
+  if (button.disabled) return;
+  $('novel-source-form-error').hidden = true;
+  if (novelSourceFileLoading) { showErr('novel-source-form-error', '文件读取中，请稍候再导入'); return; }
+  const text = $('ns-json').value.trim(), url = $('ns-url').value.trim();
+  if (!text && !url) { showErr('novel-source-form-error', '请粘贴书源 JSON、选择文件或填写 JSON 地址'); return; }
+  if (text && url) { showErr('novel-source-form-error', 'JSON 地址与粘贴 / 文件内容请二选一，清空另一项后再导入'); return; }
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
+    } catch { showErr('novel-source-form-error', '请输入有效的 HTTP / HTTPS 书源 JSON 地址'); return; }
+  }
+  button.disabled = true;
+  $('novel-source-import-summary').hidden = true;
+  try {
+    const { ok, data } = await api('/api/admin/reading/sources', url ? { legadoUrl: url } : { legado: text });
+    const sources = Array.isArray(data.sources) ? data.sources : data.source ? [data.source] : [];
+    const errors = Array.isArray(data.errors) ? data.errors : [];
+    if (!ok && !sources.length && !errors.length) { showErr('novel-source-form-error', data.error || '导入失败'); return; }
+    const needsReview = renderNovelSourceImportSummary(data, sources, errors);
+    if (!ok) showErr('novel-source-form-error', data.error || '部分书源导入失败，请查看逐项结果');
+    await loadNovelSourcesAdmin();
+    if (ok && !needsReview) {
+      toast(data.source && !Array.isArray(data.sources) ? `已导入「${data.source.name}」（1 个书源，未验证可读）` : `已导入 ${data.imported ?? sources.length} 个书源（未验证可读）`);
+      $('novel-source-dialog').close();
+    }
+  } catch (error) {
+    showErr('novel-source-form-error', error.message || '导入失败');
+  } finally { button.disabled = false; }
+});
+
+/* 批量检测只读；所有配置操作必须由用户明确点击触发。 */
 let comicCheckReport = null, comicCheckTimer = null, comicCheckBusy = false, comicCheckApplying = false;
+let comicCheckSelected = new Set(), comicCheckRevision = 0;
+
+function comicCheckCurrentResults() {
+  return (comicCheckReport?.results || []).filter(source => comicSourceList.some(item => item.id === source.id));
+}
+
+function updateComicCheckSelection() {
+  const results = comicCheckCurrentResults(), count = results.filter(source => comicCheckSelected.has(source.id)).length;
+  const locked = comicCheckApplying || comicSourceMutating || !!comicCheckReport?.pending;
+  $('comic-check-all').checked = !!results.length && count === results.length;
+  $('comic-check-all').indeterminate = count > 0 && count < results.length;
+  $('comic-check-all').disabled = locked || !results.length;
+  $('btn-comic-check-invert').disabled = locked || !results.length;
+  $('comic-check-selected').textContent = `已选 ${count} / ${results.length}`;
+  for (const [id, enabled] of [['btn-comic-check-enable-selected', true], ['btn-comic-check-disable-selected', false]]) {
+    $(id).disabled = locked || !results.some(source => comicCheckSelected.has(source.id) && comicSourceList.some(item => item.id === source.id && (item.enabled !== false) !== enabled));
+  }
+  $('btn-comic-check-enable').disabled = locked || !results.some(source => source.ok && comicSourceList.some(item => item.id === source.id && item.enabled === false));
+  document.querySelectorAll('[data-comic-check-select]').forEach(input => { input.checked = comicCheckSelected.has(input.dataset.id); input.disabled = locked; });
+}
+
+function renderComicCheckResults() {
+  const results = comicCheckCurrentResults();
+  comicCheckSelected = new Set([...comicCheckSelected].filter(id => results.some(source => source.id === id)));
+  $('comic-check-results').innerHTML = results.length ? `<ul class="comic-check-list comic-check-result-list">${results.map(source => {
+    const enabled = comicSourceList.find(item => item.id === source.id)?.enabled !== false;
+    return `<li><div class="comic-check-result-head"><label class="comic-source-select"><input type="checkbox" data-comic-check-select data-id="${escapeHTML(source.id)}" aria-label="选择 ${escapeHTML(source.name)}" ${comicCheckSelected.has(source.id) ? 'checked' : ''} ${comicCheckApplying ? 'disabled' : ''}><strong>${escapeHTML(source.name)}</strong></label><span class="role-badge">${source.ok ? source.partial ? '部分可用' : '可用' : '不可用'} · ${enabled ? '已启用' : '已关闭'}</span><div class="row-actions"><button type="button" data-comic-check-toggle data-id="${escapeHTML(source.id)}" data-enabled="${!enabled}" ${comicCheckApplying ? 'disabled' : ''}>${enabled ? '关闭' : '启用'}</button></div></div><small>源 key：${escapeHTML(source.key || '—')}${Number.isFinite(source.elapsedMs) ? ` · ${(source.elapsedMs / 1000).toFixed(1)} 秒` : ''}</small><p>${escapeHTML(source.reason || '检测完成')}</p></li>`;
+  }).join('')}</ul>` : '<p class="comic-check-empty">暂无测试结果。</p>';
+  updateComicCheckSelection();
+}
 
 function comicCheckDisableCandidates() {
   return (comicCheckReport?.unavailable || []).filter(source => comicSourceList.some(item => item.id === source.id && item.enabled !== false));
@@ -99,6 +379,7 @@ function comicCheckDisableCandidates() {
 function renderComicCheckReport() {
   const report = comicCheckReport;
   if (!report) return;
+  renderComicCheckResults();
   const unavailable = report.unavailable || [], duplicates = report.duplicates || [];
   $('comic-check-summary').textContent = report.total === 0 ? '暂无漫画源可检测，请先导入漫画源。' : `已完成 ${report.completed} / ${report.total}：${unavailable.length} 个不可用，${duplicates.length} 组重复。`;
   $('comic-check-unavailable').innerHTML = unavailable.length ? `<ul class="comic-check-list">${unavailable.map(source => `<li><strong>${escapeHTML(source.name)}</strong><small>源 key：${escapeHTML(source.key || '—')}</small><p>${escapeHTML(source.reason || '检测失败')}</p></li>`).join('')}</ul>` : '<p class="comic-check-empty">没有检测到不可用的源。</p>';
@@ -119,7 +400,7 @@ function openComicCheckResults() {
 
 function updateComicCheckProgress() {
   const report = comicCheckReport;
-  $('comic-check-progress').textContent = report.pending ? `正在测试全部源（包含已停用）：${report.completed} / ${report.total}，配置尚未改变。` : report.total === 0 ? '暂无漫画源可检测，请先导入漫画源。' : `检测完成：${report.completed} / ${report.total}。请在结果弹窗中选择是否处理。`;
+  $('comic-check-progress').textContent = report.pending ? `正在测试全部源（包含已停用）：${report.completed} / ${report.total}${report.concurrency ? ` · ${report.concurrency} 路工作线程并行` : ''}，配置尚未改变。` : report.total === 0 ? '暂无漫画源可检测，请先导入漫画源。' : `检测完成：${report.completed} / ${report.total}。请在结果弹窗中选择是否处理。`;
   if (!report.pending) {
     comicCheckBusy = false;
     $('btn-check-comic-sources').disabled = false;
@@ -141,16 +422,18 @@ function comicCheckFailed(error) {
 async function pollComicSourceCheck() {
   comicCheckTimer = null;
   try {
-    const { ok, data } = await api(`/api/admin/comic/sources/check/${encodeURIComponent(comicCheckReport.id)}`);
+    const id = comicCheckReport.id;
+    const { ok, data } = await api(`/api/admin/comic/sources/check/${encodeURIComponent(id)}`);
+    if (comicCheckReport?.id !== id) return;
     if (!ok) throw new Error(data.error || '获取检测进度失败');
     comicCheckReport = data;
     updateComicCheckProgress();
     if (data.pending) comicCheckTimer = setTimeout(pollComicSourceCheck, 800);
-  } catch (error) { comicCheckFailed(error); }
+  } catch (error) { if (comicCheckReport?.pending) comicCheckFailed(error); }
 }
 
 async function startComicSourceCheck() {
-  if (comicCheckBusy || comicCheckApplying) return;
+  if (comicCheckBusy || comicCheckApplying || comicSourceMutating) return;
   comicCheckBusy = true;
   clearTimeout(comicCheckTimer);
   $('btn-check-comic-sources').disabled = true;
@@ -159,39 +442,53 @@ async function startComicSourceCheck() {
   if (comicCheckReport?.pending) { await pollComicSourceCheck(); return; }
   $('btn-comic-check-results').hidden = true;
   $('comic-check-progress').textContent = '正在启动全部源检测（包含已停用），不会自动修改配置…';
+  const revision = comicCheckRevision;
   try {
     const { ok, data } = await api('/api/admin/comic/sources/check', {});
+    if (revision !== comicCheckRevision) return;
     if (!ok) throw new Error(data.error || '启动检测失败');
     comicCheckReport = data;
+    comicCheckSelected.clear();
     updateComicCheckProgress();
     if (data.pending) comicCheckTimer = setTimeout(pollComicSourceCheck, 800);
-  } catch (error) { comicCheckFailed(error); }
+  } catch (error) { if (revision === comicCheckRevision) comicCheckFailed(error); }
 }
 
-async function applyComicSourceCheck(action) {
+async function applyComicSourceCheck(action, ids) {
   const report = comicCheckReport;
-  if (!report || report.pending || comicCheckApplying || comicCheckBusy) return;
+  if (!report || report.pending || comicCheckApplying || comicCheckBusy || comicSourceMutating) return;
   if (action === 'disable-unavailable') {
     if (report.applied?.disabled || !comicCheckDisableCandidates().length) return;
   } else if (action === 'remove-duplicates') {
     if (report.applied?.deduplicated || !(report.duplicates || []).some(group => group.remove.length)) return;
     if (!confirm('确认去掉结果中列出的重复源配置？每组保留标注的源，不删除作品或阅读记录。')) return;
+  } else if (action === 'enable-available') {
+    if (!comicCheckCurrentResults().some(source => source.ok && comicSourceList.some(item => item.id === source.id && item.enabled === false))) return;
+  } else if (action === 'enable-selected' || action === 'disable-selected') {
+    ids = ids || [...comicCheckSelected];
+    const allowed = new Set(comicCheckCurrentResults().map(source => source.id));
+    if (!ids.length || ids.some(id => !allowed.has(id))) return;
+    const enabled = action === 'enable-selected';
+    if (!comicSourceList.some(source => ids.includes(source.id) && (source.enabled !== false) !== enabled)) return;
   } else return;
   comicCheckApplying = true;
+  renderComicSources();
   $('btn-check-comic-sources').disabled = true;
   $('comic-check-error').hidden = true;
   renderComicCheckReport();
   try {
-    const { ok, data } = await api(`/api/admin/comic/sources/check/${encodeURIComponent(report.id)}/apply`, { action });
+    const { ok, data } = await api(`/api/admin/comic/sources/check/${encodeURIComponent(report.id)}/apply`, { action, ...(ids ? { ids } : {}) });
     if (!ok) throw new Error(data.error || '操作失败，请重试');
     comicSourceList = data.items;
+    comicSourceSelected = new Set([...comicSourceSelected].filter(id => comicSourceList.some(source => source.id === id)));
     comicCheckReport = data.report;
     renderComicSources();
-    toast(action === 'disable-unavailable' ? '已不启用不可用的源' : '已去掉重复源');
+    toast(({ 'disable-unavailable': '已关闭不可用源', 'remove-duplicates': '已去掉重复源', 'enable-available': '已启用可用源', 'enable-selected': '已启用所选源', 'disable-selected': '已关闭所选源' })[action]);
   } catch (error) { showErr('comic-check-error', error.message || '网络错误，请重试'); }
   finally {
     comicCheckApplying = false;
     $('btn-check-comic-sources').disabled = false;
+    renderComicSources();
     renderComicCheckReport();
   }
 }
@@ -200,6 +497,30 @@ $('btn-check-comic-sources').addEventListener('click', startComicSourceCheck);
 $('btn-comic-check-results').addEventListener('click', openComicCheckResults);
 $('btn-comic-check-disable').addEventListener('click', () => applyComicSourceCheck('disable-unavailable'));
 $('btn-comic-check-remove').addEventListener('click', () => applyComicSourceCheck('remove-duplicates'));
+$('btn-comic-check-enable').addEventListener('click', () => applyComicSourceCheck('enable-available'));
+$('btn-comic-check-enable-selected').addEventListener('click', () => applyComicSourceCheck('enable-selected'));
+$('btn-comic-check-disable-selected').addEventListener('click', () => applyComicSourceCheck('disable-selected'));
+$('comic-check-all').addEventListener('change', event => {
+  if (comicCheckApplying) return;
+  comicCheckSelected = new Set(event.target.checked ? comicCheckCurrentResults().map(source => source.id) : []);
+  updateComicCheckSelection();
+});
+$('btn-comic-check-invert').addEventListener('click', () => {
+  if (comicCheckApplying) return;
+  comicCheckSelected = new Set(comicCheckCurrentResults().filter(source => !comicCheckSelected.has(source.id)).map(source => source.id));
+  updateComicCheckSelection();
+});
+$('comic-check-results').addEventListener('change', event => {
+  const input = event.target.closest('[data-comic-check-select]');
+  if (!input || comicCheckApplying) return;
+  if (input.checked) comicCheckSelected.add(input.dataset.id); else comicCheckSelected.delete(input.dataset.id);
+  updateComicCheckSelection();
+});
+$('comic-check-results').addEventListener('click', event => {
+  const button = event.target.closest('[data-comic-check-toggle]');
+  if (!button || button.disabled) return;
+  return applyComicSourceCheck(button.dataset.enabled === 'true' ? 'enable-selected' : 'disable-selected', [button.dataset.id]);
+});
 $('comic-check-dialog').addEventListener('click', event => {
   if (event.target === $('comic-check-dialog') || event.target.closest('[data-comic-check-close]')) $('comic-check-dialog').close();
 });
@@ -259,16 +580,19 @@ $('comic-source-form').addEventListener('submit', async event => {
 });
 
 async function testComicSource(source) {
+  if (comicSourceTests.has(source.id) || comicSourceMutating || comicCheckApplying) return;
+  comicSourceTests.add(source.id);
+  renderComicSources();
   toast(`正在测试「${source.name}」…`);
   try {
     const { ok, data } = await api(`/api/admin/comic/sources/${encodeURIComponent(source.id)}/test`, {});
     toast(ok && data.ok !== false ? `「${source.name}」${data.partial ? '部分可用' : '可用'}${data.partial && data.reason ? ' · ' + data.reason : data.version ? ' · ' + data.version : ''}` : (data.reason || data.error || '测试失败'));
   } catch { toast('测试失败，请检查脚本与网络'); }
+  finally { comicSourceTests.delete(source.id); renderComicSources(); }
 }
 
 async function toggleComicSource(source) {
-  const { ok, data } = await api(`/api/admin/comic/sources/${encodeURIComponent(source.id)}/enabled`, { enabled: !source.enabled });
-  if (ok) { toast(source.enabled ? '已停用' : '已启用'); loadComicSourcesAdmin(); } else toast(data.error || '操作失败');
+  await setSelectedComicSourcesEnabled(!source.enabled, [source.id]);
 }
 
 async function deleteComicSource(source) {
@@ -283,8 +607,8 @@ async function loadMovies() {
   const version=++movieLoadVersion;
   const q=$('movies-query').value.trim();
   const params=new URLSearchParams({page:String(moviesPage),pageSize:'50',q});
-  /* 影视频道含电影/剧集/动漫三种，其余类型一一对应各自的表。 */
-  if(adminMedia==='movie')params.set('channels','movie,tv,anime');else params.set('channel',adminMedia);
+  /* 作品管理只列影视频道：电影 / 剧集 / 动漫。 */
+  params.set('channels',ADMIN_CHANNELS);
   const { ok, data } = await api('/api/admin/movies?'+params);
   if(version!==movieLoadVersion)return;
   if (!ok) { $('movies-table-wrap').innerHTML = `<p class="users-empty">${escapeHTML(data.error || '加载失败')}</p>`; return; }
@@ -319,7 +643,7 @@ function fillForm(m) {
   $('mv-title').value = m?.title || '';
   $('mv-original').value = m?.originalTitle || '';
   $('mv-year').value = m?.year || '';
-  $('mv-channel').value = m?.channel || (adminMedia === 'movie' ? 'movie' : adminMedia);
+  $('mv-channel').value = ['movie','tv','anime'].includes(m?.channel) ? m.channel : 'movie';
   $('mv-genres').value = (m?.genres || []).join('、');
   $('mv-countries').value = (m?.countries || []).join('、');
   $('mv-language').value = m?.language || '';
@@ -337,8 +661,8 @@ function fillForm(m) {
 }
 
 function openEditor(m) {
-  const kindLabel = MEDIA_LABELS[m?.channel] || MEDIA_LABELS[adminMedia];
-  $('movie-editor-title').textContent = m ? `编辑${kindLabel} · ${m.title}` : '新增' + kindLabel;
+  const kindLabel = channelNames[m?.channel] || '影片';
+  $('movie-editor-title').textContent = m ? `编辑${kindLabel} · ${m.title}` : '新增影视';
   fillForm(m);
   $('movie-error').hidden = true;
   $('mf-results').innerHTML = '';
@@ -347,25 +671,6 @@ function openEditor(m) {
 }
 
 $('btn-new-movie').addEventListener('click', () => openEditor(null));
-
-/* 作品类型切换：影视 / 漫画 / 小说 / 音乐各自独立列表与排序。 */
-$('media-switch').addEventListener('click', event => {
-  const button = event.target.closest('[data-media]');
-  if (!button) return;
-  adminMedia = button.dataset.media;
-  moviesPage = 1;
-  $('media-switch').querySelectorAll('[data-media]').forEach(node => {
-    const active = node.dataset.media === adminMedia;
-    node.classList.toggle('active', active);
-    node.setAttribute('aria-pressed', String(active));
-  });
-  const label = MEDIA_LABELS[adminMedia];
-  $('movies-heading').textContent = label + '列表';
-  $('btn-new-movie').textContent = '+ 新增' + label;
-  $('movies-query').placeholder = adminMedia === 'movie' ? '按片名、导演或拼音搜索'
-    : adminMedia === 'music' ? '按专辑、艺人或拼音搜索' : '按书名、作者或拼音搜索';
-  loadMovies();
-});
 
 // 点 × 或「取消」关闭；点遮罩关闭；点内容不关闭
 $('movie-dialog').addEventListener('click', e => {
@@ -592,6 +897,15 @@ document.addEventListener('click', async e => {
   } else if (act === 'cs-delete') {
     const source = comicSourceList.find(item => item.id === id);
     if (source) deleteComicSource(source);
+  } else if (act === 'ns-test') {
+    const source = novelSourceList.find(item => item.id === id);
+    if (source) await testNovelSource(source);
+  } else if (act === 'ns-toggle') {
+    const source = novelSourceList.find(item => item.id === id);
+    if (source) await toggleNovelSource(source);
+  } else if (act === 'ns-delete') {
+    const source = novelSourceList.find(item => item.id === id);
+    if (source) await deleteNovelSource(source);
   } else if (act === 'u-reset') {
     const newPassword = prompt(`为「${name}」设置新密码（至少 12 位）：`);
     if (newPassword === null) return;

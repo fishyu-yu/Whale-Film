@@ -31,7 +31,11 @@ body.cinema-home .site-header{position:fixed!important;background:none!important
 .shelf-heading h2 span{margin-left:16px;font-size:28px;vertical-align:middle;color:#888}
 .poster-row{display:flex;gap:clamp(16px,1.55vw,38px);overflow-x:auto;overflow-y:hidden;padding:0 3.1% 14px;scrollbar-width:none;touch-action:pan-x pan-y;overscroll-behavior-x:contain;user-select:none}
 .poster-row::-webkit-scrollbar{display:none}
-.poster-row .movie-card{flex:0 0 clamp(136px,11.2vw,256px);animation:none;min-width:0}
+.poster-row .movie-card{flex:0 0 clamp(136px,11.2vw,256px);animation:none;min-width:0;content-visibility:visible;contain-intrinsic-size:none}
+.poster-row{align-items:flex-start}
+.home-shelves .shelf-section{content-visibility:visible;contain-intrinsic-size:none}
+.poster-row .movie-card:not(.reading-card) .movie-meta>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.poster-row .movie-card:not(.reading-card) .movie-meta>span:first-child{flex-shrink:0}
 .poster-row .poster-link{border-radius:12px!important;box-shadow:0 0 0 1px #ffffff0c;aspect-ratio:2/3}
 .poster-row img{-webkit-user-drag:none}
 .poster-row .movie-title{font-size:14px;color:#c9c9c9;margin-top:10px;font-weight:400}

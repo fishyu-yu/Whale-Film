@@ -8,7 +8,9 @@ export async function pgFixture({dataDir,source}={}){
  const connectionString=process.env.TEST_DATABASE_URL||process.env.DATABASE_URL;
  if(!connectionString)throw new Error('TEST_DATABASE_URL is required (isolated databases are created automatically)');
  const name='yingji_test_'+crypto.randomBytes(10).toString('hex'),admin=createDatabase(connectionString);
- await admin.exec('CREATE DATABASE '+name);
+ const installer=await admin.pool.connect();
+ try{await installer.query('SET statement_timeout=30000');await installer.query('CREATE DATABASE '+name);}
+ finally{await installer.query('SET statement_timeout=5000');installer.release();}
  const url=new URL(connectionString);url.pathname='/'+name;
  const db=createDatabase(url.toString());
  await applyMigrations(db);

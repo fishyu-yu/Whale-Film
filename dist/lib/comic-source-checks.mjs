@@ -17,7 +17,7 @@ async function timed(run, timeoutMs, message) {
 }
 
 // 只请求推荐首页和一次关键词搜索，不跟随分页、目录或图片链接。
-export async function probeComicSource(source, { createRuntime, timeoutMs = 8000, now = Date.now } = {}) {
+export async function probeComicSource(source, { createRuntime, timeoutMs = 15000, now = Date.now } = {}) {
   const started = now();
   const warning = '仅检测推荐/搜索列表，不保证章节及图片可用';
   let runtime;
@@ -79,9 +79,9 @@ export function findComicSourceDuplicates(sources, results = []) {
   });
 }
 
-export function createComicSourceChecks({ listSources, runSource, saveSources, now = Date.now, concurrency = 4, timeoutMs = 18000, ttlMs = 30 * 60 * 1000, maxJobs = 8 } = {}) {
+export function createComicSourceChecks({ listSources, runSource, saveSources, now = Date.now, concurrency = 8, timeoutMs = 18000, managedTimeout = false, ttlMs = 30 * 60 * 1000, maxJobs = 8 } = {}) {
   const jobs = new Map();
-  const workerCount = Math.max(1, Math.min(16, Math.floor(concurrency) || 4));
+  const workerCount = Math.max(1, Math.min(16, Math.floor(concurrency) || 8));
   const capacity = Math.max(1, Math.floor(maxJobs) || 1);
   let starting = null;
   let applyQueue = Promise.resolve();
@@ -105,7 +105,7 @@ export function createComicSourceChecks({ listSources, runSource, saveSources, n
         const started = now();
         let result;
         try {
-          const value = await timed(() => runSource(clone(source)), timeoutMs, '源检测超时');
+          const value = await (managedTimeout ? runSource(clone(source)) : timed(() => runSource(clone(source)), timeoutMs, '源检测超时'));
           result = { ...publicSource(source), ok: value?.ok === true, reason: String(value?.reason || (value?.ok === true ? '列表可用' : '未检测到有效作品')), elapsedMs: Math.max(0, now() - started) };
           for (const key of ['name', 'key', 'version', 'warning']) {
             if (typeof value?.[key] === 'string') result[key] = value[key];
@@ -148,7 +148,7 @@ export function createComicSourceChecks({ listSources, runSource, saveSources, n
         jobs.delete(oldest.report.id);
       }
       const id = crypto.randomUUID();
-      const job = { sources, expected: signature(sources), finishedAt: null, report: { id, pending: true, completed: 0, total: sources.length, results: [], unavailable: [], duplicates: [], applied: { disabled: false, deduplicated: false } } };
+      const job = { sources, expected: signature(sources), finishedAt: null, report: { id, pending: true, completed: 0, total: sources.length, concurrency: Math.min(workerCount, sources.length), results: [], unavailable: [], duplicates: [], applied: { disabled: false, deduplicated: false } } };
       jobs.set(id, job);
       // execute 内部捕获失败；最终兜底确保后台任务永不产生未处理拒绝。
       void execute(job).catch(error => { job.report.error = errorText(error); job.report.pending = false; job.finishedAt = now(); });
@@ -157,36 +157,50 @@ export function createComicSourceChecks({ listSources, runSource, saveSources, n
     try { return await starting; } finally { starting = null; }
   }
   function get(id) { return snapshot(getJob(id)); }
-  function apply(id, action) {
+  function apply(id, action, ids) {
+    // 排队前复制调用者参数，避免等待期间被外部篡改。
+    const selected = Array.isArray(ids) ? [...ids] : ids;
     const operation = applyQueue.then(async () => {
-      if (!['disable-unavailable', 'remove-duplicates'].includes(action)) throw failure(400, '未知确认操作');
+      if (!['disable-unavailable', 'remove-duplicates', 'enable-available', 'enable-selected', 'disable-selected'].includes(action)) throw failure(400, '未知确认操作');
       const job = getJob(id);
       if (job.report.pending || job.report.completed !== job.report.total || job.report.error) throw failure(409, '请等待全部检测完成后确认');
+      const selecting = action.endsWith('-selected');
+      if (selecting && (!Array.isArray(selected) || !selected.length || selected.some(value => typeof value !== 'string' || !value.trim()) || new Set(selected).size !== selected.length)) throw failure(400, '请选择非空且不重复的来源 ID 数组');
+      if (selecting && selected.some(value => !job.sources.some(source => source.id === value))) throw failure(400, '所选来源不属于该检测报告');
       const sources = clone(await listSources());
       if (signature(sources) !== job.expected) throw failure(409, '源配置已变化，请重新检测后确认');
-      const flag = action === 'disable-unavailable' ? 'disabled' : 'deduplicated';
-      const disabled = [], removed = [];
-      if (job.report.applied[flag]) return { items: sources.map(publicSource), disabled, removed, report: snapshot(job) };
-      let next = sources;
-      if (flag === 'disabled') {
-        const failed = new Set(job.report.unavailable.map(source => source.id));
-        next = sources.map(source => {
-          if (!failed.has(source.id) || source.enabled === false) return source;
-          disabled.push(source.id);
-          return { ...source, enabled: false, updatedAt: now() };
-        });
-      } else {
+      if (selecting && selected.some(value => !sources.some(source => source.id === value))) throw failure(409, '所选来源已删除，请重新检测');
+      const flag = action === 'disable-unavailable' ? 'disabled' : action === 'remove-duplicates' ? 'deduplicated' : null;
+      const enabled = [], disabled = [], removed = [];
+      if (flag && job.report.applied[flag]) return { items: sources.map(publicSource), enabled, disabled, removed, changed: [], report: snapshot(job) };
+      let next;
+      if (action === 'remove-duplicates') {
         const duplicateIds = new Set(job.report.duplicates.flatMap(group => group.remove.map(source => source.id)));
         next = sources.filter(source => {
           if (!duplicateIds.has(source.id)) return true;
           removed.push(source.id);
           return false;
         });
+      } else {
+        const target = action.startsWith('enable-');
+        const targets = new Set(selecting ? selected : job.report.results.filter(result => action === 'enable-available' ? result.ok : !result.ok).map(result => result.id));
+        next = sources.map(source => {
+          if (!targets.has(source.id) || (source.enabled !== false) === target) return source;
+          (target ? enabled : disabled).push(source.id);
+          return { ...source, enabled: target, updatedAt: now() };
+        });
       }
-      if (disabled.length || removed.length) await saveSources(clone(next), { expected: job.expected });
+      const changed = [...enabled, ...disabled, ...removed];
+      if (changed.length) await saveSources(clone(next), { expected: job.expected });
       job.expected = signature(next);
-      job.report.applied[flag] = true;
-      return { items: next.map(publicSource), disabled, removed, report: snapshot(job) };
+      if (flag) job.report.applied[flag] = true;
+      const current = new Map(next.map(source => [source.id, source]));
+      const sync = source => ({ ...source, enabled: (current.get(source.id) || source).enabled !== false, ...(!current.has(source.id) ? { removed: true } : {}) });
+      job.report.results = job.report.results.map(sync);
+      job.report.unavailable = job.report.results.filter(result => !result.ok);
+      job.report.applied.disabled = !job.report.unavailable.some(result => !result.removed && result.enabled);
+      job.report.duplicates = job.report.duplicates.map(group => ({ ...group, keep: sync(group.keep), remove: group.remove.map(sync) }));
+      return { items: next.map(publicSource), enabled, disabled, removed, changed, report: snapshot(job) };
     });
     applyQueue = operation.catch(() => {});
     return operation;

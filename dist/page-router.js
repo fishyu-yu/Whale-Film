@@ -1,9 +1,9 @@
 /* 页面地址与状态的唯一映射；不依赖 DOM，兼容旧 query/hash 链接。 */
-export const MEDIA_PATHS = ['movie', 'comic', 'novel', 'music'];
+export const MEDIA_PATHS = ['movie', 'comic', 'novel'];
 export const PAGE_KEYS = ['media', 'view', 'q', 'channel', 'genre', 'region', 'year', 'language', 'sort', 'source'];
 const VIEWS = ['discover', 'categories', 'history', 'favorites'];
 const QUERY_KEYS = ['q', 'channel', 'genre', 'region', 'year', 'language', 'sort', 'source'];
-const PATH_RE = /^\/(movie|comic|novel|music)(?:\/(categories|history|favorites|search)|\/detail\/([^/]+))?\/?$/;
+const PATH_RE = /^\/(movie|comic|novel)(?:\/(categories|history|favorites|search)|\/detail\/([^/]+))?\/?$/;
 export function isPagePath(pathname) {
   if (pathname === '/' || pathname === '/index.html') return true;
   const match = PATH_RE.exec(pathname);
@@ -30,12 +30,12 @@ export function pageURL(state, {detailId = ''} = {}) {
   if (detailId && view !== 'discover' || !detailId && state.q?.trim() && view !== 'categories') p.set('view', view);
   for (const key of QUERY_KEYS) {
     const value = state[key];
-    if (value && !(key === 'sort' && value === 'curated') && !(key === 'source' && media !== 'comic')) p.set(key, value);
+    if (value && !(key === 'sort' && value === 'curated') && !(key === 'source' && media === 'movie')) p.set(key, value);
   }
   return '/' + media + segment + (p.size ? '?' + p : '');
 }
 export function detailURL(work, background = {}) {
-  const media = ['comic', 'novel', 'music'].includes(work.channel) ? work.channel : 'movie';
+  const media = ['comic', 'novel'].includes(work.channel) ? work.channel : 'movie';
   return pageURL({...background, media}, {detailId: work.id});
 }
 export function localAsset(value) {

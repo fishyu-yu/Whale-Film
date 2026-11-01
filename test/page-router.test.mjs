@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readPageRoute,pageURL,detailURL,isPagePath,localAsset} from '../dist/page-router.js';
 
-test('四频道及子列表有明确路径，解析与生成往返一致',()=>{
- for(const media of ['movie','comic','novel','music'])for(const view of ['discover','categories','history','favorites']){
+test('三频道及子列表有明确路径，解析与生成往返一致',()=>{
+ for(const media of ['movie','comic','novel'])for(const view of ['discover','categories','history','favorites']){
   const input=readPageRoute('/'+media+(view==='discover'?'':'/'+view));
   assert.equal(input.state.media,media);assert.equal(input.state.view,view);
   assert.deepEqual(readPageRoute(pageURL(input.state)),input);
@@ -27,8 +27,8 @@ test('兼容旧query和hash，明确pathname优先于media参数',()=>{
  assert.equal(readPageRoute('/').state.media,'movie');
 });
 test('页面白名单不吞掉静态资源与未知地址',()=>{
- for(const path of ['/movie','/comic/search','/novel/favorites/','/music/detail/id','/index.html'])assert.equal(isPagePath(path),true,path);
- for(const path of ['/missing','/api/missing','/comic/app.js','/novel/detail/a/b','/movie/detail/..','/data/db'])assert.equal(isPagePath(path),false,path);
+ for(const path of ['/movie','/comic/search','/novel/favorites/','/index.html'])assert.equal(isPagePath(path),true,path);
+ for(const path of ['/missing','/api/missing','/comic/app.js','/novel/detail/a/b','/movie/detail/..','/data/db','/music/detail/id'])assert.equal(isPagePath(path),false,path);
 });
 test('深层路由本地素材始终从根路径加载',()=>{
  assert.equal(localAsset('assets/cover.svg'),'/assets/cover.svg');

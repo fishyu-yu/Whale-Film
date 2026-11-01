@@ -319,7 +319,7 @@ async function adminRouteHarness(operations = {}) {
     handleCatalogRoutes: async () => false,
     json: (res, status, data) => { res.status = status; res.data = structuredClone(data); },
     readBody: async req => { events.push(['body']); return req.body ?? {}; },
-    ...Object.fromEntries(['startComicSourceCheck', 'getComicSourceCheck', 'applyComicSourceCheck'].map(name => [name, async (...args) => {
+    ...Object.fromEntries(['startComicSourceCheck', 'getComicSourceCheck', 'applyComicSourceCheck', 'setComicSourcesEnabled', 'setComicSourceEnabled'].map(name => [name, async (...args) => {
       events.push([name, ...args]);
       assert.ok(operations[name], `未预期调用 ${name}`);
       return operations[name](...args);
@@ -452,4 +452,126 @@ test('有效管理员完成校验后才进入管理路由和读取apply请求体
   const response = await route.request('POST', comicCheckPath + '/job/apply', { action: 'remove-duplicates' });
   assert.equal(response.status, 200);
   assert.deepEqual(route.events, [['auth'], ['auth'], ['body'], ['applyComicSourceCheck', 'job', 'remove-duplicates']]);
+});
+
+test('选中启停与启用全部可用源可连续执行，报告各处状态同步且不受全局幂等标记限制', async () => {
+  const fixture = setup([source('a', { key: 'same', enabled: false }), source('b', { key: 'same' }), source('bad')], { runSource: async item => ({ ok: item.id !== 'bad' }) });
+  const started = await fixture.checks.start();
+  const report = await finish(fixture.checks, started.id);
+  assert.equal(report.concurrency, 3);
+  assert.deepEqual((await fixture.checks.apply(started.id, 'enable-available')).enabled, ['a']);
+  let result = await fixture.checks.apply(started.id, 'disable-selected', ['a', 'bad']);
+  assert.deepEqual(result.disabled, ['a', 'bad']);
+  assert.equal(result.report.results.find(item => item.id === 'a').enabled, false);
+  assert.equal(result.report.unavailable[0].enabled, false);
+  assert.equal(result.report.duplicates[0].remove.find(item => item.id === 'a').enabled, false);
+  await fixture.checks.apply(started.id, 'enable-selected', ['a']);
+  result = await fixture.checks.apply(started.id, 'disable-selected', ['a']);
+  assert.deepEqual(result.disabled, ['a']);
+  assert.deepEqual((await fixture.checks.apply(started.id, 'disable-selected', ['a'])).changed, []);
+  assert.equal(fixture.saves(), 4);
+});
+
+test('批量报告动作与选中动作交替时重算停用标记，可再次启用或停用', async () => {
+  const fixture = setup([source('good', { enabled: false }), source('bad')], { runSource: async item => ({ ok: item.id === 'good' }) });
+  const started = await fixture.checks.start();
+  await finish(fixture.checks, started.id);
+  assert.equal((await fixture.checks.apply(started.id, 'disable-unavailable')).report.applied.disabled, true);
+  let result = await fixture.checks.apply(started.id, 'enable-selected', ['bad']);
+  assert.equal(result.report.applied.disabled, false);
+  assert.equal(result.report.unavailable[0].enabled, true);
+  result = await fixture.checks.apply(started.id, 'disable-unavailable');
+  assert.deepEqual(result.disabled, ['bad']);
+  assert.equal(result.report.applied.disabled, true);
+  assert.deepEqual((await fixture.checks.apply(started.id, 'enable-available')).enabled, ['good']);
+  await fixture.checks.apply(started.id, 'disable-selected', ['good']);
+  assert.deepEqual((await fixture.checks.apply(started.id, 'enable-available')).enabled, ['good']);
+  assert.equal(fixture.saves(), 6);
+});
+
+test('选中动作严格校验数组、重复和报告范围，已删除项409且整次不保存', async () => {
+  const fixture = setup([source('a', { key: 'same' }), source('b', { key: 'same' })]);
+  const started = await fixture.checks.start();
+  await finish(fixture.checks, started.id);
+  for (const ids of [undefined, null, 'a', {}, [], [''], [1], ['a', 'a'], ['a', 'outside']]) {
+    await assert.rejects(fixture.checks.apply(started.id, 'disable-selected', ids), { status: 400 });
+  }
+  assert.equal(fixture.saves(), 0);
+  await fixture.checks.apply(started.id, 'remove-duplicates');
+  await assert.rejects(fixture.checks.apply(started.id, 'disable-selected', ['a', 'b']), { status: 409 });
+  assert.equal(fixture.saves(), 1);
+  assert.equal(fixture.sources()[0].enabled, true);
+});
+
+test('选中动作保存失败不改变报告状态，可原子重试', async () => {
+  let fail = true, items = [source('a'), source('b')];
+  const checks = createComicSourceChecks({ listSources: async () => items, runSource: async () => ({ ok: true }), saveSources: async next => { if (fail) throw Error('磁盘失败'); items = next; } });
+  const started = await checks.start();
+  await finish(checks, started.id);
+  await assert.rejects(checks.apply(started.id, 'disable-selected', ['a', 'b']), /磁盘失败/);
+  assert.equal(checks.get(started.id).results.every(item => item.enabled), true);
+  fail = false;
+  assert.deepEqual((await checks.apply(started.id, 'disable-selected', ['a', 'b'])).disabled, ['a', 'b']);
+});
+
+async function toggleHarness(initial, storageOptions = {}) {
+  const code = await readFile(new URL('../dist/lib/comic-sources.mjs', import.meta.url), 'utf8');
+  let items = structuredClone(initial), saves = 0;
+  const context = vm.createContext({
+    readFile: async () => items,
+    publicSource: item => ({ id: item.id, enabled: item.enabled !== false }),
+    hash: value => crypto.createHash('sha256').update(value).digest('hex'), now: () => 2,
+    persist: async (next, options) => { saves++; await storageOptions.beforeSave?.(); if (signature(items) !== options.expected) throw Object.assign(Error('源配置已变化'), { status: 409 }); if (storageOptions.fail) throw Error('磁盘失败'); items = next; },
+  });
+  const toggle = code.slice(code.indexOf('export async function setComicSourcesEnabled('), code.indexOf('export async function deleteComicSource('));
+  vm.runInContext(`${toggle.replaceAll('export async function ', 'async function ')}; globalThis.toggle = setComicSourcesEnabled;`, context);
+  return { toggle: context.toggle, items: () => items, saves: () => saves, replace: next => { items = next; } };
+}
+
+test('批量开关严格参数校验、一次原子保存、无变化不写盘', async () => {
+  const fixture = await toggleHarness([source('a'), source('b')]);
+  for (const [ids, enabled] of [[['a'], 'false'], [[], false], ['a', false], [['a', 'a'], false], [['a', 'missing'], false], [[null], true]]) {
+    await assert.rejects(fixture.toggle(ids, enabled), error => error.status === 400);
+  }
+  assert.equal(fixture.saves(), 0);
+  const result = await fixture.toggle(['a', 'b'], false);
+  assert.deepEqual(Array.from(result.changed), ['a', 'b']);
+  assert.equal(fixture.saves(), 1);
+  assert.equal(result.items.every(item => !item.enabled && !('script' in item)), true);
+  await fixture.toggle(['a', 'b'], false);
+  assert.equal(fixture.saves(), 1);
+});
+
+test('批量开关写入失败与排队前配置冲突不部分保存', async () => {
+  const failed = await toggleHarness([source('a'), source('b')], { fail: true });
+  await assert.rejects(failed.toggle(['a', 'b'], false), /磁盘失败/);
+  assert.equal(failed.items().every(item => item.enabled), true);
+  let fixture;
+  fixture = await toggleHarness([source('a'), source('b')], { beforeSave: () => fixture.replace([source('a', { script: '并发变化' }), source('b')]) });
+  await assert.rejects(fixture.toggle(['a', 'b'], false), error => error.status === 409);
+  assert.equal(fixture.items().every(item => item.enabled), true);
+  assert.equal(fixture.items()[0].script, '并发变化');
+});
+
+test('批量路由与报告选中操作透传，保留旧单源响应', async () => {
+  const route = await adminRouteHarness({
+    setComicSourcesEnabled: (ids, enabled) => { assert.deepEqual(ids, ['a', 'b']); assert.equal(enabled, false); return { items: [], changed: ids }; },
+    applyComicSourceCheck: (...args) => { assert.deepEqual(args, ['job', 'enable-selected', ['a']]); return { enabled: ['a'] }; },
+    setComicSourceEnabled: (id, enabled) => { assert.equal(id, 'a'); assert.equal(enabled, true); return { id, enabled }; },
+  });
+  assert.deepEqual((await route.request('POST', '/api/admin/comic/sources/enabled', { ids: ['a', 'b'], enabled: false })).data, { items: [], changed: ['a', 'b'] });
+  assert.equal((await route.request('POST', comicCheckPath + '/job/apply', { action: 'enable-selected', ids: ['a'] })).status, 200);
+  assert.deepEqual((await route.request('POST', '/api/admin/comic/sources/a/enabled', { enabled: true })).data, { source: { id: 'a', enabled: true } });
+});
+
+test('批量开关鉴权发生在读请求体及写配置之前，错误状态不吞掉', async () => {
+  for (const user of [null, { role: 'user' }, { role: 'admin', mustChangePassword: true }]) {
+    const route = await adminRouteHarness();
+    assert.equal((await route.request('POST', '/api/admin/comic/sources/enabled', { ids: ['a'], enabled: true }, { user })).status, 403);
+    assert.equal(route.events.every(([name]) => name === 'auth'), true);
+  }
+  for (const status of [400, 409, undefined]) {
+    const route = await adminRouteHarness({ setComicSourcesEnabled: () => { throw Object.assign(Error('保存失败'), { status }); } });
+    assert.equal((await route.request('POST', '/api/admin/comic/sources/enabled', {})).status, status || 503);
+  }
 });

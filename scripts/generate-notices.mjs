@@ -6,6 +6,27 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+const dshNotice = `\n### dsh-novel 声明式 JSONPath 子集\n\n- 上游： https://github.com/xrn1997/dsh-novel\n- 固定提交：7bb2d428a271f2ae02572ac403c3d27ae5a0c062；作者：xrn1997；Apache-2.0。\n- 移植 src/engine/jsonpath.ts、errors.ts 到 dist/lib/vendor/dsh-jsonpath.mjs、dsh-errors.mjs。\n- 修改：移除 TypeScript 类型及调整 ESM 路径；不安装 DSH，不移植 JS 沙箱或抓取服务。\n- 完整原始许可：[dsh-novel-LICENSE](dist/lib/vendor/dsh-novel-LICENSE)。固定提交根目录未提供 NOTICE。\n`;
+// 仅刷新源码移植声明，避免缺少历史 node_modules 时重写全部依赖版权信息。
+if (process.argv.includes('--static-encoding')) {
+  const file = 'THIRD_PARTY_NOTICES.md';
+  const current = readFileSync(file, 'utf8');
+  const pkg = JSON.parse(readFileSync('dist/node_modules/iconv-lite/package.json', 'utf8'));
+  const license = readFileSync('dist/node_modules/iconv-lite/LICENSE', 'utf8').trim();
+  const heading = '### Static application encoding — iconv-lite';
+  const section = `\n${heading}\n\nVersion: ${pkg.version}; MIT; https://github.com/ashtuchkin/iconv-lite .\nUsed by the static application's novel source adapter; unmodified npm package.\n\n\`\`\`text\n${license}\n\`\`\`\n`;
+  const start = current.indexOf('\n' + heading);
+  const end = start < 0 ? -1 : current.indexOf('\n### ', start + heading.length + 1);
+  writeFileSync(file, start < 0 ? current + section : current.slice(0, start) + section + (end < 0 ? '' : current.slice(end)));
+  console.log(`Updated static encoding notice (${pkg.name}@${pkg.version}).`);
+  process.exit(0);
+}
+if (process.argv.includes('--vendored-only')) {
+  const file = 'THIRD_PARTY_NOTICES.md';
+  const current = readFileSync(file, 'utf8');
+  if (!current.includes('### dsh-novel 声明式 JSONPath 子集')) writeFileSync(file, current + dshNotice);
+  process.exit(0);
+}
 const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
 const entries = Object.entries(lock.packages ?? {}).filter(
   ([path, e]) => path && !e.link && !e.dev && !e.devOptional && !e.peer,
@@ -118,6 +139,7 @@ taken from the material-icons npm package 1.13.12 (https://github.com/marella/ma
 The Apache-2.0 text is reproduced in docs/THIRD_PARTY_LICENSES.md.
 `;
 
+md += dshNotice;
 writeFileSync("THIRD_PARTY_NOTICES.md", md);
 console.log(`Wrote THIRD_PARTY_NOTICES.md (${rows.length} packages, ${notices.length} NOTICE files).`);
 

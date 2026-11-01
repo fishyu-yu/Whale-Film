@@ -10,6 +10,7 @@
 | [api.md](api.md)                                         | HTTP 接口                                        |
 | [provider-contract.md](provider-contract.md)             | 媒体 Provider 与元数据 Provider 契约             |
 | [frontend.md](frontend.md)                               | 映集前端整合规则                                 |
+| [novel-source-import-report.md](novel-source-import-report.md) | XIU2 小说书源导入、可读状态与验收结果 |
 | [testing.md](testing.md)                                 | 测试流程与人工验证清单                           |
 | [tasks.md](tasks.md)                                     | 任务与受外部授权限制的项目                       |
 | [deployment.md](deployment.md)                           | 旧部署说明（已由内部文档取代，保留迁移专项备注） |

@@ -17,8 +17,49 @@ const INIT_PATH = path.join(import.meta.dirname, 'vendor', 'venera-init.js');
 const INIT_CODE = fs.readFileSync(INIT_PATH, 'utf8');
 const MAX_SCRIPT = 512 * 1024;
 const MAX_BODY = 12 * 1024 * 1024;
-const SCRIPT_TTL = 10 * 60 * 1000;
-const RUNTIME_TTL = 20 * 60 * 1000;
+/* 运行时缓存按脚本哈希校验，脚本更新会自动重建，因此可以长驻；
+   频繁过期会导致每次搜索都重新执行源脚本并发起 init 网络请求，是搜索慢的主因。 */
+const SCRIPT_TTL = 60 * 60 * 1000;
+const RUNTIME_TTL = 6 * 60 * 60 * 1000;
+/* 目录与章节图片的源站结果短期缓存。
+   定位是「把同一瞬间的并发请求合并成一次源站访问」，不是长期缓存：
+   目录的长期复用交给浏览器本地（localStorage），章节 id 也自带源站章节号，
+   服务端因此不必攒大表。TTL 只留 90 秒，条目数上限压到个位数，进程退出即释放。
+   loadInfo 本身仍每次实时读取，源脚本拿它当实时通道的用法不受影响。 */
+const CHAPTER_TTL = 90 * 1000;
+const PAGES_TTL = 90 * 1000;
+const CHAPTER_CACHE_MAX = 8;
+const PAGES_CACHE_MAX = 30;
+const chapterCache = new Map();
+const pagesCache = new Map();
+const inflight = new Map();
+/* 有界 FIFO 清理：条目数上限比时间更重要，超限先丢最早写入的。 */
+function cacheSet(map, key, value, max) {
+  map.delete(key);
+  while (map.size >= max) map.delete(map.keys().next().value);
+  map.set(key, { value, at: Date.now() });
+}
+function cacheHit(map, key, ttl) {
+  const hit = map.get(key);
+  if (!hit) return undefined;
+  if (Date.now() - hit.at > ttl) { map.delete(key); return undefined; }
+  return hit.value;
+}
+/* 并发合并：同一份数据同时在途时只打一次源站，结果按需缓存。 */
+function single(key, run) {
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const task = (async () => { try { return await run(); } finally { inflight.delete(key); } })();
+  inflight.set(key, task);
+  return task;
+}
+async function memo(key, map, ttl, max, run) {
+  const cached = cacheHit(map, key, ttl);
+  if (cached !== undefined) return cached;
+  const value = await single(key, run);
+  cacheSet(map, key, value, max);
+  return value;
+}
 
 export class VeneraError extends Error {
   constructor(message, code = 'VENERA_FAILED') { super(message); this.code = code; }
@@ -116,7 +157,9 @@ function createHtmlHost() {
           found = root.find(String(message.query ?? ''));
         }
         const list = found.toArray().filter(node => node.type === 'tag' || node.type === 'script' || node.type === 'style');
-        if (fn === 'querySelector') return list.length ? putNode(list[0]) : null;
+        /* getElementById 与 querySelector 一样只返回单个句柄：源脚本会把它直接塞进 HtmlElement，
+           返回数组会让后续取值拿到 undefined 句柄并报「HTML 节点已释放」。 */
+        if (fn === 'querySelector' || fn === 'getElementById') return list.length ? putNode(list[0]) : null;
         return list.map(putNode);
       }
       if (fn === 'dom_querySelector' || fn === 'dom_querySelectorAll') {
@@ -367,6 +410,27 @@ function flattenChapters(chapters) {
   return rows;
 }
 
+/* 章节图片：逐张过源的 onImageLoad，把地址与请求头整理成可代理的结构。 */
+async function loadChapterPages(entry, comicId, raw) {
+  const result = await entry.comic.loadEp(String(comicId), raw);
+  const images = Array.isArray(result?.images) ? result.images : [];
+  const pages = [];
+  for (const image of images) {
+    let config = null;
+    if (entry.comic?.onImageLoad) {
+      try { config = await entry.comic.onImageLoad(image, String(comicId), raw); } catch {}
+    }
+    let url = typeof config === 'string' ? config : config?.url
+      || (typeof image === 'string' ? image : (image && typeof image === 'object' ? String(image.url || '') : ''));
+    const headers = (config && typeof config === 'object' ? config.headers : null) || (image && typeof image === 'object' ? image.headers : null);
+    if (!url) continue;
+    if (url.startsWith('//')) url = 'https:' + url;
+    if (!/^https?:\/\//i.test(url)) continue;
+    pages.push(headers && typeof headers === 'object' ? { url, headers } : { url });
+  }
+  return pages;
+}
+
 export async function createVeneraRuntime(source) {
   const script = await fetchScript(source);
   const key = hash(script);
@@ -452,6 +516,8 @@ export async function createVeneraRuntime(source) {
     }
     return result;
   };
+  /* 目录缓存键：同一部作品跨请求复用，不同源互不干扰。 */
+  const chapterKey = comicId => source.id + '\nch\n' + comicId;
   const runtime = {
     name: String(entry.name || source.name || ''),
     key: String(entry.key || source.id),
@@ -642,34 +708,32 @@ export async function createVeneraRuntime(source) {
       }
       return { title: '', comics: [], hasMore: false, nextCursor: null };
     },
+    /* 详情每次实时读（源脚本可能拿它当实时通道），并发时合并成一次源站请求。 */
     async loadInfo(comicId) {
       if (!entry.comic?.loadInfo) throw new VeneraError('该源不支持作品详情', 'VENERA_INFO');
-      return sanitize(await entry.comic.loadInfo(String(comicId)));
+      return single(source.id + '\ninfo\n' + comicId,
+        async () => sanitize(await entry.comic.loadInfo(String(comicId))));
     },
+    /* 目录是稳定结果：长篇作品一次要 2~7 秒，重复打开直接吃缓存。 */
     async loadChapters(comicId) {
-      const info = await this.loadInfo(comicId);
-      return flattenChapters(info?.chapters);
+      const rows = await memo(chapterKey(comicId), chapterCache, CHAPTER_TTL, CHAPTER_CACHE_MAX,
+        async () => flattenChapters((await this.loadInfo(comicId))?.chapters));
+      return rows.map(row => ({ ...row }));
+    },
+    /* 详情里本来就带着完整目录：详情页补全资料时顺手存进目录缓存，
+       后面取目录不必再为同一份数据打一次源站（长篇能省 2~7 秒）。 */
+    primeChapters(comicId, info) {
+      const chapters = flattenChapters(info?.chapters);
+      if (chapters.length) cacheSet(chapterKey(comicId), chapterCache, chapters, CHAPTER_CACHE_MAX);
+      return chapters;
     },
     async loadImages(comicId, chapterId) {
       if (!entry.comic?.loadEp) throw new VeneraError('该源不支持章节读取', 'VENERA_EP');
       const raw = chapterId === '__full__' ? null : String(chapterId);
-      const result = await entry.comic.loadEp(String(comicId), raw);
-      const images = Array.isArray(result?.images) ? result.images : [];
-      const pages = [];
-      for (const image of images) {
-        let config = null;
-        if (entry.comic?.onImageLoad) {
-          try { config = await entry.comic.onImageLoad(image, String(comicId), raw); } catch {}
-        }
-        let url = typeof config === 'string' ? config : config?.url
-          || (typeof image === 'string' ? image : (image && typeof image === 'object' ? String(image.url || '') : ''));
-        const headers = (config && typeof config === 'object' ? config.headers : null) || (image && typeof image === 'object' ? image.headers : null);
-        if (!url) continue;
-        if (url.startsWith('//')) url = 'https:' + url;
-        if (!/^https?:\/\//i.test(url)) continue;
-        pages.push(headers && typeof headers === 'object' ? { url, headers } : { url });
-      }
-      return pages;
+      const pages = await memo(source.id + '\nep\n' + comicId + '\n' + raw, pagesCache, PAGES_TTL, PAGES_CACHE_MAX,
+        () => loadChapterPages(entry, comicId, raw));
+      /* 返回副本：调用方会按需改写地址（换代理/加票据），不能污染缓存里的原值。 */
+      return pages.map(page => ({ ...page }));
     },
   };
 
