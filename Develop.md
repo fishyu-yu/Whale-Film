@@ -1711,7 +1711,7 @@
 - 实际更改（目录）：
   1. 前端迁入 `frontend/`：`index.html`、`admin.html`、`users.html`、`app.js`、`admin.js`、`users.js`、`auth-ui.js`、`drag-scroll.js`、`media-wheel.js`、`page-router.js`、`query-cache.js`、`reading.js`、`user-wheel.js`、`virtual-grid.js`、6 个 CSS、`favicon.svg`、`assets/`、`vendor/`；`dist/lib/static.mjs` 移到 `frontend/static.mjs`；原 `frontend/README.md` 移到 `frontend/prototype/README.md`，历史原型保持只读。
   2. 后端迁入 `backend/`：`server.js`、`migrate.mjs`、`smoke-check.cjs`、`lib/`、`migrations/`、`package.json`、`package-lock.json`；本地 `data/` 与 `node_modules/` 一并迁移（未入库）。`dist/` 目录已清空。
-  3. 70 个由 `scripts/localize-movies-zh.mjs` 生成、且被 `movies.poster` 引用的 WebP 海报随本次提交入库（逐一核对数据库引用）。
+  3. 两批共 83 个由 `scripts/localize-movies-zh.mjs` 生成、且被 `movies.poster` 引用的 WebP 海报随本次提交入库（逐一核对数据库引用；推送时另有 4 张新海报未提交，本地化脚本仍在后台运行）。
 - 实际更改（前端）：
   1. 新增 `frontend/config.js`：读取 `window.YINGJI_API_BASE` 或 `<meta name="yingji-api-base">`，提供 `apiURL()`/`apiFetch()`；跨域时自动带 `credentials:'include'`。`index.html`、`admin.html` 在模块脚本前加载它。
   2. `app.js` 的 `request()`、`admin.js` 的 `api/apiDelete/uploadImage`、`auth-ui.js` 的 5 处 `fetch`、`users.js` 的 `api()` 全部改为 `apiFetch`；阅读器继续复用 `request`，未改调用契约。
@@ -1742,4 +1742,4 @@
   3. 本地存储模式默认写 `frontend/assets`，是开发便利；生产应使用 S3 或显式 `YINGJI_ASSETS_DIR`，多实例共享图片仍需对象存储。
   4. 未跑全量测试（并发共用测试库会互相干扰）；未做 390px 手机视口验收；未验证 `nginx -t` 与 `systemd-analyze`。
   5. 历史文档与 `docs/性能复核与改造方案-2026-10-20.md` 保留旧 `dist/` 路径，仅加注说明；`frontend/prototype/` 内的 `dist/` 指原型自身产物，未改。
-- 提交状态：待提交为 `refactor(web): split static frontend and Node API backend`；此前未提交的小说界面/缓存/书源改动已先提交为 `1443ffd`。随后创建本地 `beta` 分支并推送到 `origin/beta`（`origin/beta` 是当前 HEAD 的祖先，属于快进推送）。
+- 提交状态：拆分提交为 `199cab6`（`refactor(web): split static frontend and Node API backend`），补充海报提交为 `b56314d`（`feat(assets): add localized posters referenced by the catalog`）；已推送到 `origin/beta`（`4119e48..b56314d`，快进）。此前未提交的小说界面/缓存/书源改动已先提交为 `1443ffd`。
