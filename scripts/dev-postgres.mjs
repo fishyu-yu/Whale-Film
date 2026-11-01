@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import pg from '../dist/node_modules/pg/lib/index.js';
+import pg from '../backend/node_modules/pg/lib/index.js';
 const root=path.resolve(import.meta.dirname,'..');
 const dir=path.join(root,'.local-postgres');fs.mkdirSync(dir,{recursive:true});
 const configFile=path.join(dir,'connection.json');
@@ -17,7 +17,7 @@ if(!fs.existsSync(cluster)){fs.mkdirSync(physicalCluster,{recursive:true});fs.sy
 if(process.platform!=='win32')throw new Error('This local helper currently targets Windows; use your local PostgreSQL or Docker on other platforms');
 // PostgreSQL's Windows binaries also require their own executable path to be ASCII.
 const native=path.join(os.tmpdir(),'yingji-pg-bin-18.4');
-if(!fs.existsSync(path.join(native,'bin','pg_ctl.exe')))fs.cpSync(path.join(root,'dist/node_modules/@embedded-postgres/windows-x64/native'),native,{recursive:true});
+if(!fs.existsSync(path.join(native,'bin','pg_ctl.exe')))fs.cpSync(path.join(root,'backend/node_modules/@embedded-postgres/windows-x64/native'),native,{recursive:true});
 const pg_ctl=path.join(native,'bin','pg_ctl.exe');
 if(!fs.existsSync(path.join(cluster,'PG_VERSION'))){
  const pwfile=path.join(os.tmpdir(),'yingji-pg-init-'+crypto.randomBytes(8).toString('hex'));

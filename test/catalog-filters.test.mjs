@@ -1,8 +1,8 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {pgFixture} from './pg-fixture.mjs';
-import {queryMovies,clearPublicCache} from '../dist/lib/catalog.mjs';
-import {movieRecord} from '../dist/lib/movie-codec.mjs';
+import {queryMovies,clearPublicCache} from '../backend/lib/catalog.mjs';
+import {movieRecord} from '../backend/lib/movie-codec.mjs';
 
 const sorts=['curated','newest','oldest','rating','title'];
 const ordering={curated:[['ord',1],['id',1]],newest:[['year_sort',-1],['ord',1],['id',1]],oldest:[['year_sort',1],['ord',1],['id',1]],rating:[['rating_sort',-1],['ord',1],['id',1]],title:[['title_sort',1],['id',1]]};

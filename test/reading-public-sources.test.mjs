@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseWikisourceInfo,parseWikisourceChapters,parseWikisourceParagraphs,mangaDexPages,searchPublicSource,getPublicChapters,getPublicContent} from '../dist/lib/reading-public-sources.mjs';
+import {parseWikisourceInfo,parseWikisourceChapters,parseWikisourceParagraphs,mangaDexPages,searchPublicSource,getPublicChapters,getPublicContent} from '../backend/lib/reading-public-sources.mjs';
 
 test('文库目录排除页首导航、红链、编辑和重复条目，保留序与正文',()=>{
  const html='<div class="mw-parser-output"><div id="headerContainer"><a title="三國演義/第120回">上一回</a></div><a title="三國演義/序">序</a><a title="三國演義/第001回">第一回</a><a title="三國演義/第001回">重复</a><a class="new" title="三國演義/第002回">第二回</a><a title="三國演義/目錄">目录</a><a title="其他作品/第001回">其他</a></div>';

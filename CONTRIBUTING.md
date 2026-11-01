@@ -8,11 +8,12 @@
 
 | 目录                   | 内容                                                   | 主开发线     |
 | ---------------------- | ------------------------------------------------------ | ------------ |
-| `dist/`                | 映集：静态前端 + Node.js 24 服务端（`dist/server.js`） | 是           |
+| `frontend/`            | 映集静态前端（HTML/CSS/ES Module、`serve.mjs` 静态服务） | 是           |
+| `backend/`             | 映集 Node.js 24 API 服务（`backend/server.js`）          | 是           |
 | `scripts/`、`test/`    | 数据导入、迁移、基准与测试                             | 是           |
 | `deploy/`              | 生产配置示例、systemd、Nginx、数据库权限               | 是           |
 | `docs/`                | 映集设计与验证文档                                     | 是           |
-| `frontend/`、`prisma/` | Next.js 版 Whale-Film（另一条产品线）                  | 否，冻结维护 |
+| `src/`、`prisma/`      | Next.js 版 Whale-Film（另一条产品线）                  | 否，冻结维护 |
 
 两个产品线的代码不要混在同一个提交里：提交信息用 scope 区分（`web` 与 `next`）。
 
@@ -62,7 +63,7 @@
 
 | scope     | 覆盖范围                                            |
 | --------- | --------------------------------------------------- |
-| `web`     | 前台页面与交互（`dist/app.js`、`index.html`、样式） |
+| `web`     | 前台页面与交互（`frontend/app.js`、`index.html`、样式） |
 | `admin`   | 管理后台                                            |
 | `catalog` | 片库、筛选、分页、服务端缓存                        |
 | `reading` | 漫画、小说来源与阅读器                              |
@@ -115,7 +116,7 @@ git config core.autocrlf false   # 换行交给 .gitattributes
 git diff --check                    # 空白与冲突标记
 git status --short                  # 确认没有把截图、日志、.env 带进来
 
-cd dist && npm test                 # 需要 TEST_DATABASE_URL 或 DATABASE_URL
+cd backend && npm test             # 需要 TEST_DATABASE_URL 或 DATABASE_URL
 ```
 
 涉及前台交互与虚拟滚动的改动，额外跑 `node --test test/virtual-grid.test.mjs`（无需数据库）；涉及迁移的改动，必须跑 `node --test test/migration.test.mjs` 并在正文写明迁移版本。
@@ -138,7 +139,7 @@ cd dist && npm test                 # 需要 TEST_DATABASE_URL 或 DATABASE_URL
 ## 大文件与素材
 
 - 单文件超过 5 MB 需要在 PR 里说明来源与用途；超过 50 MB 一律不入库，改走对象存储。
-- 正式图片放 `dist/assets/`，命名用内容哈希或语义名；调试截图、验收图留在本机（已在 `.gitignore` 中排除）。
+- 正式图片放 `frontend/assets/`，命名用内容哈希或语义名；调试截图、验收图留在本机（已在 `.gitignore` 中排除）。
 - 禁止提交 `node_modules/`、数据库文件、`*.log`、`.env*`（示例文件除外）。
 
 ## 自动化与 AI 协作

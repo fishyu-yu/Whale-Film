@@ -5,7 +5,7 @@
    需要中文标题、简介和海报时，再执行 scripts/localize-movies-zh.mjs（豆瓣资料，
    可按 IMDb id 精确匹配，幂等，已中文化的条目会自动跳过）。
    幂等：按 imdb id 覆盖写入。 */
-import { writeMovie } from '../dist/lib/db.mjs';
+import { writeMovie } from '../backend/lib/db.mjs';
 
 const CATALOGS = [
   'https://cinemeta-catalogs.strem.io/top/catalog/movie/top.json',

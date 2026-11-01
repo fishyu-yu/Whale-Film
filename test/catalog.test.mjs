@@ -7,11 +7,11 @@ import {tmpdir} from 'node:os';
 import {join,resolve,sep} from 'node:path';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
-import {queryMovies} from '../dist/lib/catalog.mjs';
+import {queryMovies} from '../backend/lib/catalog.mjs';
 import {pgFixture} from './pg-fixture.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const require=createRequire(new URL('../dist/package.json',import.meta.url));
+const require=createRequire(new URL('../backend/package.json',import.meta.url));
 const Database=require('better-sqlite3');
 const tempRoot=resolve(tmpdir()),dataDir=mkdtempSync(join(tempRoot,'yingji-catalog-test-'));
 let child,base,admin,a,b,fixture;
@@ -29,7 +29,7 @@ before(async()=>{
   for(let i=0;i<75;i++)legacy.prepare("INSERT INTO users(id,username,role,salt,hash,createdAt) VALUES(?,?,'user','salt','hash',?)").run('seed-'+i,'种子用户'+String(i).padStart(3,'0'),i);
  })();legacy.close();
  fixture=await pgFixture({dataDir,source:join(dataDir,'movie.db')});
- child=spawn(process.execPath,['dist/server.js'],{cwd:root,env:fixture.env,stdio:['ignore','pipe','pipe']});
+ child=spawn(process.execPath,['backend/server.js'],{cwd:root,env:fixture.env,stdio:['ignore','pipe','pipe']});
  const port=await new Promise((accept,reject)=>{let output='';const timer=setTimeout(()=>reject(new Error('启动超时')),20000);child.stdout.on('data',d=>{output+=d;const m=output.match(/Listening on http:\/\/0\.0\.0\.0:(\d+)/);if(m){clearTimeout(timer);accept(m[1])}});child.stderr.on('data',d=>process.stderr.write(d));child.once('error',reject);child.once('exit',code=>{clearTimeout(timer);reject(new Error('服务退出:'+code))});});
  base='http://127.0.0.1:'+port;
  const login=await data('/api/auth/login',{method:'POST',body:{username:'admin',password:'admin12345678'}});

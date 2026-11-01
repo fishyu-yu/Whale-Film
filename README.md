@@ -1,9 +1,9 @@
 # 映集 · Whale-Film
 
-影视、漫画、小说三类内容的资料站：静态前端 + Node.js 24 服务端 + PostgreSQL。
+影视、漫画、小说三类内容的资料站：前后端分离的静态前端（`frontend/`）+ Node.js 24 API 服务（`backend/`）+ PostgreSQL。
 **只存资料与图片，不托管视频与漫画页**，播放与阅读都指向来源方。
 
-本机预览：http://127.0.0.1:4321/ （开发端口，正式环境由 `deploy/nginx.conf` 反代）
+本机预览：http://127.0.0.1:4321/ （前端开发端口；API 在 4322，正式环境由 `deploy/nginx.conf` 反代）
 
 ## 功能
 
@@ -17,28 +17,34 @@
 
 ## 技术栈
 
-- 前端：原生 HTML/CSS/ES Module，无框架、无构建步骤，`dist/` 即产物；虚拟滚动与查询缓存自行实现。
-- 服务端：Node.js 24（`>=24`），原生 `http`，不依赖 Web 框架；`pg` 连接池、`sharp` 图片处理、`cheerio` 解析、`pinyin-pro` 拼音索引。
-- 数据库：PostgreSQL 16+，迁移脚本按版本顺序执行，当前版本 13。
+- 前端：原生 HTML/CSS/ES Module，无框架、无构建步骤，`frontend/` 即产物；虚拟滚动与查询缓存自行实现，API 地址由 `frontend/config.js` 统一配置。
+- 服务端：Node.js 24（`>=24`），原生 `http`，不依赖 Web 框架；`pg` 连接池、`sharp` 图片处理、`cheerio` 解析、`pinyin-pro` 拼音索引。`backend/` 只提供 `/api`、`/health` 与 `/catalog.json`，不提供静态文件。
+- 数据库：PostgreSQL 16+，迁移脚本按版本顺序执行，当前版本 17。
 - 存储：本地磁盘或 S3 兼容对象存储 + CDN；上传图片真实解码后转 WebP。
 
 ## 目录结构
 
 ```
-dist/                 映集应用本体，可整目录部署
-  server.js           HTTP 服务入口
+frontend/             静态前端，可直接由 nginx 或任意静态托管
   index.html          前台
   admin.html          管理后台
-  users.html          账号管理
+  users.html          账号管理入口
   app.js / admin.js   前台与后台逻辑
-  lib/                服务端模块（路由、数据库、缓存、鉴权、图片、阅读来源）
-  migrations/         001–008 数据库迁移
+  config.js           API 基地址与 apiFetch 封装
+  serve.mjs           本地静态服务与 /api 代理
+  static.mjs          静态文件、页面深链与安全头
   assets/             海报与封面素材（内容哈希命名）
+backend/              Node.js API 服务
+  server.js           HTTP 服务入口（只提供 API）
+  lib/                路由、数据库、缓存、鉴权、图片、阅读来源
+  migrations/         001–017 数据库迁移
+  package.json        后端依赖
 scripts/              开发库启动、数据导入、SQLite 迁移、基准脚本
 test/                 node:test 用例（数据库、目录、缓存、虚拟列表、阅读来源）
 deploy/               生产配置示例、systemd、Nginx、数据库业务权限
 docs/                 设计与验证文档
-frontend/             Next.js 版 Whale-Film（另一条产品线，冻结维护）
+frontend/prototype/   历史静态原型（只读对照）
+src/ prisma/          Next.js 产品线（另一条产品线，冻结维护）
 ```
 
 ## 快速开始
@@ -46,8 +52,8 @@ frontend/             Next.js 版 Whale-Film（另一条产品线，冻结维护
 前置：Node.js 24、PostgreSQL 16+（本机可用脚本自带的嵌入式实例）。
 
 ```powershell
-# 1. 安装依赖（依赖在 dist 内，含开发依赖）
-cd dist
+# 1. 安装后端依赖（依赖在 backend 内，含开发依赖）
+cd backend
 npm ci
 
 # 2. 启动本机开发数据库，生成 .local-postgres/app.env
@@ -55,19 +61,23 @@ cd ..
 node scripts/dev-postgres.mjs
 
 # 3. 建表与索引
-cd dist
+cd backend
 npm run db:migrate
 
-# 4. 启动
+# 4. 启动前后端（也可直接 .\启动预览.ps1 一次拉起）
 cd ..
-.\启动预览.ps1            # 或 cd dist && node --env-file=../.local-postgres/app.env server.js
+node --env-file=.local-postgres/app.env backend/server.js   # API :4322
+# 另开终端：
+$env:API_TARGET='http://127.0.0.1:4322'; node frontend/serve.mjs   # 前端 :4321
 ```
 
-macOS / Linux 等价步骤：把第 2、4 步换成 `node scripts/dev-postgres.mjs` 与
-`node --env-file=.local-postgres/app.env dist/server.js`。
+macOS / Linux 等价步骤：把第 2 步换成 `node scripts/dev-postgres.mjs`，第 4 步用
+`node --env-file=.local-postgres/app.env backend/server.js` 与
+`API_TARGET=http://127.0.0.1:4322 node frontend/serve.mjs`。
 
 说明：
 
+- 前端默认同源访问 `/api`，由 `frontend/serve.mjs` 开发代理或 nginx 生产反代转到后端；跨域部署时在页面设置 `<meta name="yingji-api-base">`，并在后端配置 `CORS_ORIGINS`。
 - 本机开发 PostgreSQL 只监听 `127.0.0.1:55432`，数据在 `.local-postgres/cluster-data`，连接串在已忽略提交的 `app.env`。Windows 通过英文临时目录联接数据以兼容系统编码，联接丢失时启动脚本会重建。
 - 全新空库首次启动必须提供 `BOOTSTRAP_ADMIN_PASSWORD`（12–72 位），默认用户名 `admin`，首次登录强制改密。
 - 漫画、小说按需加载来源内容；Any Reader 解析器无需下载 Chromium，安装配置已关闭自动下载。
@@ -78,13 +88,16 @@ macOS / Linux 等价步骤：把第 2、4 步换成 `node scripts/dev-postgres.m
 
 | 变量                                           | 说明                                         |
 | ---------------------------------------------- | -------------------------------------------- |
+| `PORT` / `HOST`                                | API 监听端口与地址，默认 `4322` / `0.0.0.0`  |
 | `DATABASE_URL`                                 | PostgreSQL 连接串，生产必填                  |
 | `SESSION_SECRET`                               | 会话签名密钥，至少 32 位随机字符，生产必填   |
 | `PUBLIC_ORIGIN`                                | 对外站点来源，生产必须为 HTTPS，用于同源校验 |
+| `CORS_ORIGINS`                                 | 跨域部署时的前端来源列表，逗号分隔；同源留空 |
+| `COOKIE_SAMESITE`                              | 跨站 HTTPS 部署设为 `none`，默认 `Lax`       |
 | `BOOTSTRAP_ADMIN_PASSWORD`                     | 仅空库初始化使用，不设默认密码               |
 | `ASSET_STORAGE` / `S3_*` / `PUBLIC_ASSET_BASE` | 对象存储与 CDN 配置，生产要求启用对象存储    |
 | `PG_TLS` / `PG_CA_FILE` / `PG_POOL_MAX`        | 数据库 TLS 与连接池                          |
-| `YINGJI_DATA_DIR` / `YINGJI_ASSETS_DIR`        | 本地数据与素材目录                           |
+| `YINGJI_DATA_DIR` / `YINGJI_ASSETS_DIR`        | 本地数据与素材目录；本地存储默认写入前端素材目录 |
 | `TRUST_PROXY`                                  | 反向代理信任范围，默认仅回环                 |
 
 ## 数据库与迁移
@@ -96,6 +109,7 @@ macOS / Linux 等价步骤：把第 2、4 步换成 `node scripts/dev-postgres.m
 | `004-quark.sql`                               | 保留为空迁移（网盘接入已下线）                                |
 | `005-reading.sql`、`006-split-media.sql`      | 阅读来源、作品映射、收藏进度；影视/漫画/小说三类作品分表     |
 | `008-drop-quark.sql`                          | 移除已下线的网盘凭证表                                        |
+| `009`–`017`                                   | 阅读历史、旧媒体表清理、漫画/小说货架与搜索缓存、章节总数与作品快照、目录/正文缓存 |
 
 配套脚本：
 
@@ -130,7 +144,13 @@ node --test test/reading-pepper-source.test.mjs
 
 ## 部署
 
-`deploy/` 提供生产配置示例、systemd 单元、Nginx HTTPS 与公开缓存配置、数据库业务权限脚本（`permissions.sql`）。上线顺序：迁移 → 权限收紧 → 启动服务 → 验证缓存与登录。漫画小说来源与换源说明见 [漫画小说接入](docs/漫画小说接入.md)。
+`deploy/` 提供生产配置示例、systemd 单元、Nginx HTTPS 与公开缓存配置、数据库业务权限脚本（`permissions.sql`）。前后端分离后有两个进程：
+
+- `yingji.service`：`backend/server.js`，API 监听 `127.0.0.1:4322`。
+- `yingji-web.service`：`frontend/serve.mjs`，静态站点监听 `127.0.0.1:4321`。
+- `deploy/nginx.conf`：静态与页面走 `4321`，`/api/`、`/health/`、`/catalog.json` 走 `4322`；公开 GET 接口保留边缘缓存。
+
+上线顺序：迁移 → 权限收紧 → 启动 API → 启动前端 → 验证缓存与登录。漫画小说来源与换源说明见 [漫画小说接入](docs/漫画小说接入.md)。
 
 ## 协作规范
 
@@ -142,6 +162,6 @@ git config core.hooksPath .githooks
 
 ## 上游与许可
 
-页面样式复用 [Abyss](https://github.com/AumGupta/abyss-jellyfin)，许可证保存在 `dist/vendor/abyss/LICENSE`；影片资料与图片来源链接保留在作品详情中。仓库许可见 [LICENSE](LICENSE)。
+页面样式复用 [Abyss](https://github.com/AumGupta/abyss-jellyfin)，许可证保存在 `frontend/vendor/abyss/LICENSE`；影片资料与图片来源链接保留在作品详情中。仓库许可见 [LICENSE](LICENSE)。
 
-Next.js 产品线（`frontend/`）的说明保留在 [README.zh-CN.md](README.zh-CN.md) 与 `docs/internal/`，该线冻结维护，仅接受安全与构建修复。
+Next.js 产品线（根层 `src/`、`prisma/` 与根 `package.json`）的说明保留在 [README.zh-CN.md](README.zh-CN.md) 与 `docs/internal/`，该线冻结维护，仅接受安全与构建修复。`frontend/prototype/` 是原静态站原型，只读对照。

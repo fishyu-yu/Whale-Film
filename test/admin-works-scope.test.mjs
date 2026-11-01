@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const adminHtml = readFileSync(new URL('../dist/admin.html', import.meta.url), 'utf8');
-const adminScript = readFileSync(new URL('../dist/admin.js', import.meta.url), 'utf8');
+const adminHtml = readFileSync(new URL('../frontend/admin.html', import.meta.url), 'utf8');
+const adminScript = readFileSync(new URL('../frontend/admin.js', import.meta.url), 'utf8');
 
 const tabStart = adminHtml.indexOf('<section id="tab-movies"');
 const tabEnd = adminHtml.indexOf('<section id="tab-comic-sources"');

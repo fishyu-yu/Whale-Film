@@ -324,9 +324,9 @@ The Apache-2.0 text is reproduced in docs/THIRD_PARTY_LICENSES.md.
 
 - 上游： https://github.com/xrn1997/dsh-novel
 - 固定提交：7bb2d428a271f2ae02572ac403c3d27ae5a0c062；作者：xrn1997；Apache-2.0。
-- 移植 src/engine/jsonpath.ts、errors.ts 到 dist/lib/vendor/dsh-jsonpath.mjs、dsh-errors.mjs。
+- 移植 src/engine/jsonpath.ts、errors.ts 到 backend/lib/vendor/dsh-jsonpath.mjs、dsh-errors.mjs。
 - 修改：移除 TypeScript 类型及调整 ESM 路径；不安装 DSH，不移植 JS 沙箱或抓取服务。
-- 完整原始许可：[dsh-novel-LICENSE](dist/lib/vendor/dsh-novel-LICENSE)。固定提交根目录未提供 NOTICE。
+- 完整原始许可：[dsh-novel-LICENSE](backend/lib/vendor/dsh-novel-LICENSE)。固定提交根目录未提供 NOTICE。
 
 ### Static application encoding — iconv-lite
 

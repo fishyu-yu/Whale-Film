@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readPageRoute,pageURL,detailURL,isPagePath,localAsset} from '../dist/page-router.js';
+import {readPageRoute,pageURL,detailURL,isPagePath,localAsset} from '../frontend/page-router.js';
 
 test('三频道及子列表有明确路径，解析与生成往返一致',()=>{
  for(const media of ['movie','comic','novel'])for(const view of ['discover','categories','history','favorites']){

@@ -1,9 +1,9 @@
 import {test,before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {pgFixture} from './pg-fixture.mjs';
-import {createDatabase} from '../dist/lib/postgres.mjs';
-import {applyMigrations} from '../dist/lib/migrations.mjs';
-import {queryMovies,filters,cached,movieDependency,clearPublicCache,touchCatalog} from '../dist/lib/catalog.mjs';
+import {createDatabase} from '../backend/lib/postgres.mjs';
+import {applyMigrations} from '../backend/lib/migrations.mjs';
+import {queryMovies,filters,cached,movieDependency,clearPublicCache,touchCatalog} from '../backend/lib/catalog.mjs';
 import {queryMovies as baseline} from '../docs/benchmarks/catalog-before-cache-2026-10-20.mjs';
 let fixture,db,peer;
 before(async()=>{

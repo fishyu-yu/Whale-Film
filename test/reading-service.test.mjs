@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { resolve, join, basename, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pgFixture } from './pg-fixture.mjs';
-import { alignChapter, identityKeys, normalize } from '../dist/lib/reading-identity.mjs';
+import { alignChapter, identityKeys, normalize } from '../backend/lib/reading-identity.mjs';
 
 /* 迁移 010 删除了 comics/novels：漫画与小说不再落库，作品目录和「自动换源合并同一作品」
    这两条链路没有库内作品可依托。相关用例保留原文，等改到虚拟作品路径后再启用，
@@ -99,7 +99,7 @@ test('reading routes keep works, sources and account state separate', { timeout:
   /* 小说作品不再建表：作品简历由阅读条目承载，权限用例仍需要一个存在的作品。 */
   await fixture.db.prepare("INSERT INTO reading_sources(id,name,kind,engine,enabled,config,created_at,updated_at) VALUES(?,?,?,?,?,?::jsonb,?,?)").run('fixture-novel','合约测试源','novel','legado',false,'{}',Date.now(),Date.now());
   await fixture.db.prepare("INSERT INTO reading_entries(id,work_id,source_id,external_id,title,author,summary,cover,external_url,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)").run('entry-novel-fixture','novel-fixture','fixture-novel','ext-novel','小说测试','测试作者','','assets/reading-cover.svg','',Date.now(),Date.now());
-  app = spawn(process.execPath, ['dist/server.js'], { cwd: projectRoot, env: fixture.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  app = spawn(process.execPath, ['backend/server.js'], { cwd: projectRoot, env: fixture.env, stdio: ['ignore', 'pipe', 'pipe'] });
   const port = await new Promise((resolve, reject) => {
     let stdout = '', stderr = '';
     const timer = setTimeout(() => reject(new Error('Reading test server startup timed out: ' + stderr.slice(-700))), 20000);

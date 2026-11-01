@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVeneraRuntime } from '../dist/lib/venera-runtime.mjs';
+import { createVeneraRuntime } from '../backend/lib/venera-runtime.mjs';
 
 let sequence = 0;
 async function fixture(explore, fields = '') {

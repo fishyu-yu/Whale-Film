@@ -31,7 +31,7 @@
 
 ## 当前静态应用的编码依赖
 
-- `iconv-lite@0.6.3`，MIT，作者 Alexander Shtuchkin，项目 https://github.com/ashtuchkin/iconv-lite 。从现有间接依赖登记为 `dist/package.json` 的直接依赖，锁定在 `dist/package-lock.json`。
+- `iconv-lite@0.6.3`，MIT，作者 Alexander Shtuchkin，项目 https://github.com/ashtuchkin/iconv-lite 。从现有间接依赖登记为 `backend/package.json` 的直接依赖，锁定在 `backend/package-lock.json`。
 - 用途：小说书源 POST 表单关键词的 GBK / GB2312 编码，以及公开网页的 UTF-8 / GBK / GB18030 / Big5 解码。直接使用 npm 包，未修改第三方源码；保留许可与版权声明，不要求提供项目源码，无商业使用限制。
 - 已核对安装包的 `LICENSE`（MIT）；继续采用现有 0.6.3 版本，没有在本轮做版本升级。许可证声明由 `node scripts/generate-notices.mjs --static-encoding` 从已安装包生成并追加，不重写历史产品线的依赖清单。
 
@@ -49,8 +49,8 @@
 ### 2026-10-30 · dsh-novel 定点移植
 
 - 来源： https://github.com/xrn1997/dsh-novel ，作者 xrn1997，固定提交 `7bb2d428a271f2ae02572ac403c3d27ae5a0c062`，Apache-2.0。
-- 仅移植 `src/engine/jsonpath.ts`、`errors.ts`，产物位于 `dist/lib/vendor/dsh-jsonpath.mjs`、`dsh-errors.mjs`；移除类型并调整 ESM 导入，文件头标明修改。
-- 原始许可随静态服务目录保存在 `dist/lib/vendor/dsh-novel-LICENSE`；该提交根目录无 NOTICE。未安装 npm 包或 DSH、未引入其宿主、JS 沙箱或服务层依赖。
+- 仅移植 `src/engine/jsonpath.ts`、`errors.ts`，产物位于 `backend/lib/vendor/dsh-jsonpath.mjs`、`dsh-errors.mjs`；移除类型并调整 ESM 导入，文件头标明修改。
+- 原始许可随静态服务目录保存在 `backend/lib/vendor/dsh-novel-LICENSE`；该提交根目录无 NOTICE。未安装 npm 包或 DSH、未引入其宿主、JS 沙箱或服务层依赖。
 - 维护风险：上游年轻、维护者集中；此处只承诺经过本地测试的声明式子集，不承诺完整 Legado 兼容。网络与调度由本项目单独实现，未复用上游 services。
 
 ## 开发依赖（不随生产镜像分发）

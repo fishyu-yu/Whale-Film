@@ -1,8 +1,8 @@
 // Run once against a private S3 bucket. Existing asset keys remain stable.
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import {createDatabase} from '../dist/lib/postgres.mjs';
-import {putAsset,validateImageStorage} from '../dist/lib/images.mjs';
+import {createDatabase} from '../backend/lib/postgres.mjs';
+import {putAsset,validateImageStorage} from '../backend/lib/images.mjs';
 if(process.env.ASSET_STORAGE!=='s3')throw new Error('Configure ASSET_STORAGE=s3 before uploading');
 validateImageStorage();const db=createDatabase();
 const types={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'};

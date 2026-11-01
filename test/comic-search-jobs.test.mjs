@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createComicSearchJobs } from '../dist/lib/comic-search-jobs.mjs';
+import { createComicSearchJobs } from '../backend/lib/comic-search-jobs.mjs';
 
 function deferred() {
   let resolve, reject;

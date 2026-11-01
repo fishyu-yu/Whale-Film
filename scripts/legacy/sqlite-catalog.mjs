@@ -1,7 +1,7 @@
 /* 有界片库查询；不依赖HTTP，便于后续替换为PostgreSQL存储实现。 */
 import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
-const {pinyin}=createRequire(new URL('../../dist/package.json',import.meta.url))('pinyin-pro');
+const {pinyin}=createRequire(new URL('../../backend/package.json',import.meta.url))('pinyin-pro');
 
 export class InputError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 export const normalize = s => String(s ?? '').normalize('NFKC').toLowerCase();

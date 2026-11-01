@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const script = readFileSync(new URL('../dist/admin.js', import.meta.url), 'utf8');
-const html = readFileSync(new URL('../dist/admin.html', import.meta.url), 'utf8');
+const script = readFileSync(new URL('../frontend/admin.js', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../frontend/admin.html', import.meta.url), 'utf8');
 const batchScript = script.slice(script.indexOf('let comicSourceList = []'), script.indexOf('function openComicSourceDialog()'));
 const source = { id: 'bad', name: '<img src=x onerror=alert(1)>', key: '<key>', enabled: true, ok: false, reason: '<script>错误</script>' };
 const report = (extra = {}) => ({ id: 'r1', pending: false, completed: 3, total: 3, unavailable: [source], results: [source], duplicates: [{ keep: { id: 'keep', name: '保留源', key: 'same' }, remove: [{ id: 'copy', name: '<副本>', key: 'same' }], reason: '<相同>' }], applied: { disabled: false, deduplicated: false }, ...extra });

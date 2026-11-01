@@ -23,7 +23,7 @@ const post = (path, body, token) => fetch(base + path, {
 
 before(async () => {
   fixture=await pgFixture({dataDir});
-  child = spawn(process.execPath, ['dist/server.js'], {
+  child = spawn(process.execPath, ['backend/server.js'], {
     cwd: projectRoot,
     env: fixture.env,
     stdio: ['ignore', 'pipe', 'pipe']
@@ -42,7 +42,7 @@ before(async () => {
   base = `http://127.0.0.1:${port}`;
   /* 等待端口就绪 */
   for (let i = 0; i < 50; i++) {
-    try { const r = await get('/'); if (r.ok) return; } catch {}
+    try { const r = await get('/health/live'); if (r.ok) return; } catch {}
     await new Promise(r => setTimeout(r, 100));
   }
   throw new Error('server not ready');
@@ -54,10 +54,8 @@ after(async () => {
   try { rmSync(dataDir, { recursive: true, force: true }); } catch {}
 });
 
-test('静态页与分页片库正常，全量接口默认关闭', async () => {
-  const home = await get('/');
-  assert.equal(home.status, 200);
-  assert.ok((await home.text()).includes('映集'));
+test('API 服务不提供静态页，分页片库正常，全量接口默认关闭', async () => {
+  assert.equal((await get('/')).status, 404);
   const catalog = await get('/catalog.json');
   assert.equal(catalog.status, 410);
   const paged = await get('/api/movies?pagination=cursor');
@@ -66,11 +64,10 @@ test('静态页与分页片库正常，全量接口默认关闭', async () => {
   assert.ok(Array.isArray(data.items));
 });
 
-test('敏感文件被静态服务封禁', async () => {
-  assert.equal((await get('/data/secret.key')).status, 403);
-  assert.equal((await get('/data/movie.db')).status, 403);
-  assert.equal((await get('/data/users.json.pre-sqlite.bak')).status, 403);
-  assert.equal((await get('/catalog.json.pre-sqlite.bak')).status, 403);
+test('非 API 路径不暴露静态文件', async () => {
+  for (const pathname of ['/data/secret.key', '/data/movie.db', '/data/users.json.pre-sqlite.bak', '/catalog.json.pre-sqlite.bak', '/lib/quark-client.mjs']) {
+    assert.equal((await get(pathname)).status, 404, pathname);
+  }
 });
 
 test('旧快照接口停用，未登录增量历史被拒绝',async()=>{
@@ -120,7 +117,7 @@ test('夸克后台接口拒绝未登录和普通用户，管理员可保存来�
   assert.equal(listing.sources[0].name, '后台夸克');
   assert.equal('credentials' in listing.sources[0], false);
   assert.equal((await get('/lib/quark-client.mjs')).status, 404);
-  assert.equal((await get('/data/quark.key')).status, 403);
+  assert.equal((await get('/data/quark.key')).status, 404);
 });
 
 test('搜索接口返回结构正确', async () => {

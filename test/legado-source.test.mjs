@@ -8,9 +8,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { importLegadoSource, validateLegadoRule, createLegadoAdapter, parseLegadoPage, checkedUrl } from '../dist/lib/legado-source.mjs';
-import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent } from '../dist/lib/reading-providers.mjs';
-import { createLegadoFetcher, fetchLegadoText, isPublicLegadoAddress, resolveLegadoAddress } from '../dist/lib/legado-net.mjs';
+import { importLegadoSource, validateLegadoRule, createLegadoAdapter, parseLegadoPage, checkedUrl } from '../backend/lib/legado-source.mjs';
+import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent } from '../backend/lib/reading-providers.mjs';
+import { createLegadoFetcher, fetchLegadoText, isPublicLegadoAddress, resolveLegadoAddress } from '../backend/lib/legado-net.mjs';
 
 const base = 'https://fixture.example';
 const rule = {

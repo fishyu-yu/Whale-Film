@@ -38,6 +38,14 @@ These rules apply to Claude Code and any other agent working in this repository.
 - Do not edit `src/generated/*` (Prisma output) or existing migrations; create a new migration with `npm run db:migrate -- --name <change>`.
 - UI text is Simplified Chinese; code, comments and commit messages are English.
 
+## 映集静态应用（frontend/ + backend/）
+
+- `frontend/` 是静态前端，无构建步骤；`backend/` 只提供 `/api`、`/health`、`/catalog.json`，不要把静态文件服务加回后端。
+- 前端请求统一走 `frontend/config.js` 的 `apiFetch`；不要在业务代码里硬编码后端域名。
+- 本地开发：`node backend/server.js`（默认 4322）+ `node frontend/serve.mjs`（默认 4321，代理 `/api`）；生产由 nginx 分流，见 `deploy/nginx.conf`。
+- 图片素材在 `frontend/assets/`；后端本地存储通过 `YINGJI_ASSETS_DIR` 写入，生产默认 S3。
+- 静态应用测试：`node --test test/*.test.mjs`（数据库用例需要 `TEST_DATABASE_URL`）。
+
 ## Documentation
 
 - **Mandatory change log (owner requirement, 2026-10-29).** In every session, read `Develop.md` before changing this project and append every actual change to its ongoing log before finishing. Cover features, UI, fixes, refactors, performance, data/migrations, dependencies, configuration, scripts, deployment, tests and documentation. Each entry must include the date, actual changes, affected files, verification performed or explicitly not performed, unresolved risks and commit status. Record partial work and cancellations accurately; never claim unrun tests passed. Keep historical records, exclude secrets, and do not substitute chat replies, Git messages or memory notes for `Develop.md`. This rule applies to the current static application and all historical/experimental product lines in this repository.
@@ -56,6 +64,8 @@ npm run format:check && npm run lint && npm run typecheck && npm test && git dif
 ```
 
 Also `node scripts/check-docs.mjs` when Markdown changed.
+
+For the static application (`frontend/` + `backend/`), run `node --check` on changed JS files, `node --test test/*.test.mjs` (database cases need `TEST_DATABASE_URL`), and `git diff --check`.
 
 Run `npm run test:e2e` for changes to auth, playback, admin or catalog pages (needs a seeded database and a running server).
 

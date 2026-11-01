@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { createComicSourceChecks, findComicSourceDuplicates, probeComicSource } from '../dist/lib/comic-source-checks.mjs';
+import { createComicSourceChecks, findComicSourceDuplicates, probeComicSource } from '../backend/lib/comic-source-checks.mjs';
 
 const source = (id, extra = {}) => ({ id, name: id, key: id, version: '1', enabled: true, script: `脚本-${id}`, updatedAt: 1, ...extra });
 const valid = { comics: [{ id: 'work-1', title: '测试作品' }] };
@@ -241,7 +241,7 @@ test('apply将检测签名传入保存回调，保存时并发变化返回409且
 });
 
 async function persistenceHarness(initial, fs) {
-  const code = await readFile(new URL('../dist/lib/comic-sources.mjs', import.meta.url), 'utf8');
+  const code = await readFile(new URL('../backend/lib/comic-sources.mjs', import.meta.url), 'utf8');
   const persist = code.slice(code.indexOf('function persist('), code.indexOf('\nconst publicSource'));
   const context = vm.createContext({ initial: structuredClone(initial), fs, hash: value => crypto.createHash('sha256').update(value).digest('hex'), console: { error() {} } });
   vm.runInContext(`let cache = initial; let writeQueue = Promise.resolve();
@@ -309,8 +309,8 @@ test('任务TTL和容量有界，过期与未知任务404', async () => {
 
 async function adminRouteHarness(operations = {}) {
   const [reading, api] = await Promise.all([
-    readFile(new URL('../dist/lib/reading-routes.mjs', import.meta.url), 'utf8'),
-    readFile(new URL('../dist/lib/api.mjs', import.meta.url), 'utf8'),
+    readFile(new URL('../backend/lib/reading-routes.mjs', import.meta.url), 'utf8'),
+    readFile(new URL('../backend/lib/api.mjs', import.meta.url), 'utf8'),
   ]);
   const events = [];
   const context = vm.createContext({
@@ -515,7 +515,7 @@ test('选中动作保存失败不改变报告状态，可原子重试', async ()
 });
 
 async function toggleHarness(initial, storageOptions = {}) {
-  const code = await readFile(new URL('../dist/lib/comic-sources.mjs', import.meta.url), 'utf8');
+  const code = await readFile(new URL('../backend/lib/comic-sources.mjs', import.meta.url), 'utf8');
   let items = structuredClone(initial), saves = 0;
   const context = vm.createContext({
     readFile: async () => items,

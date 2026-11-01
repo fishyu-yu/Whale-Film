@@ -1703,3 +1703,43 @@
   3. 未做压力测试、未做 390px 手机视口验收、未跑全量测试；未验证服务器重启后的自启（三项服务均已 enable）。
   4. 生产服务器上的 nginx/systemd 配置不在仓库内，后续修改需同时更新本文档。
 - 提交状态：`dist/lib/images.mjs`、`deploy/app.env.example` 与本文档改动未提交、未推送、未 `git add`。
+
+### 2026-11-01 · 前后端分离：frontend/ + backend/，beta 分支推送
+
+- 用户要求：原话「做前后端分离，然后建立新的 beta分支 随后推送GitHub」。
+- 拆分前状态：`dist/` 同时包含静态前端（index.html/app.js/css/assets/vendor）与 Node 服务端（server.js/lib/migrations），`server.js` 既提供 `/api` 又用 `lib/static.mjs` 提供静态文件；前端 fetch 直接写 `/api/...`，部署只能整目录反代。
+- 实际更改（目录）：
+  1. 前端迁入 `frontend/`：`index.html`、`admin.html`、`users.html`、`app.js`、`admin.js`、`users.js`、`auth-ui.js`、`drag-scroll.js`、`media-wheel.js`、`page-router.js`、`query-cache.js`、`reading.js`、`user-wheel.js`、`virtual-grid.js`、6 个 CSS、`favicon.svg`、`assets/`、`vendor/`；`dist/lib/static.mjs` 移到 `frontend/static.mjs`；原 `frontend/README.md` 移到 `frontend/prototype/README.md`，历史原型保持只读。
+  2. 后端迁入 `backend/`：`server.js`、`migrate.mjs`、`smoke-check.cjs`、`lib/`、`migrations/`、`package.json`、`package-lock.json`；本地 `data/` 与 `node_modules/` 一并迁移（未入库）。`dist/` 目录已清空。
+  3. 70 个由 `scripts/localize-movies-zh.mjs` 生成、且被 `movies.poster` 引用的 WebP 海报随本次提交入库（逐一核对数据库引用）。
+- 实际更改（前端）：
+  1. 新增 `frontend/config.js`：读取 `window.YINGJI_API_BASE` 或 `<meta name="yingji-api-base">`，提供 `apiURL()`/`apiFetch()`；跨域时自动带 `credentials:'include'`。`index.html`、`admin.html` 在模块脚本前加载它。
+  2. `app.js` 的 `request()`、`admin.js` 的 `api/apiDelete/uploadImage`、`auth-ui.js` 的 5 处 `fetch`、`users.js` 的 `api()` 全部改为 `apiFetch`；阅读器继续复用 `request`，未改调用契约。
+  3. 新增 `frontend/serve.mjs`：静态文件 + `/api`、`/health`、`/catalog.json` 反向代理，默认 4321，`API_TARGET` 指向后端；代理保留 `Set-Cookie`、透传 `X-Real-IP`，超时 35 秒。
+  4. `frontend/static.mjs` 的站点根改为 `frontend/`，CSP 与安全头从 `server.js` 移到这里；保留页面深链白名单、gzip/ETag 与敏感文件封禁；`/vendor/hls.light.min.js` 仍可访问，但页面已移除未使用的 HLS `<script>`。
+- 实际更改（后端）：
+  1. `backend/server.js` 改为纯 API：移除 `serveStatic`，非 `/api`、`/health`、`/catalog.json` 路径统一返回 404 JSON；默认端口 4322。
+  2. 新增可选跨域支持：`CORS_ORIGINS` 逗号分隔白名单，允许的来源返回 `Access-Control-Allow-Origin`/`Allow-Credentials`/`Vary: Origin`，`OPTIONS` 预检返回 204；非 GET 的 Origin 校验与 `Sec-Fetch-Site: cross-site` 校验接受白名单来源。
+  3. `backend/lib/auth.mjs` 支持 `COOKIE_SAMESITE`（默认 Lax，`none` 时自动加 `Secure`）；`backend/lib/images.mjs` 本地存储默认写入 `frontend/assets`（生产 S3 或显式 `YINGJI_ASSETS_DIR`）；`backend/lib/db.mjs` 删除未使用的 `assetsDir` 导出；`backend/smoke-check.cjs` 默认探测 4322。
+- 实际更改（部署与本地启动）：
+  1. `deploy/nginx.conf`：`/` 转 4321 前端，`/api/`、`/api/auth/`、公开 GET、`/health/`、`/catalog.json` 转 4322 后端；保留公开接口边缘缓存与限流。
+  2. `deploy/yingji.service` 改为 `backend/server.js`（4322）；新增 `deploy/yingji-web.service`（`frontend/serve.mjs`，4321）与 `deploy/web.env.example`；`deploy/app.env.example` 的 `PORT` 改为 4322，补充 `CORS_ORIGINS`、`COOKIE_SAMESITE`、`YINGJI_ASSETS_DIR` 说明。
+  3. `启动预览.ps1` 改为同时拉起 API 与前端，检查 `/health/live` 与首页 `/app.js?v=`；本机忽略的 `preview-start.mjs`、`preview-daemon.mjs`、`yingji-run.mjs` 同步改为双进程守护。
+- 实际更改（测试、脚本与文档）：
+  1. 38 个测试与 15 个脚本的 `../dist/` 引用按前端/后端分类改为 `../frontend/`、`../backend/`；`test/page-static-routes.test.mjs` 直接测 `frontend/static.mjs`；`test/server.test.mjs` 的启动探针改为 `/health/live`，静态页断言改为「API 服务不提供静态页」。
+  2. `.gitignore`、`.prettierignore`、`.githooks/pre-commit` 的路径改为 `frontend/`、`backend/`；README、CONTRIBUTING、AGENTS、docs/DEPENDENCIES、docs/postgres-migration、docs/漫画小说接入、docs/internal/deployment/production（新增第 0 节双进程拓扑）同步更新；历史审计文档加注「dist 路径已迁移」。
+  3. `THIRD_PARTY_NOTICES.md` 的 dsh-novel 许可链接与生成脚本路径改为 `backend/lib/vendor/`。
+- 验证：
+  - `node --check` 遍历 `frontend/`、`backend/` 全部手写 JS/MJS/CJS（排除 vendor/node_modules/prototype）通过。
+  - 本机启动：PostgreSQL 55432、后端 4322、前端 4321。`/health/live` 200；`/` 200；`/movie/history` 200；`/movie/app.js` 404；`/config.js` 200；`/api/movies?pagination=cursor&pageSize=1` 经前端代理返回真实片库数据。
+  - 认证链路：经前端代理注册临时用户 → `/api/auth/me` 200 → 登出 → 再查 401；Cookie 由代理正确转发。临时用户已从开发库删除。
+  - CORS：`Origin: http://127.0.0.1:4321` 的 `OPTIONS /api/auth/login` 返回 204 且带 `Access-Control-Allow-Origin/Credentials`；`Origin: http://evil.example` 不返回 ACAO。
+  - 浏览器（内置 Browser，1440 宽）：首页轮播、货架、海报、导航正常；控制台仅有未登录 `/api/auth/me` 的预期 401，无 JS 异常。
+  - 测试：前端/静态 164/164 通过；核心 DB（server/postgres/catalog/migration）19/19 通过；阅读/缓存 29 通过 8 跳过；其余源与目录测试 132 通过 3 失败（`reading-pepper-source`、`reading-public-sources`、`reading-sfacg-source` 引用已删除的旧模块，属此前登记的旧问题）；`server.test.mjs` 9/10，唯一失败为已下线的夸克后台接口仍期待 200（旧问题）。
+- 未执行/风险：
+  1. 双进程 + nginx 的生产拓扑尚未在真实服务器上执行；systemd 单元与 nginx 配置只做了静态核对。
+  2. 跨站部署（前端与 API 不同站点）未在浏览器实测；`COOKIE_SAMESITE=none` 必须配合 HTTPS，`frontend/static.mjs` 的 CSP `connect-src 'self'` 也需按跨域 API 调整。
+  3. 本地存储模式默认写 `frontend/assets`，是开发便利；生产应使用 S3 或显式 `YINGJI_ASSETS_DIR`，多实例共享图片仍需对象存储。
+  4. 未跑全量测试（并发共用测试库会互相干扰）；未做 390px 手机视口验收；未验证 `nginx -t` 与 `systemd-analyze`。
+  5. 历史文档与 `docs/性能复核与改造方案-2026-10-20.md` 保留旧 `dist/` 路径，仅加注说明；`frontend/prototype/` 内的 `dist/` 指原型自身产物，未改。
+- 提交状态：待提交为 `refactor(web): split static frontend and Node API backend`；此前未提交的小说界面/缓存/书源改动已先提交为 `1443ffd`。随后创建本地 `beta` 分支并推送到 `origin/beta`（`origin/beta` 是当前 HEAD 的祖先，属于快进推送）。

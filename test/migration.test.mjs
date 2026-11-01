@@ -8,7 +8,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {pgFixture} from './pg-fixture.mjs';
 import {migrateSQLite} from '../scripts/migrate-sqlite.mjs';
-const require=createRequire(new URL('../dist/package.json',import.meta.url)),SQLite=require('better-sqlite3'),exec=promisify(execFile);
+const require=createRequire(new URL('../backend/package.json',import.meta.url)),SQLite=require('better-sqlite3'),exec=promisify(execFile);
 const schema=fs.readFileSync(new URL('../scripts/legacy/sqlite-db-source.txt',import.meta.url),'utf8').match(/db\.exec\(`([\s\S]*?)`\);/)[1];
 test('SQLite导入与PostgreSQL回滚导出保留资料、密码版本和删除状态',async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'yingji-migration-test-')),source=path.join(dir,'source.db'),target=path.join(dir,'rollback.db');let fixture;

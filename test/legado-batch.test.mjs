@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
-import { prepareLegadoImport } from '../dist/lib/legado-import.mjs';
-import { createLegadoAdapter, importLegadoSource, legadoRequest, parseLegadoPage, validateLegadoRule } from '../dist/lib/legado-source.mjs';
-import { createLegadoFetcher, resolveLegadoAddress } from '../dist/lib/legado-net.mjs';
-import { fetchSourceImage } from '../dist/lib/reading-providers.mjs';
-import { compileRule, parseRequestOptions } from '../dist/lib/legado-declarative.mjs';
+import { prepareLegadoImport } from '../backend/lib/legado-import.mjs';
+import { createLegadoAdapter, importLegadoSource, legadoRequest, parseLegadoPage, validateLegadoRule } from '../backend/lib/legado-source.mjs';
+import { createLegadoFetcher, resolveLegadoAddress } from '../backend/lib/legado-net.mjs';
+import { fetchSourceImage } from '../backend/lib/reading-providers.mjs';
+import { compileRule, parseRequestOptions } from '../backend/lib/legado-declarative.mjs';
 
 const base = 'https://public.example';
 const rule = {

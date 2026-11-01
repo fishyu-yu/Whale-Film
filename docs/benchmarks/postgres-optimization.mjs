@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {performance} from 'node:perf_hooks';
 import {pgFixture} from '../../test/pg-fixture.mjs';
-import {movieRecord} from '../../dist/lib/movie-codec.mjs';
+import {movieRecord} from '../../backend/lib/movie-codec.mjs';
 import {queryMovies as baseline,cached as baselineCached} from './catalog-before-cache-2026-10-20.mjs';
 const count=Number(process.argv[2]||1000000),out=process.argv[3]||'docs/benchmarks/postgres-optimization-1m.json';
 if(![100000,1000000].includes(count))throw Error('Use 100000 or 1000000');
@@ -36,9 +36,9 @@ try{
  }
  await measure('baseline',baseline);
  // The next phase imports the final implementation and applies only additive migrations.
- const {applyMigrations}=await import('../../dist/lib/migrations.mjs');
+ const {applyMigrations}=await import('../../backend/lib/migrations.mjs');
  await applyMigrations(fixture.db,{indexes:false});
- const {queryMovies,cached,clearPublicCache}=await import('../../dist/lib/catalog.mjs');
+ const {queryMovies,cached,clearPublicCache}=await import('../../backend/lib/catalog.mjs');
  await measure('optimized-routing-before-index',queryMovies);
  const indexStart=performance.now();await applyMigrations(fixture.db);summary.indexBuildMs=Math.round(performance.now()-indexStart);
  await fixture.db.exec('ANALYZE movies');await measure('optimized-with-index',queryMovies);

@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 import {performance} from 'node:perf_hooks';
 import {pgFixture} from '../../test/pg-fixture.mjs';
-import {movieRecord} from '../../dist/lib/movie-codec.mjs';
-import {queryMovies} from '../../dist/lib/catalog.mjs';
+import {movieRecord} from '../../backend/lib/movie-codec.mjs';
+import {queryMovies} from '../../backend/lib/catalog.mjs';
 const count=Number(process.argv[2]||100000),out=process.argv[3];
 if(![100000,1000000].includes(count))throw new Error('Use 100000 or 1000000');
 const fixture=await pgFixture();

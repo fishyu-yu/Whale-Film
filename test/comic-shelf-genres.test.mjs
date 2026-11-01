@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clusterShelfGenres, normalizeGenreName, comicGenreMatchKey, planSourceTasks, weekBuildAnchor, nextWeekBuild } from '../dist/lib/comic-shelf-genres.mjs';
+import { clusterShelfGenres, normalizeGenreName, comicGenreMatchKey, planSourceTasks, weekBuildAnchor, nextWeekBuild } from '../backend/lib/comic-shelf-genres.mjs';
 
 test('繁体题材名归一后再聚类，避免同义题材拆成两个货架', () => {
   assert.equal(normalizeGenreName('愛情'), '爱情');

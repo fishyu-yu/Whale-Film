@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {createDatabase} from '../dist/lib/postgres.mjs';
-const require=createRequire(new URL('../dist/package.json',import.meta.url)),SQLite=require('better-sqlite3');
+import {createDatabase} from '../backend/lib/postgres.mjs';
+const require=createRequire(new URL('../backend/package.json',import.meta.url)),SQLite=require('better-sqlite3');
 const target=process.argv[2];if(!target||fs.existsSync(target))throw new Error('Specify a new SQLite output filename');
 if(process.env.POSTGRES_WRITES_STOPPED!=='1')throw new Error('Stop all PostgreSQL writers, then set POSTGRES_WRITES_STOPPED=1');
 const db=createDatabase(),sqlite=new SQLite(target);

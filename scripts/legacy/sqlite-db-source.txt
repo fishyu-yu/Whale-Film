@@ -8,7 +8,7 @@ import { setupCatalog, indexMovie } from './catalog.mjs';
 
 /* dist 为站点根（lib 的上一级） */
 export const root = path.resolve(import.meta.dirname, '..');
-/* 数据目录可用环境变量隔离（测试用），默认 dist/data */
+/* 数据目录可用环境变量隔离（测试用），默认 backend/data */
 export const dataDir = process.env.YINGJI_DATA_DIR ? path.resolve(process.env.YINGJI_DATA_DIR) : path.join(root, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
 

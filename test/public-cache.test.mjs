@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cached,clearPublicCache,movieDependency} from '../dist/lib/public-cache.mjs';
+import {cached,clearPublicCache,movieDependency} from '../backend/lib/public-cache.mjs';
 
 const profile=(id='a',overrides={})=>({id,visible:true,channel:'movie',genres:['科幻'],countries:['美国'],language:'英语',year:2020,...overrides});
 function fixture(t){

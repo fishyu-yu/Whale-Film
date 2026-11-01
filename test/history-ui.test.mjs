@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 
-const reading = await fs.readFile(new URL('../dist/reading.js', import.meta.url), 'utf8');
-const app = await fs.readFile(new URL('../dist/app.js', import.meta.url), 'utf8');
+const reading = await fs.readFile(new URL('../frontend/reading.js', import.meta.url), 'utf8');
+const app = await fs.readFile(new URL('../frontend/app.js', import.meta.url), 'utf8');
 test('saved visits refresh personal lists without interrupting another channel or catalog', () => {
   const source=app.slice(app.indexOf('function refreshPersonalHistory('),app.indexOf('function watchedMap('));
   const context=vm.createContext({routeReady:true,state:{media:'comic',view:'history'},calls:0,isComicHome:()=>false});
@@ -61,7 +61,7 @@ test('历史卡片在海报底部显示章节进度条与章数标签', async ()
   const partial = ui.card({...work, readingState:{chapterId:'c5', chapterIndex:4, historyAt:100, updatedAt:100}}, 0, true);
   assert.match(partial,/已看 5 章/);
   assert.match(partial,/style="width:100%"/);
-  const css = await fs.readFile(new URL('../dist/reading.css', import.meta.url), 'utf8');
+  const css = await fs.readFile(new URL('../frontend/reading.css', import.meta.url), 'utf8');
   /* 2026-11-01：进度条改成贴海报底边的一条细彩条（用户给的参考样式），不再带文字标签。 */
   assert.match(css,/\.reading-progress\{position:absolute;left:0;right:0;bottom:0;height:4px/);
   assert.match(css,/\.reading-progress-fill\{display:block;height:100%/);
@@ -77,7 +77,7 @@ test('阅读卡片不再显示作者与频道 meta 行（2026-10-31 用户要求
   assert.doesNotMatch(card, /movie-meta|comic-card-meta|很长的作者/);
   assert.doesNotMatch(card, /<script>/);
   assert.doesNotMatch(ui.card({...work, channel:'novel', author}), /movie-meta/);
-  const css = await fs.readFile(new URL('../dist/media.css', import.meta.url), 'utf8');
+  const css = await fs.readFile(new URL('../frontend/media.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /comic-card-meta/);
 });
 
@@ -165,7 +165,7 @@ test('影视历史位于主视觉后分类前，空态及查看全部不依赖�
   await context.loadHistoryCards();context.renderShelves();
   assert.ok(host.innerHTML.indexOf('<h2 id="shelf-page-0-title">历史记录')<host.innerHTML.indexOf('<h2 id="shelf-page-1-title">电影'));
   assert.ok(host.innerHTML.indexOf('<article>recent')<host.innerHTML.indexOf('<article>old'));
-  const html=await fs.readFile(new URL('../dist/index.html',import.meta.url),'utf8');
+  const html=await fs.readFile(new URL('../frontend/index.html',import.meta.url),'utf8');
   assert.ok(html.indexOf('id="spotlight"')<html.indexOf('id="home-shelves"'));
   assert.match(html,/<footer[^>]*>/);
   assert.match(app,/data-remove=/);

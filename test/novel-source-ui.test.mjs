@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const adminScript = readFileSync(new URL('../dist/admin.js', import.meta.url), 'utf8');
-const adminHtml = readFileSync(new URL('../dist/admin.html', import.meta.url), 'utf8');
-const appScript = readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8');
-const indexHtml = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
-const routes = readFileSync(new URL('../dist/lib/reading-routes.mjs', import.meta.url), 'utf8');
+const adminScript = readFileSync(new URL('../frontend/admin.js', import.meta.url), 'utf8');
+const adminHtml = readFileSync(new URL('../frontend/admin.html', import.meta.url), 'utf8');
+const appScript = readFileSync(new URL('../frontend/app.js', import.meta.url), 'utf8');
+const indexHtml = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
+const routes = readFileSync(new URL('../backend/lib/reading-routes.mjs', import.meta.url), 'utf8');
 
 const start = adminScript.indexOf('/* ---------- 小说源（Legado JSON，写入数据库） ---------- */');
 const end = adminScript.indexOf('/* 批量检测只读');

@@ -3,7 +3,7 @@ import {createRequire} from 'node:module';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
 import {setupCatalog,queryMovies} from '../../scripts/legacy/sqlite-catalog.mjs';
-const require=createRequire(new URL('../../dist/package.json',import.meta.url));
+const require=createRequire(new URL('../../backend/package.json',import.meta.url));
 const Database=require('better-sqlite3');
 const db=new Database(':memory:');
 db.exec(readFileSync(new URL('../../scripts/legacy/sqlite-db-source.txt',import.meta.url),'utf8').match(/db\.exec\(`([\s\S]*?)`\);/)[1]);

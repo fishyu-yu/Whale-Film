@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { createComicBrowsePages } from '../dist/lib/comic-browse-pages.mjs';
+import { createComicBrowsePages } from '../backend/lib/comic-browse-pages.mjs';
 
 const comics = (prefix, count, start = 0) => Array.from({ length: count }, (_, i) => ({ id: prefix + (start + i) }));
 function fixture(pages, options = {}) {
@@ -251,8 +251,8 @@ test('字节与页数容量有界且不静默截断', async () => {
 });
 
 test('生产接线只在browse分支传参数和状态码，persist使分页失效', async () => {
-  const source = await readFile(new URL('../dist/lib/comic-sources.mjs', import.meta.url), 'utf8');
-  const routes = await readFile(new URL('../dist/lib/reading-routes.mjs', import.meta.url), 'utf8');
+  const source = await readFile(new URL('../backend/lib/comic-sources.mjs', import.meta.url), 'utf8');
+  const routes = await readFile(new URL('../backend/lib/reading-routes.mjs', import.meta.url), 'utf8');
   assert.match(source, /cache = list;\s+browsePages\.clear\(\)/);
   assert.match(source, /runtime\.explore\(options\)/);
   const branch = routes.split("pathname === '/api/comic/browse'")[1].split('/* ---- 目录')[0];

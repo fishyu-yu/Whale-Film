@@ -13,7 +13,7 @@ test('货架批次切换：新批次立即生效、缺失的源×题材沿用旧
   const fixture = await pgFixture({ dataDir });
   t.after(async () => { await fixture.close(); rmSync(dataDir, { recursive: true, force: true }); });
   process.env.DATABASE_URL = fixture.url;
-  const shelves = await import('../dist/lib/comic-shelves.mjs');
+  const shelves = await import('../backend/lib/comic-shelves.mjs');
 
   const now = Date.now();
   const work = (id, sourceId = 'src-a', sourceName = '源A') => ({

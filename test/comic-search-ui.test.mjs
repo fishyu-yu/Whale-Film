@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 
-const app = await fs.readFile(new URL('../dist/app.js', import.meta.url), 'utf8');
+const app = await fs.readFile(new URL('../frontend/app.js', import.meta.url), 'utf8');
 const code = app.slice(app.indexOf('let comicSources=null'), app.indexOf('function render(){'));
 function setup(responses, { observer = true, filters = false } = {}) {
   let clock = 1000000;
@@ -531,7 +531,7 @@ test('联合筛选的能力限制按说明展示，不伪装成源故障', async
 });
 
 test('详情异步补全会刷新题材标签并安全转义', async () => {
-  const reading=await fs.readFile(new URL('../dist/reading.js',import.meta.url),'utf8');
+  const reading=await fs.readFile(new URL('../frontend/reading.js',import.meta.url),'utf8');
   const tags={innerHTML:''};
   const context=vm.createContext({document:{getElementById:()=>null,querySelector:selector=>selector==='.reading-tags'?tags:null},esc:value=>String(value).replaceAll('<','&lt;').replaceAll('>','&gt;'),safeImage:()=>'',descriptionOf:()=>''});
   vm.runInContext(reading.slice(reading.indexOf('  function updateDetailMetadata(work)'),reading.indexOf('  function updateDetailState()'))+';updateDetailMetadata({title:"作品",year:0,genres:["冒险","<科幻>"]})',context);
@@ -594,7 +594,7 @@ test('旧关键词迟到响应不能覆盖新搜索结果', async () => {
 
 test('移除旧hero代码与样式，保留普通卡片及骨架尺寸', async () => {
   assert.doesNotMatch(code, /paintComicHero|comicHeroCache/);
-  const css = await fs.readFile(new URL('../dist/media.css', import.meta.url), 'utf8');
+  const css = await fs.readFile(new URL('../frontend/media.css', import.meta.url), 'utf8');
   assert.match(css, /\.comic-result-grid \.movie-card,\.comic-result-grid \.comic-loading-card\{width:100%;min-width:0\}/);
   assert.match(css, /\.comic-result-grid \.poster-link,\.comic-loading-card>div\{width:100%;aspect-ratio:2\/3\}/);
   assert.doesNotMatch(css, /comic-featured|comic-spotlight/);
@@ -610,7 +610,7 @@ test('阅读详情点击直出：乐观挂载、悬停预取与直接打开（�
   assert.doesNotMatch(app, /viewTransitionName/);
   assert.match(app, /document\.addEventListener\('pointerover'/);
   assert.match(app, /if\(work\)readingUI\.prefetchWork\(work\.id\)/);
-  const reading=await fs.readFile(new URL('../dist/reading.js', import.meta.url), 'utf8');
+  const reading=await fs.readFile(new URL('../frontend/reading.js', import.meta.url), 'utf8');
   /* 预取改为共享 Promise：详情壳与来源列表等同一个请求，避免重复拉取打断自动选源。 */
   assert.match(reading, /function prefetchWork\(id\)/);
   assert.match(reading, /entry\.ready = Promise\.all\(\[/);
@@ -623,6 +623,6 @@ test('阅读详情点击直出：乐观挂载、悬停预取与直接打开（�
   assert.match(reading, /reading-preview-inline/);
   assert.match(reading, /detail-reader-toolbar/);
   assert.match(reading, /if \(detail\.inline\) \{\n      \/\* 漫画详情内嵌阅读/);
-  const readingCss=await fs.readFile(new URL('../dist/reading.css', import.meta.url), 'utf8');
+  const readingCss=await fs.readFile(new URL('../frontend/reading.css', import.meta.url), 'utf8');
   assert.match(readingCss, /\.reading-detail-cover img\{view-transition-name:none\}/);
 });

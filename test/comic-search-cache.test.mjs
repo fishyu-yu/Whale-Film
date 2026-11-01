@@ -12,7 +12,7 @@ test('搜索缓存按查询存作品顺序，读回不改序，过期失效', { 
   const fixture = await pgFixture({ dataDir });
   t.after(async () => { await fixture.close(); rmSync(dataDir, { recursive: true, force: true }); });
   process.env.DATABASE_URL = fixture.url;
-  const cache = await import('../dist/lib/comic-search-cache.mjs');
+  const cache = await import('../backend/lib/comic-search-cache.mjs');
 
   const work = id => ({ id, title: '作品' + id, channel: 'comic', type: 'comic', poster: 'assets/reading-cover.svg', sourceId: 'src-a', sourceName: '源A' });
   const records = ['b', 'a', 'c'].map(id => ({

@@ -9,7 +9,7 @@ import { cpus, totalmem } from 'node:os';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
-const require = createRequire(resolve(root, 'dist/package.json'));
+const require = createRequire(resolve(root, 'backend/package.json'));
 const Database = require('better-sqlite3');
 const source = readFileSync(resolve(root, 'scripts/legacy/sqlite-db-source.txt'), 'utf8');
 const ddl = source.match(/db\.exec\(`([\s\S]*?)`\);/)?.[1];

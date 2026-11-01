@@ -19,6 +19,7 @@ src/styles/site/cinema.css
 frontend/prototype
 prisma/whale-catalog.json
 
-# 映集（dist/）是可整目录部署的交付产物，含 1.6k 个素材与手写 JS/CSS，
-# 不参与 Next.js 线的格式化检查；修改该目录时保持文件原有风格。
-dist
+# 映集静态前端与 API 服务是手写交付代码，含 1.6k 个素材，
+# 不参与 Next.js 线的格式化检查；修改时保持文件原有风格。
+frontend
+backend

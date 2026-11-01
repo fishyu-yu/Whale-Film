@@ -6,7 +6,7 @@
    - 幂等：重复执行时按 id 覆盖，并可先清理旧导入（--reset）。 */
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, writeMovie } from '../dist/lib/db.mjs';
+import { db, writeMovie } from '../backend/lib/db.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const assetsDir = path.join(root, 'dist', 'assets');

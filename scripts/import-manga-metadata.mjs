@@ -4,7 +4,7 @@
    幂等：按 id 覆盖；新条目数量由 catalog 内容决定。 */
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, writeMovie, rowToMovie } from '../dist/lib/db.mjs';
+import { db, writeMovie, rowToMovie } from '../backend/lib/db.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 /* 确保 rowToMovie 不会把 poster 改写成带基址的 URL（写回需保持相对路径） */

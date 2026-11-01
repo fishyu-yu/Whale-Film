@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
-import {createDatabase} from '../dist/lib/postgres.mjs';
-import {applyMigrations} from '../dist/lib/migrations.mjs';
+import {createDatabase} from '../backend/lib/postgres.mjs';
+import {applyMigrations} from '../backend/lib/migrations.mjs';
 import {migrateSQLite} from '../scripts/migrate-sqlite.mjs';
 export async function pgFixture({dataDir,source}={}){
  const connectionString=process.env.TEST_DATABASE_URL||process.env.DATABASE_URL;

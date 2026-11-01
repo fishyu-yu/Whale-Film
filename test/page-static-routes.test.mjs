@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { gunzipSync } from 'node:zlib';
-import { serveStatic } from '../dist/lib/static.mjs';
+import { serveStatic } from '../frontend/static.mjs';
 
-const index = await readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
+const index = await readFile(new URL('../frontend/index.html', import.meta.url), 'utf8');
 
 function request(server, pathname, { method = 'GET', headers = {} } = {}) {
   return new Promise((resolve, reject) => {

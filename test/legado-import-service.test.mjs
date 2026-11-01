@@ -28,7 +28,7 @@ test('真实 HTTP + 隔离 PG：合集导入、重复更新、停用保护、权
   });
   fixture = await pgFixture({ dataDir });
   await fixture.db.prepare('UPDATE reading_sources SET enabled=false').run();
-  app = spawn(process.execPath, ['dist/server.js'], { cwd: root, env: fixture.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  app = spawn(process.execPath, ['backend/server.js'], { cwd: root, env: fixture.env, stdio: ['ignore', 'pipe', 'pipe'] });
   const port = await new Promise((resolve, reject) => {
     let output = '', errors = '';
     const timer = setTimeout(() => reject(new Error('测试应用启动超时：' + errors.slice(-500))), 20000);

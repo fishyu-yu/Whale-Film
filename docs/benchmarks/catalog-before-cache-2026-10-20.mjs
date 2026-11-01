@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import {imageURL} from '../../dist/lib/asset-url.mjs';
+import {imageURL} from '../../backend/lib/asset-url.mjs';
 export class InputError extends Error{constructor(message,status=400){super(message);this.status=status;}}
 const caches=new WeakMap();
 export const touchCatalog=async db=>db.prepare("UPDATE catalog_meta SET value=value+1 WHERE key='revision'").run();

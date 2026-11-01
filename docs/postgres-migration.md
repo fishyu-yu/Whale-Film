@@ -23,7 +23,7 @@
 
 SQLite 驱动只在开发依赖中，服务启动不导入它。scripts/legacy 中的代码仅供旧数据测试、历史基准及回滚结构使用。
 
-当前数据库结构版本为 13。011 新增漫画首页题材货架快照（comic_shelf_batches / comic_shelves / comic_shelf_items / comic_shelf_state）：每周一 04:00 抓取全部题材入库并即时切换，06:00 兜底重试，前台只读数据库；012 新增漫画搜索缓存（comic_search_cache / comic_search_works），按「关键词+源+题材」存 24 小时结果与作品快照；013 把首页货架改成「源 × 题材」维度（comic_shelves / comic_shelf_items 增加 source_id），每个源每个分类各存 12 部，选源后不再需要实时补抓。已有实例升级前先备份，并在允许短暂停写的维护窗口执行 `node --env-file=.local-postgres/app.env dist/migrate.mjs`（本地示例），再重启应用；云端从私有环境文件加载配置。迁移 003 使用普通 `CREATE INDEX`，构建期间会阻塞影片表写入；大库应先在副本评估构建时间。005–006 依次增加阅读来源与作品映射、影视/漫画/小说分表；008 移除已下线的网盘凭证表，004 保留为空迁移。使用受限业务账号的部署还需由模式拥有者重跑更新后的 deploy/permissions.sql，以允许变更日志、阅读与影视作品表读写。应用启动会检查结构版本。
+当前数据库结构版本为 17（001–017）。011 新增漫画首页题材货架快照（comic_shelf_batches / comic_shelves / comic_shelf_items / comic_shelf_state）：每周一 04:00 抓取全部题材入库并即时切换，06:00 兜底重试，前台只读数据库；012 新增漫画搜索缓存（comic_search_cache / comic_search_works），按「关键词+源+题材」存 24 小时结果与作品快照；013 把首页货架改成「源 × 题材」维度（comic_shelves / comic_shelf_items 增加 source_id），每个源每个分类各存 12 部，选源后不再需要实时补抓；014–017 增加章节总数、作品快照、小说题材货架快照与目录/正文缓存。已有实例升级前先备份，并在允许短暂停写的维护窗口执行 `node --env-file=.local-postgres/app.env backend/migrate.mjs`（本地示例），再重启应用；云端从私有环境文件加载配置。迁移 003 使用普通 `CREATE INDEX`，构建期间会阻塞影片表写入；大库应先在副本评估构建时间。005–006 依次增加阅读来源与作品映射、影视/漫画/小说分表；008 移除已下线的网盘凭证表，004 保留为空迁移。使用受限业务账号的部署还需由模式拥有者重跑更新后的 deploy/permissions.sql，以允许变更日志、阅读与影视作品表读写。应用启动会检查结构版本。
 
 变更日志保留最近 512 次语句级变更。单次超过 20 部影片或元数据超过 7500 字节时采用较宽失效；日志缺口时清空本实例公开缓存。跨实例的 Node 缓存至多等待下一个 250 ms 校验窗口，不承诺跨进程即时可见。个人历史、权限和账号状态继续走权威读取。详情与相关推荐的缓存命中也不再先读取影片源记录。
 
@@ -31,7 +31,7 @@ SQLite 驱动只在开发依赖中，服务启动不导入它。scripts/legacy �
 
 本机迁移结果：1045 部影片、1 个账号、3 个货架、6 条轮播、0 条历史、0 个历史导入标识。scripts/migrate-sqlite.mjs 对每张表按主键顺序计算规范化 SHA-256，并对照 PostgreSQL 中的完整业务字段；不只检查数量。
 
-本机校验报告保存在 dist/data/postgres-cutover-report.json，SQLite 一致性备份以 movie.before-postgres- 开头保存在 dist/data。原 SQLite 服务模块也备份到 dist/data/sqlite-runtime-before-postgres。
+本机校验报告保存在 backend/data/postgres-cutover-report.json，SQLite 一致性备份以 movie.before-postgres- 开头保存在 backend/data。原 SQLite 服务模块也备份到 backend/data/sqlite-runtime-before-postgres。
 
 这些文件包含账号哈希或密钥相关数据，应留在私有备份区，不能上传公开存储桶或提交 Git。
 

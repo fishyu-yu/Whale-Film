@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const reading = readFileSync(new URL('../dist/reading.js', import.meta.url), 'utf8');
-const css = readFileSync(new URL('../dist/reading.css', import.meta.url), 'utf8');
-const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
-const app = readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8');
+const reading = readFileSync(new URL('../frontend/reading.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../frontend/reading.css', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../frontend/index.html', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../frontend/app.js', import.meta.url), 'utf8');
 
 test('小说阅读器滚到底自动接下一章，正文按章分段渲染', () => {
   assert.match(reading, /current\.streamChapter = current\.chapter;/);

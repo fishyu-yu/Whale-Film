@@ -5,9 +5,9 @@
 # 1. 空白、冲突标记与损坏的补丁
 #    第三方 vendor 代码不参与校验（不修改上游文件）；Markdown 行尾双空格是换行语法。
 if ! git diff --cached --check -- . \
-  ':(exclude)dist/lib/vendor/**' \
-  ':(exclude)dist/vendor/**' \
-  ':(exclude)dist/assets/**' \
+  ':(exclude)backend/lib/vendor/**' \
+  ':(exclude)frontend/vendor/**' \
+  ':(exclude)frontend/assets/**' \
   ':(exclude)*.md'; then
   echo "以上文件存在空白错误或冲突标记，修正后再提交。" >&2
   exit 1

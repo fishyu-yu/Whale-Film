@@ -14,7 +14,7 @@ test('题材→源内分类名映射：精确命中、归一键兜底与空结�
   const fixture = await pgFixture({ dataDir });
   t.after(async () => { await fixture.close(); rmSync(dataDir, { recursive: true, force: true }); });
   process.env.DATABASE_URL = fixture.url;
-  const shelves = await import('../dist/lib/comic-shelves.mjs');
+  const shelves = await import('../backend/lib/comic-shelves.mjs');
   const now = Date.now();
   const created = await fixture.db.prepare(`INSERT INTO comic_shelf_batches(reason,status,started_at,finished_at,shelf_count,item_count)
     VALUES('test','active',?,?,2,2) RETURNING id`).get(now, now);

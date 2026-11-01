@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {pgFixture} from './pg-fixture.mjs';
-import {createDatabase} from '../dist/lib/postgres.mjs';
+import {createDatabase} from '../backend/lib/postgres.mjs';
 const root=path.resolve(import.meta.dirname,'..'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'yingji-pg-tests-'));
 let fixture,servers=[],bases=[],admin,token;
 const call=(i,url,{method='GET',body,token:auth,headers={}}={})=>fetch(bases[i]+url,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(auth?{Authorization:'Bearer '+auth}:{}),...headers},body:body?JSON.stringify(body):undefined});
@@ -14,7 +14,7 @@ before(async()=>{
  fixture=await pgFixture({dataDir:dir});
  await fixture.db.exec("INSERT INTO movies(id,title,poster) SELECT 'p:'||i,'影片'||i,'assets/test.jpg' FROM generate_series(1,520) i");
  for(let i=0;i<2;i++){
-  const child=spawn(process.execPath,['dist/server.js'],{cwd:root,env:{...fixture.env,SESSION_SECRET:'test-shared-secret-'.repeat(4)},stdio:['ignore','pipe','pipe']});servers.push(child);
+  const child=spawn(process.execPath,['backend/server.js'],{cwd:root,env:{...fixture.env,SESSION_SECRET:'test-shared-secret-'.repeat(4)},stdio:['ignore','pipe','pipe']});servers.push(child);
   const port=await new Promise((resolve,reject)=>{let out='';const timer=setTimeout(()=>reject(Error('server timeout')),15000);child.stdout.on('data',d=>{out+=d;const m=out.match(/Listening on http:\/\/0\.0\.0\.0:(\d+)/);if(m){clearTimeout(timer);resolve(m[1]);}});child.stderr.on('data',d=>process.stderr.write(d));child.once('error',reject);child.once('exit',()=>{clearTimeout(timer);reject(Error('server exited'));});});bases.push('http://127.0.0.1:'+port);
  }
  const login=await data(0,'/api/auth/login',{method:'POST',body:{username:'admin',password:'admin12345678'}});

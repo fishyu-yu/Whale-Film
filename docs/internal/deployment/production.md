@@ -8,6 +8,33 @@
 
 ---
 
+## 0. 当前产品线：映集静态应用（前后端分离）
+
+仓库根层 `src/`、`prisma/` 与本文 §1 起的 Docker Compose 拓扑属于 Next.js 产品线，冻结维护。**当前在用的映集静态应用**已拆成两个进程，生产配置以 `deploy/` 为准：
+
+```text
+Internet ──80/443──> nginx
+                       ├── /                 ──> frontend/serve.mjs (127.0.0.1:4321, 静态文件与页面深链)
+                       ├── /api/             ──> backend/server.js  (127.0.0.1:4322, 纯 API)
+                       ├── /health/          ──> backend/server.js
+                       └── /catalog.json     ──> backend/server.js
+                                                  │
+                                                  └──> PostgreSQL
+```
+
+| 组件        | 单元 / 文件                                   | 说明                                                                 |
+| ----------- | --------------------------------------------- | -------------------------------------------------------------------- |
+| 前端静态站  | `deploy/yingji-web.service` + `/etc/yingji/web.env` | `frontend/serve.mjs`，只读；不写数据库，不需要 `DATABASE_URL`      |
+| API 服务    | `deploy/yingji.service` + `/etc/yingji/app.env`     | `backend/server.js`，只提供 API；本地素材模式需可写 `frontend/assets` |
+| 反向代理    | `deploy/nginx.conf`                           | 静态/页面转 4321，API/健康检查转 4322；公开 GET 接口保留边缘缓存     |
+| 迁移        | `backend/migrate.mjs`（`npm run db:migrate`） | 启动 API 前执行；迁移版本 001–017                                    |
+
+本机开发用 `.\启动预览.ps1` 或 `preview-daemon.mjs` 同时拉起 PostgreSQL、API 与前端；生产按 `deploy/` 的 systemd 单元部署。**该双进程拓扑尚未在真实服务器上执行过**，首次上线需按 §10 验收并回填结果。
+
+跨域部署（前端与 API 不同站点）时，后端设置 `CORS_ORIGINS`，跨站 HTTPS 再设 `COOKIE_SAMESITE=none`；前端在页面写入 `<meta name="yingji-api-base" content="https://api.example.com">`。同源 nginx 部署无需这两项。
+
+---
+
 ## 1. 部署架构
 
 ### 1.1 默认拓扑：单台服务器 + Docker Compose

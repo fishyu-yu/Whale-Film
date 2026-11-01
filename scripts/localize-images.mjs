@@ -3,8 +3,8 @@
    用法：node --env-file=.local-postgres/app.env scripts/localize-images.mjs
    可选：--fields=poster,backdrop  --limit=20  --concurrency=5  --dry-run
    下载走 images.weserv.nl 代理（已在服务端海报来源白名单内），落盘复用 saveImage 转 WebP。 */
-import { db } from '../dist/lib/db.mjs';
-import { saveImage } from '../dist/lib/images.mjs';
+import { db } from '../backend/lib/db.mjs';
+import { saveImage } from '../backend/lib/images.mjs';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {

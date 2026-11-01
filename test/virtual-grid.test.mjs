@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {QueryCache,libraryQuery} from '../dist/query-cache.js';
-import {VirtualGrid} from '../dist/virtual-grid.js';
+import {QueryCache,libraryQuery} from '../frontend/query-cache.js';
+import {VirtualGrid} from '../frontend/virtual-grid.js';
 
 const page=(id,{hasMore=true,size=2}={})=>({items:Array.from({length:size},(_,i)=>({id:id+'-'+i})),hasMore,nextCursor:hasMore?id:null});
 

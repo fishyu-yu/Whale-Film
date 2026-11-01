@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { pageURL } from '../dist/page-router.js';
+import { pageURL } from '../frontend/page-router.js';
 
-const app = await fs.readFile(new URL('../dist/app.js', import.meta.url), 'utf8');
+const app = await fs.readFile(new URL('../frontend/app.js', import.meta.url), 'utf8');
 const code = app.slice(app.indexOf('let comicSources=null'), app.indexOf('function render(){'));
 const works = (prefix, count = 24) => Array.from({ length: count }, (_, i) => ({ id: prefix + i }));
 function setup(handler, {getUser = () => null, getLibrary = async () => ({items:[]}), randomHandler = async () => ({items:[],hasMore:false})} = {}) {
@@ -84,9 +84,9 @@ function motionSetup({count=10,visible=400,reduced=false}={}){
   return {row,button,host,window,document,media,frames,observers,run,start,step,get reads(){return reads;},get listenerCount(){return [row,window,document,media].reduce((sum,target)=>sum+[...target.listeners.values()].reduce((n,set)=>n+set.size,0),0);}};
 }
 test('影视漫画横向货架按实际内容估高，不继承屏外卡片380px占位且不改虚拟网格', async () => {
-  const cinema = await fs.readFile(new URL('../dist/cinema.css', import.meta.url), 'utf8');
-  const catalog = await fs.readFile(new URL('../dist/catalog.css', import.meta.url), 'utf8');
-  const html = await fs.readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
+  const cinema = await fs.readFile(new URL('../frontend/cinema.css', import.meta.url), 'utf8');
+  const catalog = await fs.readFile(new URL('../frontend/catalog.css', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../frontend/index.html', import.meta.url), 'utf8');
   assert.match(cinema, /\.poster-row \.movie-card\{[^}]*content-visibility:visible;contain-intrinsic-size:none\}/);
   assert.match(cinema, /\.poster-row\{align-items:flex-start\}/);
   assert.match(cinema, /\.home-shelves \.shelf-section\{content-visibility:visible;contain-intrinsic-size:none\}/);
@@ -107,12 +107,12 @@ test('影视漫画横向货架按实际内容估高，不继承屏外卡片380px
 const categories = count => Array.from({ length: count }, (_, i) => ({ id: '题材' + i, name: '题材' + i, sources: ['a'] }));
 
 test('漫画首页顶部普通随机货架，无hero及巨大留白规则，个人货架在题材前且胶囊隐藏', async () => {
-  const html = await fs.readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
-  const css = await fs.readFile(new URL('../dist/media.css', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../frontend/index.html', import.meta.url), 'utf8');
+  const css = await fs.readFile(new URL('../frontend/media.css', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /comic-spotlight|comic-hero/);
   assert.doesNotMatch(css, /comic-featured|comic-spotlight|body\.comic-home main\{padding-top:0/);
   assert.match(css, /body\.media-page main\{padding-top:calc\(var\(--site-header-height\) \+ 34px\)/);
-  const cinema=await fs.readFile(new URL('../dist/cinema.css',import.meta.url),'utf8');
+  const cinema=await fs.readFile(new URL('../frontend/cinema.css',import.meta.url),'utf8');
   assert.match(cinema,/\.poster-row\{display:flex;[^}]*overflow-x:auto/);
   const render = app.slice(app.indexOf('function renderComic(){'), app.indexOf('function loadComicSources(){'));
   assert.match(render, /\$\('reading-navigation'\)\.hidden=true/);
@@ -124,7 +124,7 @@ test('漫画首页顶部普通随机货架，无hero及巨大留白规则，个�
 });
 
 test('漫画顶部按header留安全间距，手机至少88px加22px，动画仅transform',async()=>{
- const css=await fs.readFile(new URL('../dist/media.css',import.meta.url),'utf8');
+ const css=await fs.readFile(new URL('../frontend/media.css',import.meta.url),'utf8');
  assert.match(css,/body\.media-page\.comic-home main\{padding-top:calc\(var\(--site-header-height,78px\) \+ 34px \+ env\(safe-area-inset-top,0px\)\)/);
  assert.match(css,/max\(88px,var\(--site-header-height,88px\)\) \+ 22px \+ env\(safe-area-inset-top,0px\)/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\).*#comic-random \.poster-row\{overflow-x:auto/);
@@ -362,9 +362,9 @@ test('全部漫画使用原24部分页，首页样本不进入完整缓存；vie
 });
 
 test('历史/收藏卡片自带章节信息，作品快照丢失时仍能看出是哪部作品', async () => {
-  const reading = await fs.readFile(new URL('../dist/reading.js', import.meta.url), 'utf8');
-  const css = await fs.readFile(new URL('../dist/reading.css', import.meta.url), 'utf8');
-  const routes = await fs.readFile(new URL('../dist/lib/reading-routes.mjs', import.meta.url), 'utf8');
+  const reading = await fs.readFile(new URL('../frontend/reading.js', import.meta.url), 'utf8');
+  const css = await fs.readFile(new URL('../frontend/reading.css', import.meta.url), 'utf8');
+  const routes = await fs.readFile(new URL('../backend/lib/reading-routes.mjs', import.meta.url), 'utf8');
   /* 卡片补一行「第 N 话 · 章节名」和来源失效标签 */
   assert.match(reading, /reading-chapter-line/);
   assert.match(reading, /reading-stale-badge/);
@@ -378,8 +378,8 @@ test('历史/收藏卡片自带章节信息，作品快照丢失时仍能看出�
 });
 
 test('换源改成浮窗：自动按书名搜索，两个阅读器都有入口', async () => {
-  const reading = await fs.readFile(new URL('../dist/reading.js', import.meta.url), 'utf8');
-  const html = await fs.readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
+  const reading = await fs.readFile(new URL('../frontend/reading.js', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../frontend/index.html', import.meta.url), 'utf8');
   /* 浮窗结构：标题 + 提示 + 列表 */
   /* 浮窗必须是 dialog：详情本身是 showModal 的 dialog，普通 div 压不过它 */
   assert.match(html, /<dialog id="source-picker" class="source-picker"/);
@@ -395,7 +395,7 @@ test('换源改成浮窗：自动按书名搜索，两个阅读器都有入口',
 });
 
 test('续读落点的图立即加载，后续章节预取清单与图片', async () => {
-  const reading = await fs.readFile(new URL('../dist/reading.js', import.meta.url), 'utf8');
+  const reading = await fs.readFile(new URL('../frontend/reading.js', import.meta.url), 'utf8');
   /* 续读落点 ±2 页改 eager，落点最高优先级（内嵌 + 全屏两处） */
   assert.match(reading, /img\.loading = 'eager'; if \(i === index\) img\.fetchPriority = 'high';/);
   assert.match(reading, /img\.loading = 'eager'; if \(i === current\.restoreAnchor\.page\) img\.fetchPriority = 'high';/);
@@ -407,9 +407,9 @@ test('续读落点的图立即加载，后续章节预取清单与图片', async
 });
 
 test('目录抽屉用图钉固定：未固定随底栏收起（大小屏一致），固定后保持', async () => {
-  const reading = await fs.readFile(new URL('../dist/reading.js', import.meta.url), 'utf8');
-  const css = await fs.readFile(new URL('../dist/reading.css', import.meta.url), 'utf8');
-  const html = await fs.readFile(new URL('../dist/index.html', import.meta.url), 'utf8');
+  const reading = await fs.readFile(new URL('../frontend/reading.js', import.meta.url), 'utf8');
+  const css = await fs.readFile(new URL('../frontend/reading.css', import.meta.url), 'utf8');
+  const html = await fs.readFile(new URL('../frontend/index.html', import.meta.url), 'utf8');
   /* 两个目录头部的按钮都是图钉 */
   assert.match(reading, /id="detail-directory-close"[\s\S]{0,120}push_pin/);
   assert.match(html, /id="reader-directory-close"[\s\S]{0,120}push_pin/);

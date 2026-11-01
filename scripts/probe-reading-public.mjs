@@ -1,6 +1,6 @@
 /* Explicit live check; fetches metadata, one chapter, and only the first image. */
-import {searchPublicSource,getPublicChapters,getPublicContent} from '../dist/lib/reading-public-sources.mjs';
-import {fetchSourceImage} from '../dist/lib/reading-providers.mjs';
+import {searchPublicSource,getPublicChapters,getPublicContent} from '../backend/lib/reading-public-sources.mjs';
+import {fetchSourceImage} from '../backend/lib/reading-providers.mjs';
 const cases=[{engine:'wikisource',query:'西游记',exact:'西游记'},{engine:'wikisource',query:'三国演义',exact:'三国演义'},{engine:'mangadex',query:'一拳超人',exact:'一拳超人'},{engine:'mangadex',query:'Yotsuba to!',exact:'四叶妹妹!'}];
 let failures=0;
 for(const item of cases){const start=Date.now(),source={engine:item.engine,config:{}};try{

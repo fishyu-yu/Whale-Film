@@ -1,15 +1,23 @@
 /* Replace English catalog metadata with Chinese data from Douban.
-   Flow: Douban search (mobile site, movie results) -> subject detail -> poster download -> writeMovie.
+   Flow: Douban search (mobile site, movie results) -> subject page -> poster download -> writeMovie.
+   The mobile JSON endpoint is used when available; under its IP rate limit the public
+   subject page is parsed instead (title, synopsis, poster, year; no credits).
    Titles that Douban search cannot resolve fall back to WMDB's IMDb-id search (10s rate limit).
    Idempotent: rows whose title already contains Chinese are skipped unless --force.
 
    Usage:
      node --env-file=.local-postgres/app.env scripts/localize-movies-zh.mjs [--limit N] [--only imdb:tt...] [--force] [--dry-run]
+     node --env-file=.local-postgres/app.env scripts/localize-movies-zh.mjs --repair
+     node --env-file=.local-postgres/app.env scripts/localize-movies-zh.mjs --credits
+   --repair revisits rows already localized from the HTML page and fills in the
+   Chinese director / language / genres once Douban's JSON endpoint is available again.
+   --credits fills the same fields from WMDB's Chinese records (one request per 10s)
+   when Douban's JSON endpoint stays rate limited.
 */
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, writeMovie } from '../dist/lib/db.mjs';
-import { downloadPoster } from '../dist/lib/images.mjs';
+import { db, writeMovie } from '../backend/lib/db.mjs';
+import { downloadPoster } from '../backend/lib/images.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CACHE_FILE = path.join(ROOT, '.local-postgres', 'zh-cache.json');
@@ -21,8 +29,11 @@ const DOUBAN_HEADERS = {
   'Accept-Language': 'zh-CN,zh;q=0.9',
 };
 const SEARCH_GAP_MS = 1800;
-const DETAIL_GAP_MS = 6500;
+const DETAIL_GAP_MS = 4000;
+const HTML_GAP_MS = 1200;
 const WMDB_GAP_MS = 10500;
+const WMDB_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes('--' + name);
@@ -34,6 +45,7 @@ const LIMIT = Number(option('limit')) || 0;
 const ONLY = option('only');
 const FORCE = flag('force');
 const REPAIR = flag('repair');
+const CREDITS = flag('credits');
 const DRY = flag('dry-run');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -70,43 +82,29 @@ async function doubanSearchIds(title) {
   return [...new Set([...html.matchAll(/\/movie\/subject\/(\d+)\//g)].map((m) => m[1]))];
 }
 
-// Douban throttles anonymous JSON requests per IP (code 1309). Back off and retry
-// instead of silently falling back to the HTML page, which lacks credits.
-async function doubanDetail(id, retries = 4) {
-  for (let attempt = 0; ; attempt++) {
-    let res;
-    let text;
-    try {
-      res = await fetch('https://m.douban.com/rexxar/api/v2/movie/' + id, {
-        headers: { ...DOUBAN_HEADERS, Accept: 'application/json' },
-        signal: AbortSignal.timeout(20000),
-      });
-      text = await res.text();
-    } catch {
-      if (attempt < retries) {
-        await sleep(10000 * (attempt + 1));
-        continue;
+// Douban throttles anonymous JSON requests per IP (code 1309). A rate-limited
+// answer is not an error worth waiting for here: fall back to the public HTML
+// page immediately and leave credits for a later --repair pass.
+let rexxarLimited = 0;
+let rexxarBlocked = false;
+async function doubanDetail(id) {
+  if (rexxarBlocked) return null;
+  try {
+    const res = await fetch('https://m.douban.com/rexxar/api/v2/movie/' + id, {
+      headers: { ...DOUBAN_HEADERS, Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      if (/rate_limit|1309/.test(text) && ++rexxarLimited >= 3) {
+        rexxarBlocked = true;
+        console.warn('    豆瓣 JSON 接口限流，本次运行改用网页详情');
       }
       return null;
     }
-    if (res.ok) {
-      try {
-        const body = JSON.parse(text);
-        if (body.title) return body;
-      } catch {
-        // fall through to retry / HTML fallback
-      }
-    }
-    const limited = /rate_limit|1309/.test(text) || res.status === 403 || res.status === 429;
-    if (limited && attempt < retries) {
-      console.warn(`    豆瓣限流，等待 ${45 + attempt * 15}s 后重试（${id}）`);
-      await sleep(45000 + attempt * 15000);
-      continue;
-    }
-    if ([500, 502, 503].includes(res.status) && attempt < retries) {
-      await sleep(15000);
-      continue;
-    }
+    const body = await res.json();
+    return body.title ? body : null;
+  } catch {
     return null;
   }
 }
@@ -159,7 +157,7 @@ async function doubanIdFromWmdb(imdbId, title) {
     'https://api.wmdb.tv/api/v1/movie/search?q=' + encodeURIComponent(title) + '&lang=En&limit=20';
   try {
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36' },
+      headers: { 'User-Agent': WMDB_UA },
       signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) return null;
@@ -188,37 +186,44 @@ function saveCache(cache) {
   fs.writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2));
 }
 
+const detailGap = () => (REPAIR ? 7000 : rexxarBlocked ? HTML_GAP_MS : DETAIL_GAP_MS);
+const detailMemo = new Map();
+
+async function getDetail(id) {
+  if (detailMemo.has(id)) return detailMemo.get(id);
+  let detail = await doubanDetail(id);
+  if (!detail) detail = await doubanDetailFromHtml(id);
+  detailMemo.set(id, detail);
+  return detail;
+}
+
 async function resolveDoubanId(row, cache) {
   const cached = cache[row.id];
-  if (cached?.doubanId) return cached.doubanId;
+  if (cached?.doubanId) return { doubanId: cached.doubanId, detail: await getDetail(cached.doubanId) };
 
   const imdb = row.id.startsWith('imdb:') ? row.id.slice(5) : '';
   const englishTitle = row.originaltitle || row.title;
+  const year = Number(row.year) || 0;
 
   const ids = await doubanSearchIds(englishTitle);
   await sleep(SEARCH_GAP_MS);
-  const year = Number(row.year) || 0;
-  let match = null;
-  for (const id of ids.slice(0, 5)) {
-    const detail = await doubanDetail(id);
-    await sleep(DETAIL_GAP_MS);
+  for (const id of ids.slice(0, rexxarBlocked ? 3 : 5)) {
+    const detail = await getDetail(id);
+    await sleep(detailGap());
     if (detail && titleMatches(detail, englishTitle) && yearFits(detail, year)) {
-      match = detail;
-      break;
+      cache[row.id] = { doubanId: String(id), title: detail.title, at: Date.now() };
+      saveCache(cache);
+      return { doubanId: String(id), detail };
     }
-  }
-  if (match?.id) {
-    cache[row.id] = { doubanId: String(match.id), title: match.title, at: Date.now() };
-    saveCache(cache);
-    return String(match.id);
   }
 
   if (!imdb) return null;
   const fallback = await doubanIdFromWmdb(imdb, englishTitle);
   if (fallback) {
-    cache[row.id] = { doubanId: String(fallback), title: null, at: Date.now(), via: 'wmdb' };
+    const detail = await getDetail(fallback);
+    cache[row.id] = { doubanId: String(fallback), title: detail?.title || null, at: Date.now(), via: 'wmdb' };
     saveCache(cache);
-    return String(fallback);
+    return { doubanId: String(fallback), detail };
   }
   cache[row.id] = { doubanId: null, at: Date.now(), status: 'missing' };
   saveCache(cache);
@@ -227,14 +232,13 @@ async function resolveDoubanId(row, cache) {
 
 async function localize(row, cache) {
   const englishTitle = row.originaltitle || row.title;
-  const doubanId = await resolveDoubanId(row, cache);
-  if (!doubanId) return { status: 'missing' };
-
-  let detail = await doubanDetail(doubanId);
-  await sleep(DETAIL_GAP_MS);
+  const resolved = await resolveDoubanId(row, cache);
+  if (!resolved?.doubanId) return { status: 'missing' };
+  const { doubanId } = resolved;
+  let detail = resolved.detail;
   if (!detail) {
-    detail = await doubanDetailFromHtml(doubanId);
-    await sleep(DETAIL_GAP_MS);
+    detail = await getDetail(doubanId);
+    await sleep(detailGap());
   }
   if (!detail) return { status: 'missing' };
 
@@ -283,13 +287,71 @@ async function localize(row, cache) {
   return { status: partial ? 'partial' : 'updated', title, doubanId };
 }
 
+// WMDB's Chinese records carry director names, language, genres and countries.
+// Used to complete rows localized from Douban's HTML page while its JSON API was limited.
+async function repairCredits(row) {
+  const imdb = row.id.startsWith('imdb:') ? row.id.slice(5) : '';
+  if (!imdb) return { status: 'missing' };
+  const wait = lastWmdbAt + WMDB_GAP_MS - Date.now();
+  if (wait > 0) await sleep(wait);
+  lastWmdbAt = Date.now();
+  let body;
+  try {
+    const res = await fetch(
+      'https://api.wmdb.tv/api/v1/movie/search?q=' + encodeURIComponent(row.title) + '&lang=Cn&limit=10',
+      { headers: { 'User-Agent': WMDB_UA }, signal: AbortSignal.timeout(20000) },
+    );
+    if (!res.ok) return { status: 'missing' };
+    body = await res.json();
+  } catch {
+    return { status: 'missing' };
+  }
+  const hit = (body.data || []).find((x) => x.imdbId === imdb);
+  if (!hit) return { status: 'missing' };
+  const cn = (hit.data || []).find((d) => d.lang === 'Cn') || {};
+  const directors = [
+    ...new Set(
+      (hit.director || [])
+        .flatMap((d) => d.data || [])
+        .filter((d) => d.lang === 'Cn')
+        .map((d) => d.name)
+        .filter(Boolean),
+    ),
+  ];
+  if (!directors.length && !cn.language) return { status: 'missing' };
+  const extra = typeof row.extra === 'string' ? JSON.parse(row.extra || '{}') : row.extra || {};
+  const next = {
+    id: row.id,
+    order: row.ord,
+    title: row.title,
+    originalTitle: row.originaltitle,
+    year: row.year,
+    channel: row.channel,
+    type: row.type,
+    genres: cn.genre ? cn.genre.split('/').map((s) => s.trim()).filter(Boolean) : row.genres,
+    countries: cn.country ? cn.country.split(',').map((s) => s.trim()).filter(Boolean) : row.countries,
+    language: cn.language || row.language,
+    director: directors.join('、') || row.director,
+    runtime: row.runtime,
+    summary: row.summary,
+    source: row.source,
+    sourceUrl: row.sourceurl,
+    poster: row.poster,
+    backdrop: row.backdrop,
+    logo: row.logo,
+    ...extra,
+  };
+  if (!DRY) await writeMovie(next);
+  return { status: 'updated', title: row.title, director: directors.join('、') };
+}
+
 const rows = await db.prepare('SELECT * FROM movies ORDER BY ord, id').all();
 const cache = loadCache();
 const needsRepair = (row) =>
   row.source === '资料 / 豆瓣' && (!hasCjk(row.director) || !row.language);
 const targets = rows.filter((row) => {
   if (ONLY && row.id !== ONLY) return false;
-  if (REPAIR) return needsRepair(row);
+  if (REPAIR || CREDITS) return needsRepair(row);
   if (!FORCE && hasCjk(row.title)) return false;
   return true;
 });
@@ -301,12 +363,17 @@ let partial = 0;
 let missing = 0;
 let failed = 0;
 for (const [i, row] of queue.entries()) {
+  if (REPAIR && rexxarBlocked) {
+    console.log('豆瓣 JSON 接口限流未恢复，停止补演职人员，请稍后再运行 --repair');
+    break;
+  }
   const label = `${row.id} ${row.originaltitle || row.title}`;
   try {
-    const result = await localize(row, cache);
+    const result = CREDITS ? await repairCredits(row) : await localize(row, cache);
     if (result.status === 'updated') {
       updated++;
-      console.log(`[${i + 1}/${queue.length}] ${label} → ${result.title} (douban ${result.doubanId})`);
+      if (CREDITS) console.log(`[${i + 1}/${queue.length}] ${label} → 导演：${result.director || '—'}`);
+      else console.log(`[${i + 1}/${queue.length}] ${label} → ${result.title} (douban ${result.doubanId})`);
     } else if (result.status === 'partial') {
       partial++;
       console.log(`[${i + 1}/${queue.length}] ${label} → ${result.title} (douban ${result.doubanId}) · 仅网页资料，缺演职人员`);
@@ -320,5 +387,9 @@ for (const [i, row] of queue.entries()) {
   }
   await sleep(SEARCH_GAP_MS);
 }
-console.log(`[中文资料] 完成：完整 ${updated}，仅网页 ${partial}，未匹配 ${missing}，失败 ${failed}`);
+console.log(
+  CREDITS
+    ? `[中文资料] 完成：补齐 ${updated}，未找到 ${missing}，失败 ${failed}`
+    : `[中文资料] 完成：完整 ${updated}，仅网页 ${partial}，未匹配 ${missing}，失败 ${failed}`,
+);
 await db.close();

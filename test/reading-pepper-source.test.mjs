@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPepperSourceAdapter, parsePepperEpisodes, parsePepperCatalogue, parsePepperPages } from '../dist/lib/reading-pepper-source.mjs';
+import { createPepperSourceAdapter, parsePepperEpisodes, parsePepperCatalogue, parsePepperPages } from '../backend/lib/reading-pepper-source.mjs';
 
 const origin = 'https://www.peppercarrot.com';
 const episode = { name: 'ep01_Potion-of-Flight', total_pages: 4, translated_languages: ['cn', 'en'] };

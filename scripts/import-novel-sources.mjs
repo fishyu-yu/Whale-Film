@@ -1,8 +1,8 @@
 import fs from 'node:fs';
-import { prepareLegadoImport, saveLegadoImport } from '../dist/lib/legado-import.mjs';
-import { checkedUrl } from '../dist/lib/legado-source.mjs';
-import { fetchLegadoText } from '../dist/lib/legado-net.mjs';
-import { searchSource, getSourceChapters, getSourceContent } from '../dist/lib/reading-providers.mjs';
+import { prepareLegadoImport, saveLegadoImport } from '../backend/lib/legado-import.mjs';
+import { checkedUrl } from '../backend/lib/legado-source.mjs';
+import { fetchLegadoText } from '../backend/lib/legado-net.mjs';
+import { searchSource, getSourceChapters, getSourceContent } from '../backend/lib/reading-providers.mjs';
 
 const args = process.argv.slice(2);
 const target = args.find(arg => !arg.startsWith('--'));
@@ -40,7 +40,7 @@ if (!target || args.some(arg => arg.startsWith('--') && !['--apply', '--verify']
     let result = prepared;
     if (args.includes('--apply')) {
       if (!prepared.sources.length) throw new Error(prepared.errors[0]?.error || '没有可导入的书源');
-      db = (await import('../dist/lib/db.mjs')).db;
+      db = (await import('../backend/lib/db.mjs')).db;
       result = await saveLegadoImport(db, prepared);
     }
     console.log(JSON.stringify({

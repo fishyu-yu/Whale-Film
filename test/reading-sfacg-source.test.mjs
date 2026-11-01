@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSfacgSourceAdapter, sfacgCover, parseSfacgSearch, parseSfacgChapters, parseSfacgContent } from '../dist/lib/reading-sfacg-source.mjs';
+import { createSfacgSourceAdapter, sfacgCover, parseSfacgSearch, parseSfacgChapters, parseSfacgContent } from '../backend/lib/reading-sfacg-source.mjs';
 
 const source = { kind: 'novel', engine: 'sfacg' };
 const search = '<ul><li class="Conjunction"><img src="//rs.sfacg.com/web/novel/images/NovelCover/big/2025/01/cover.jpg"></li><li><strong><a href="https://book.sfacg.com/Novel/672431">从前有座寻仙山</a></strong><br>\n综合信息： 飞鸟印/2025/6/4 21:08:59<br>\n官方作品简介。</li></ul>';

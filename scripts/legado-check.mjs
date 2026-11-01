@@ -1,6 +1,6 @@
 import fs from 'node:fs';
-import { importLegadoSource } from '../dist/lib/legado-source.mjs';
-import { validateSource, searchSource, getSourceChapters, getSourceContent } from '../dist/lib/reading-providers.mjs';
+import { importLegadoSource } from '../backend/lib/legado-source.mjs';
+import { validateSource, searchSource, getSourceChapters, getSourceContent } from '../backend/lib/reading-providers.mjs';
 
 // 默认仅离线校验；传入搜索词时只抓取同源公开内容，不写入 PG 或真实源配置。
 const [file, query] = process.argv.slice(2);

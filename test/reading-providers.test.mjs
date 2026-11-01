@@ -2,8 +2,8 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import dns from 'node:dns/promises';
-import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent, fetchSourceImage } from '../dist/lib/reading-providers.mjs';
-import { fetchReadingBytes, isPrivateAddress } from '../dist/lib/reading-net.mjs';
+import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent, fetchSourceImage } from '../backend/lib/reading-providers.mjs';
+import { fetchReadingBytes, isPrivateAddress } from '../backend/lib/reading-net.mjs';
 
 let server, base, queries=[];
 before(async()=>{

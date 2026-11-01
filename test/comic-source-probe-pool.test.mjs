@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createComicSourceProbePool } from '../dist/lib/comic-source-probe-pool.mjs';
-import { createComicSourceChecks } from '../dist/lib/comic-source-checks.mjs';
+import { createComicSourceProbePool } from '../backend/lib/comic-source-probe-pool.mjs';
+import { createComicSourceChecks } from '../backend/lib/comic-source-checks.mjs';
 
 const fixtureUrl = new URL('data:text/javascript,' + encodeURIComponent(`
   import { parentPort, workerData } from 'node:worker_threads';

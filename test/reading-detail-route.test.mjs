@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { readPageRoute } from '../dist/page-router.js';
+import { readPageRoute } from '../frontend/page-router.js';
 
-const app = readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../frontend/app.js', import.meta.url), 'utf8');
 const code = app.slice(app.indexOf('async function openDetail('), app.indexOf('function closeDetail('));
 
 function setup(path, handler) {

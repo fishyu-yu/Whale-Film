@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVeneraRuntime } from '../dist/lib/venera-runtime.mjs';
-import { createComicCategories, comicGenres, isComicGenreCategory } from '../dist/lib/comic-categories.mjs';
-import { createComicBrowsePages } from '../dist/lib/comic-browse-pages.mjs';
+import { createVeneraRuntime } from '../backend/lib/venera-runtime.mjs';
+import { createComicCategories, comicGenres, isComicGenreCategory } from '../backend/lib/comic-categories.mjs';
+import { createComicBrowsePages } from '../backend/lib/comic-browse-pages.mjs';
 import fs from 'node:fs/promises';
 
 let sequence = 0;
@@ -269,9 +269,9 @@ test('生产接线 synthetic 源联合筛选、详情题材与 enriched 数据�
     search = { load: async () => ({ comics: [{ id: 'same', title: '列表名', tags: ['冒险'] }, { id: 'other', title: '其它', tags: ['科幻'] }, { id: 'unknown' }] }) };
     comic = { loadInfo: async () => ({ title: '详情名', description: '详情摘要', tags: { 类型: ['已完结,奇幻'], 作者: ['作者'] } }) };
   }` }];
-  let code = await fs.readFile(new URL('../dist/lib/comic-sources.mjs', import.meta.url), 'utf8');
-  code = code.replaceAll('import.meta.dirname', JSON.stringify(new URL('../dist/lib/', import.meta.url).pathname.replace(/^\/(\w:)/, '$1').replace(/\/$/, '')));
-  code = code.replace(/from '(\.\/[^']+)'/g, (_, name) => `from '${new URL('../dist/lib/' + name.slice(2), import.meta.url).href}'`);
+  let code = await fs.readFile(new URL('../backend/lib/comic-sources.mjs', import.meta.url), 'utf8');
+  code = code.replaceAll('import.meta.dirname', JSON.stringify(new URL('../backend/lib/', import.meta.url).pathname.replace(/^\/(\w:)/, '$1').replace(/\/$/, '')));
+  code = code.replace(/from '(\.\/[^']+)'/g, (_, name) => `from '${new URL('../backend/lib/' + name.slice(2), import.meta.url).href}'`);
   code = code.replace(/async function readFile\(\) \{[\s\S]*?\n\}/, `async function readFile() { cache ??= ${JSON.stringify(records)}; return cache; }`);
   const api = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
   assert.deepEqual((await api.listComicCategories()).items, [{ id: '冒险', name: '冒险', sources: ['synthetic-a'] }]);
