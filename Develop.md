@@ -1919,3 +1919,15 @@
 - 验证：comic-home 21/22（唯一失败为既有 window.addEventListener 旧断言）；genre-fallback/loading-motion/page-static-routes/comic-browse-pages 41/41；comic-search-ui 失败集合与基线一致。本地 `/api/comic/random` 60 部毫秒级返回，带源参数无快照时 404 走回退。服务器部署后 random=200、modulepreload=7、版本 genres4。
 - 未执行 / 风险：搜索页本身逻辑未改（其卡顿主要来自首页抢占带宽与服务器 CPU，本轮治理后应明显缓解，若仍慢需单独看 `/api/comic/search` 的源站聚合）；懒加载只在真实滚动时验证了本地行为，服务器弱网下的 rootMargin 手感未调；快照随机每次请求都 random()，60 部在 2000 行表上开销可忽略。
 - 提交状态：已提交；服务器为 `20261102genres4`。
+
+### 2026-11-02 · 漫画列表追加时的画面抖动修复（已部署 genres5）
+
+- 用户反馈：搜索/全部漫画列表往下滑、新一批漫画加载完成后画面抖一下。
+- 根因两个：① 虚拟窗口网格 `.comic-window-grid` 里的卡片没关 `fadeUp` 入场动画（电影虚拟网格 catalog.css 关了，漫画没有），每次窗口重渲染/追加翻页，视口内卡片整批重播动画；② 窗口步进高度是估算值 `width*1.5+76`，标题换行的真实高度更高，误差随行数累积，追加翻页整窗 innerHTML 重建时滚动位置跳。
+- 修复（`frontend/app.js` renderComicWindow + `frontend/media.css`）：
+  - `.comic-window-grid .movie-card{animation:none}`，虚拟窗口内不再播入场动画；
+  - 步进高度改为「上次实测卡片高度优先，估算兜底」，每次渲染后实测一次写回 `entry.window.measuredCardHeight`；
+  - 纯追加场景（视口窗口未移动、仅尾部数据变多）不再整窗重建：只接新卡片、同步缩短底部垫片，可见区域零重排。
+- 验证：`node --check` 通过；comic-browse-pages/home/genre-fallback 48/49（唯一失败为既有 window.addEventListener 旧断言）。资源版本 `20261102genres5`，已上传 app.js/index.html/media.css。
+- 未执行 / 风险：未做真实滚动截图对比（抖动是视觉问题，以机制推断为主）；实测步进首次生效时窗口位置会有一次微调（一次性，之后稳定）；搜索结果页（非虚拟窗口路径）本就逐卡追加，不受影响。
+- 提交状态：已提交。

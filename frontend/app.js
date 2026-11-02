@@ -4,7 +4,7 @@ import {VirtualGrid} from './virtual-grid.js';
 import {libraryQuery} from './query-cache.js';
 import { initAuthUI, getUser, authHeaders } from './auth-ui.js';
 import { initMediaWheel } from './media-wheel.js';
-import { initReading } from './reading.js?v=20261102genres4';
+import { initReading } from './reading.js?v=20261102genres5';
 const $=id=>document.getElementById(id);
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const account=getUser();
@@ -1067,16 +1067,35 @@ function renderComicWindow(box,entry){
  const pad=box.clientWidth*(narrow?0.04:0.031)*2;
  const cols=Math.max(1,Math.floor((box.clientWidth-pad+gap)/(minW+gap)));
  const width=Math.max(0,(box.clientWidth-pad-gap*(cols-1))/cols);
- const cardHeight=width*1.5+76,stride=cardHeight+gap;
+ /* 优先用上一次实测的卡片高度：标题换行会让估算偏矮，误差在长列表里累积成滚动跳动。 */
+ const estimatedCardHeight=width*1.5+76;
+ const measuredCardHeight=Number(entry.window?.measuredCardHeight)||0;
+ const cardHeight=measuredCardHeight||estimatedCardHeight,stride=cardHeight+gap;
  const total=entry.items.length,rows=Math.ceil(total/cols);
  const boxTop=box.getBoundingClientRect().top+window.scrollY;
  const first=Math.max(0,Math.floor((window.scrollY-boxTop)/stride)-3);
  const last=Math.min(rows,Math.ceil((window.scrollY+innerHeight-boxTop)/stride)+4);
  const start=first*cols,end=Math.min(total,last*cols);
- if(entry.window&&entry.window.box===box&&entry.window.start===start&&entry.window.end===end&&entry.window.total===total&&entry.window.cols===cols&&entry.window.stride===stride&&entry.window.gap===gap&&entry.window.boxWidth===box.clientWidth)return;
+ const old=entry.window;
+ if(old&&old.box===box&&old.start===start&&old.end===end&&old.total===total&&old.cols===cols&&old.stride===stride&&old.gap===gap&&old.boxWidth===box.clientWidth)return;
+ /* 纯追加（视口窗口没动，只是尾部多了数据）：只接新卡片、缩底部垫片，可见区域完全不重排。 */
+ if(old&&old.box===box&&old.cols===cols&&old.stride===stride&&old.gap===gap&&old.boxWidth===box.clientWidth
+   &&start===old.start&&end>=old.end&&total>old.total){
+  const grid=box.querySelector('.comic-window-grid'),spacers=box.querySelectorAll('.comic-window-spacer');
+  if(grid&&spacers.length===2){
+   if(end>old.end)grid.insertAdjacentHTML('beforeend',entry.items.slice(old.end,end).map((m,i)=>movieCard(m,old.end+i)).join(''));
+   spacers[1].style.height=Math.max(0,(rows-last)*stride)+'px';
+   entry.window={...old,end,total};
+   return;
+  }
+ }
  const top=first*stride,bottom=Math.max(0,(rows-last)*stride);
  box.innerHTML=`<div class="comic-window-spacer" style="height:${top}px"></div><div class="comic-window-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));gap:${gap}px">${entry.items.slice(start,end).map((m,i)=>movieCard(m,start+i)).join('')}</div><div class="comic-window-spacer" style="height:${bottom}px"></div>`;
- entry.window={box,start,end,total,cols,stride,gap,boxWidth:box.clientWidth};
+ entry.window={box,start,end,total,cols,stride,gap,boxWidth:box.clientWidth,estimatedCardHeight};
+ /* 渲染后实测一次卡片高度：实测值供下次布局用，估算与真实的差不再累积。 */
+ const card=box.querySelector('.movie-card');
+ const measured=card?Math.round(card.getBoundingClientRect().height):0;
+ if(measured>0)entry.window.measuredCardHeight=measured;
 }
 function scheduleComicBrowse({fresh=false}={}){
  cancelComicSearch();const source=comicSourceId,version=comicSearchVersion;

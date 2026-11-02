@@ -79,6 +79,8 @@ body.media-page main{padding-top:calc(var(--site-header-height) + 34px)}
 /* 源驱动漫画 */
 .comic-source-chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 3.1%}
 .comic-source-chips .filter-chip{flex:none}
+/* 虚拟窗口滚动/追加时会频繁重建卡片，入场动画重播就是「画面抖一下」 */
+.comic-window-grid .movie-card{animation:none}
 .comic-result-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(140px,11.2vw,240px)),1fr));align-items:start;gap:clamp(16px,1.5vw,28px);padding:0 3.1% 30px}
 .comic-result-grid .movie-card,.comic-result-grid .comic-loading-card{width:100%;min-width:0}
 .comic-result-grid .movie-card{content-visibility:visible;contain-intrinsic-size:none;animation:none}
