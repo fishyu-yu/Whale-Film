@@ -4,9 +4,79 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;',
 const isReading = work => ['comic', 'novel'].includes(work?.channel);
 const descriptionOf = work => work?.summarySource === 'builtin-collection' ? '' : work?.summary || '';
 const safeImage = value => /^(?:https?:\/\/|\/(?!\/)|assets\/)/i.test(String(value || '')) ? String(localAsset(value)) : '';
+/* 防盗链源（爱看漫/GoDa 等）直接用代理图，其余源仍直连、代理只做失败兜底。 */
+const coverImages = work => {
+  const direct = safeImage(work.poster), proxy = safeImage(work.posterFallback);
+  return work.posterNeedsProxy && proxy ? { image: proxy, fallback: direct } : { image: direct, fallback: proxy };
+};
+/* 代理偶发 502（源站限流/队列）时先重试一次代理，再退回直连或占位图。 */
+function retryProxiedImage(img) {
+  const src = img.getAttribute('src') || '';
+  if (!src.includes('/api/reading/images/') || img.dataset.proxyRetry) return false;
+  img.dataset.proxyRetry = '1';
+  const retry = src + (src.includes('?') ? '&' : '?') + 'retry=1';
+  setTimeout(() => { if (img.isConnected) img.src = retry; }, 800);
+  return true;
+}
 const normalizeTitle = value => String(value || '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
 const icon = name => `<span class="material-icons-round" aria-hidden="true">${name}</span>`;
 const chapterKey = chapter => String(chapter?.id ?? '');
+
+/* 封面优先直连源站；防盗链失败时切到服务端代理，再失败才隐藏破图露出占位封面。 */
+document.addEventListener('error', event => {
+  const img = event.target;
+  if (!(img?.tagName === 'IMG' && img.closest('.reading-cover, .reading-detail-cover'))) return;
+  if (retryProxiedImage(img)) return;
+  const fallback = img.dataset.fallback;
+  if (fallback) { img.removeAttribute('data-fallback'); img.hidden = false; img.src = fallback; return; }
+  img.hidden = true;
+  img.closest('.reading-detail')?.classList.add('is-no-cover');
+}, true);
+
+/* 有些源站会把直连请求挂住，既不返回也不触发 error。图片进入视口附近 3.5 秒仍未加载时，
+   自动切到后端代理；只扫描视口附近的货架，离屏的懒加载图不会把服务器打满。 */
+const imageFallbackTimers = new WeakMap();
+const IMAGE_FALLBACK_DELAY = 3500;
+function scheduleImageFallback(img) {
+  if (!img?.dataset?.fallback || imageFallbackTimers.has(img)) return;
+  /* 已经在走代理的图片不再因超时切回直连（防盗链源直连必失败），交给 error 重试逻辑。 */
+  if ((img.getAttribute('src') || '').includes('/api/reading/images/')) return;
+  imageFallbackTimers.set(img, setTimeout(() => {
+    imageFallbackTimers.delete(img);
+    if (img.dataset.fallback && (!img.complete || img.naturalWidth === 0)) {
+      const fallback = img.dataset.fallback;
+      img.removeAttribute('data-fallback');
+      img.hidden = false;
+      img.src = fallback;
+    }
+  }, IMAGE_FALLBACK_DELAY));
+}
+function scheduleNearbyImageFallbacks() {
+  if (document.hidden) return;
+  const sections = document.querySelectorAll('#comic-results .shelf-section');
+  if (sections.length) {
+    for (const section of sections) {
+      const rect = section.getBoundingClientRect();
+      if (rect.bottom < -400 || rect.top > innerHeight + 400) continue;
+      section.querySelectorAll('img[data-fallback]').forEach(scheduleImageFallback);
+    }
+  } else {
+    document.querySelectorAll('#comic-results img[data-fallback]').forEach(scheduleImageFallback);
+  }
+  document.querySelectorAll('#comic-personal img[data-fallback], #novel-shelves img[data-fallback], #novel-random img[data-fallback], .reading-detail-cover img[data-fallback], .reader-page img[data-fallback]').forEach(scheduleImageFallback);
+}
+let imageFallbackScanTimer = 0;
+function queueImageFallbackScan() {
+  if (imageFallbackScanTimer) return;
+  imageFallbackScanTimer = setTimeout(() => { imageFallbackScanTimer = 0; scheduleNearbyImageFallbacks(); }, 300);
+}
+if (typeof window !== 'undefined' && typeof setTimeout === 'function' && typeof setInterval === 'function') {
+  window.addEventListener('scroll', queueImageFallbackScan, { passive: true });
+  window.addEventListener('resize', queueImageFallbackScan);
+  setTimeout(scheduleNearbyImageFallbacks, 1200);
+  setTimeout(scheduleNearbyImageFallbacks, 3000);
+  setInterval(() => { if (!document.hidden) scheduleNearbyImageFallbacks(); }, 4000);
+}
 
 export function alignReadingChapter(chapters, state, entryId) {
   if (!state?.chapterId && !state?.chapterTitle) return null;
@@ -164,8 +234,7 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
   function card(work, index = 0, showHistory = false) {
     rememberWork(work);
     const state = work.readingState || getState(work.id);
-    const image = safeImage(work.poster);
-    /* 进度条：历史与收藏卡都显示（收藏同样记录了阅读进度）；只浏览未阅读的不显示。 */
+    const { image, fallback: imageFallback } = coverImages(work);    /* 进度条：历史与收藏卡都显示（收藏同样记录了阅读进度）；只浏览未阅读的不显示。 */
     const progress = (() => {
       const index = Number(state?.chapterIndex), total = Number(state?.chapterTotal);
       if (!state?.chapterId || !Number.isFinite(index) || index < 0) return null;
@@ -187,7 +256,7 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
       return `<p class="reading-chapter-line" title="${esc(text)}">${esc(text)}</p>`;
     })();
     const staleBadge = work.unavailable ? `<span class="reading-stale-badge" title="来源已停用或作品快照已丢失">来源信息已失效</span>` : '';
-    return `<article class="movie-card reading-card" style="--delay:${Math.min(index,11)*22}ms;--reading-accent:${work.channel === 'comic' ? '#ac83d8' : '#d9ad70'}"><a class="poster-link cardImageContainer reading-cover" href="${esc(detailURL(work,readPageRoute(location.href).state))}" data-movie="${esc(work.id)}" aria-label="查看${esc(work.title)}详情"><span class="reading-cover-fallback">${icon(work.channel === 'comic' ? 'auto_stories' : 'menu_book')}<span>${esc(work.title)}</span></span>${image ? `<img src="${esc(image)}" alt="${esc(work.title)}封面" loading="lazy" width="400" height="600">` : ''}${state?.favorite ? `<span class="reading-favorite-badge" title="已收藏">${icon('bookmark')}</span>` : ''}${!showHistory && work.sourceCount ? `<span class="reading-source-badge">${Number(work.sourceCount)} 个来源</span>` : ''}<span class="poster-overlay"><span>${icon('auto_stories')}查看作品详情</span></span>${progress ? progress : ''}</a><a class="movie-title" href="${esc(detailURL(work,readPageRoute(location.href).state))}" data-movie="${esc(work.id)}" title="${esc(work.title)}">${esc(work.title)}</a>${chapterLine}${staleBadge}</article>`;
+    return `<article class="movie-card reading-card" style="--delay:${Math.min(index,11)*22}ms;--reading-accent:${work.channel === 'comic' ? '#ac83d8' : '#d9ad70'}"><a class="poster-link cardImageContainer reading-cover" href="${esc(detailURL(work,readPageRoute(location.href).state))}" data-movie="${esc(work.id)}" aria-label="查看${esc(work.title)}详情"><span class="reading-cover-fallback">${icon(work.channel === 'comic' ? 'auto_stories' : 'menu_book')}<span>${esc(work.title)}</span></span>${image ? `<img src="${esc(image)}" data-fallback="${esc(imageFallback)}" alt="${esc(work.title)}封面" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="400" height="600">` : ''}${state?.favorite ? `<span class="reading-favorite-badge" title="已收藏">${icon('bookmark')}</span>` : ''}${!showHistory && work.sourceCount ? `<span class="reading-source-badge">${Number(work.sourceCount)} 个来源</span>` : ''}<span class="poster-overlay"><span>${icon('auto_stories')}查看作品详情</span></span>${progress ? progress : ''}</a><a class="movie-title" href="${esc(detailURL(work,readPageRoute(location.href).state))}" data-movie="${esc(work.id)}" title="${esc(work.title)}">${esc(work.title)}</a>${chapterLine}${staleBadge}</article>`;
   }
 
   async function getLibrary(kind, {favorite = false} = {}) {
@@ -242,11 +311,12 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
   }
 
   function renderDetailShell(work) {
-    const state = getState(work.id), image = safeImage(work.poster);
+    const state = getState(work.id);
+    const { image, fallback: imageFallback } = coverImages(work);
     const author = work.author || work.director || '作者资料暂未收录';
     const type = work.channel === 'comic' ? '漫画' : '小说';
     const container = document.getElementById('detail-body');
-    container.innerHTML = `<div class="reading-detail" data-reading-kind="${work.channel}"><div class="reading-detail-summary"><div class="reading-detail-cover reading-cover"><span class="reading-cover-fallback">${icon(work.channel === 'comic' ? 'auto_stories' : 'menu_book')}</span>${image ? `<img src="${esc(image)}" alt="${esc(work.title)}封面" width="400" height="600">` : ''}</div><div class="reading-detail-copy"><p class="reading-eyebrow">映集 · ${type}</p><h2 id="detail-title">${esc(work.title)}</h2>${work.originalTitle && work.originalTitle !== work.title ? `<p class="reading-original-title">${esc(work.originalTitle)}</p>` : ''}<p class="reading-author">${esc(author)}</p><div class="reading-tags">${[work.year, ...(work.genres || []).slice(0,5)].filter(Boolean).map(tag => `<span>${esc(tag)}</span>`).join('')}</div><p class="reading-description">${esc(descriptionOf(work) || '暂无作品简介，选择来源后可查看该来源的资料。')}</p><div class="reading-detail-actions"><button type="button" class="btn btn-play" data-reading-start>${icon('menu_book')}${state?.chapterTitle ? '继续阅读' : '选择来源阅读'}</button><button type="button" class="btn btn-info" data-reading-favorite aria-pressed="${!!state?.favorite}">${icon(state?.favorite ? 'bookmark' : 'bookmark_border')}<span>${state?.favorite ? '已收藏' : '收藏作品'}</span></button></div><p class="reading-resume-note" id="reading-resume-note">${state?.chapterTitle ? '上次读到：' + esc(state.chapterTitle) : getUser() ? '收藏与进度会随账号保存。' : '当前为访客，收藏与进度保存在此浏览器。'}</p></div></div><section class="reading-preview-section" id="reading-preview-section" hidden aria-labelledby="reading-preview-title"><div class="reading-section-heading"><div><p class="reading-eyebrow" id="reading-preview-eyebrow">章节内容</p><h3 id="reading-preview-title">章节内容</h3></div><button type="button" class="reading-small-button" data-reading-expand>${icon('open_in_full')}在阅读器中打开</button></div><div id="reading-preview" class="reading-preview" role="button" tabindex="0" aria-label="点击在阅读器中打开这一章"></div></section><section class="reading-source-section" aria-labelledby="reading-source-title"><div class="reading-section-heading"><div><p class="reading-eyebrow">选择适合你的阅读来源</p><h3 id="reading-source-title">阅读来源</h3></div><button type="button" class="reading-small-button" data-reading-search>${icon('refresh')}查找来源</button></div><form id="reading-source-search" class="reading-source-search"><label for="reading-source-query" class="sr-only">使用书名或别名查找来源</label><input id="reading-source-query" maxlength="100" value="${esc(work.title)}" placeholder="换个书名或别名查找"><button type="submit">查找</button></form><div id="reading-sources" aria-live="polite"><p class="reading-muted">正在读取来源…</p></div></section><section class="reading-chapter-section" id="reading-chapter-section" hidden aria-labelledby="reading-chapter-title"><div class="reading-section-heading"><div><p class="reading-eyebrow" id="reading-selected-source"></p><h3 id="reading-chapter-title">章节目录</h3></div><button type="button" class="reading-small-button" data-reading-reverse>${icon('swap_vert')}倒序</button></div><p id="reading-alignment" class="reading-alignment" hidden></p><label class="reading-chapter-filter"><span class="sr-only">搜索章节</span><input id="reading-chapter-query" type="search" placeholder="搜索章节名称" autocomplete="off"></label><div id="reading-chapters" class="reading-chapter-list"></div></section></div>`;
+    container.innerHTML = `<div class="reading-detail" data-reading-kind="${work.channel}"><div class="reading-detail-summary"><div class="reading-detail-cover reading-cover"><span class="reading-cover-fallback">${icon(work.channel === 'comic' ? 'auto_stories' : 'menu_book')}</span>${image ? `<img src="${esc(image)}" data-fallback="${esc(imageFallback)}" alt="${esc(work.title)}封面" decoding="async" referrerpolicy="no-referrer" width="400" height="600">` : ''}</div><div class="reading-detail-copy"><p class="reading-eyebrow">映集 · ${type}</p><h2 id="detail-title">${esc(work.title)}</h2>${work.originalTitle && work.originalTitle !== work.title ? `<p class="reading-original-title">${esc(work.originalTitle)}</p>` : ''}<p class="reading-author">${esc(author)}</p><div class="reading-tags">${[work.year, ...(work.genres || []).slice(0,5)].filter(Boolean).map(tag => `<span>${esc(tag)}</span>`).join('')}</div><p class="reading-description">${esc(descriptionOf(work) || '暂无作品简介，选择来源后可查看该来源的资料。')}</p><div class="reading-detail-actions"><button type="button" class="btn btn-play" data-reading-start>${icon('menu_book')}${state?.chapterTitle ? '继续阅读' : '选择来源阅读'}</button><button type="button" class="btn btn-info" data-reading-favorite aria-pressed="${!!state?.favorite}">${icon(state?.favorite ? 'bookmark' : 'bookmark_border')}<span>${state?.favorite ? '已收藏' : '收藏作品'}</span></button></div><p class="reading-resume-note" id="reading-resume-note">${state?.chapterTitle ? '上次读到：' + esc(state.chapterTitle) : getUser() ? '收藏与进度会随账号保存。' : '当前为访客，收藏与进度保存在此浏览器。'}</p></div></div><section class="reading-preview-section" id="reading-preview-section" hidden aria-labelledby="reading-preview-title"><div class="reading-section-heading"><div><p class="reading-eyebrow" id="reading-preview-eyebrow">章节内容</p><h3 id="reading-preview-title">章节内容</h3></div><button type="button" class="reading-small-button" data-reading-expand>${icon('open_in_full')}在阅读器中打开</button></div><div id="reading-preview" class="reading-preview" role="button" tabindex="0" aria-label="点击在阅读器中打开这一章"></div></section><section class="reading-source-section" aria-labelledby="reading-source-title"><div class="reading-section-heading"><div><p class="reading-eyebrow">选择适合你的阅读来源</p><h3 id="reading-source-title">阅读来源</h3></div><button type="button" class="reading-small-button" data-reading-search>${icon('refresh')}查找来源</button></div><form id="reading-source-search" class="reading-source-search"><label for="reading-source-query" class="sr-only">使用书名或别名查找来源</label><input id="reading-source-query" maxlength="100" value="${esc(work.title)}" placeholder="换个书名或别名查找"><button type="submit">查找</button></form><div id="reading-sources" aria-live="polite"><p class="reading-muted">正在读取来源…</p></div></section><section class="reading-chapter-section" id="reading-chapter-section" hidden aria-labelledby="reading-chapter-title"><div class="reading-section-heading"><div><p class="reading-eyebrow" id="reading-selected-source"></p><h3 id="reading-chapter-title">章节目录</h3></div><button type="button" class="reading-small-button" data-reading-reverse>${icon('swap_vert')}倒序</button></div><p id="reading-alignment" class="reading-alignment" hidden></p><label class="reading-chapter-filter"><span class="sr-only">搜索章节</span><input id="reading-chapter-query" type="search" placeholder="搜索章节名称" autocomplete="off"></label><div id="reading-chapters" class="reading-chapter-list"></div></section></div>`;
     {
       /* 漫画与小说共用内嵌阅读：来源与章节目录先收起，详情页直接把整章内容铺开。
          头部是「封面左上 + 右侧标题/作者/标签/简介/收藏」，去掉继续阅读与上次读到提示；
@@ -335,9 +405,11 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     const tags = document.querySelector('.reading-tags'); if (tags) tags.innerHTML = [work.year, ...(work.genres || []).slice(0,5)].filter(Boolean).map(tag => `<span>${esc(tag)}</span>`).join('');
     const author = document.querySelector('.reading-author'); if (author) author.textContent = work.author || work.director || '作者资料暂未收录';
     const description = document.querySelector('.reading-description'); if (description) description.textContent = descriptionOf(work) || '暂无作品简介，选择来源后可查看该来源的资料。';
-    const image = document.querySelector('.reading-detail-cover img'), url = safeImage(work.poster);
+    const image = document.querySelector('.reading-detail-cover img');
+    const { image: url, fallback } = coverImages(work);
+    if (image) image.dataset.fallback = fallback || '';
     if (url && image && image.getAttribute('src') !== url) { image.hidden = false; image.src = url; image.alt = work.title + '封面'; }
-    else if (url && !image) { const element = document.createElement('img'); element.src = url; element.alt = work.title + '封面'; element.width = 400; element.height = 600; document.querySelector('.reading-detail-cover')?.append(element); }
+    else if (url && !image) { const element = document.createElement('img'); element.src = url; element.dataset.fallback = fallback || ''; element.alt = work.title + '封面'; element.width = 400; element.height = 600; document.querySelector('.reading-detail-cover')?.append(element); }
   }
 
   function updateDetailState() {
@@ -1647,7 +1719,8 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
   contentBox.addEventListener('error', event => {
     if (event.target.tagName !== 'IMG') return;
     const figure = event.target.closest('.reader-page'); if (!figure) return;
-    /* 直连失败（防盗链、混合内容）先回退到服务端代理，代理也失败才提示重试。 */
+    /* 代理偶发失败先重试代理，再退回直连，最后才提示重试。 */
+    if (retryProxiedImage(event.target)) return;
     const fallback = event.target.dataset.fallback;
     if (fallback) { event.target.removeAttribute('data-fallback'); event.target.src = fallback; return; }
     figure.classList.add('has-error'); figure.querySelector('button').hidden = false;
@@ -1664,16 +1737,11 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     const image = retry.closest('.reader-page').querySelector('img'), src = image.getAttribute('src');
     if (!src) return; retry.textContent = '正在重新加载…'; image.removeAttribute('src'); image.src = src;
   });
-  document.addEventListener('error', event => {
-    if (event.target.tagName !== 'IMG' || !event.target.closest('.reading-cover')) return;
-    event.target.hidden = true;
-    /* 封面加载失败时不留下整屏空白：详情头部自动收成紧凑版。 */
-    event.target.closest('.reading-detail')?.classList.add('is-no-cover');
-  }, true);
   /* 预览图片直连失败先换服务端代理，再失败才亮出重试按钮，行为与阅读器一致。 */
   document.addEventListener('error', event => {
     if (event.target.tagName !== 'IMG' || !event.target.closest('#reading-preview')) return;
     const figure = event.target.closest('.reader-page'); if (!figure) return;
+    if (retryProxiedImage(event.target)) return;
     const fallback = event.target.dataset.fallback;
     if (fallback) { event.target.removeAttribute('data-fallback'); event.target.src = fallback; return; }
     figure.classList.add('has-error'); figure.querySelector('button').hidden = false;

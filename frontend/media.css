@@ -81,6 +81,10 @@ body.media-page main{padding-top:calc(var(--site-header-height) + 34px)}
 .comic-result-grid .poster-link,.comic-loading-card>div{width:100%;aspect-ratio:2/3}
 @media(max-width:800px){.comic-result-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));gap:16px;padding:0 4% 24px}.comic-source-chips{padding:0 4%}}
 .comic-result-grid>p{grid-column:1/-1}
+#comic-results.comic-virtual{display:block;overflow-anchor:none;padding:0 3.1% 30px}
+#comic-results.comic-virtual .comic-window-grid{display:grid;align-items:start;gap:clamp(16px,1.5vw,28px)}
+#comic-results.comic-virtual .comic-window-spacer{height:0}
+@media(max-width:800px){#comic-results.comic-virtual{padding:0 4% 24px}}
 .comic-browse-status{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;min-height:64px;padding:12px 4% 24px;color:var(--muted);font-size:13px;text-align:center}
 .comic-browse-status[hidden],.comic-browse-status button[hidden]{display:none}
 .comic-browse-status button:active{transform:scale(.98)}

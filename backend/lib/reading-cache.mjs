@@ -4,8 +4,8 @@ import { db } from './db.mjs';
 
 const TOC_TTL = 6 * 60 * 60 * 1000;
 const CHAPTER_TTL = 24 * 60 * 60 * 1000;
-const MEMORY_MAX = 300;
-const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024;
+const MEMORY_MAX = 60;
+const MAX_PAYLOAD_BYTES = 1 * 1024 * 1024;
 
 const memory = new Map();
 const tocKey = entryId => 'toc:' + entryId;

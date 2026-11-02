@@ -4,7 +4,7 @@ const fail = (status, message) => Object.assign(new Error(message), { status });
 
 /* 会话固定五分钟；超出容量时整会话失效，不截断作品或跳过上游余量。 */
 export function createComicBrowsePages({ listSources, runSource, makeWork, now = Date.now,
-  ttl = 5 * 60 * 1000, maxSessions = 32, maxPages = 128, maxBytes = 4 * 1024 * 1024,
+  ttl = 5 * 60 * 1000, maxSessions = 12, maxPages = 2000, maxCachedPages = 6, maxBytes = 4 * 1024 * 1024,
   setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   const sessions = new Map();
   const firstPages = new Map();
@@ -135,7 +135,13 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
     session.state = state;
     session.seen = seen;
     session.bytes += bytes;
-    session.pages.set(index, { result, completed: state.sources.length, total: state.sources.length });
+    session.nextIndex = index + 1;
+    session.pages.set(index, { result, completed: state.sources.length, total: state.sources.length, bytes });
+    while (session.pages.size > maxCachedPages) {
+      const [oldIndex, oldPage] = session.pages.entries().next().value;
+      session.pages.delete(oldIndex);
+      session.bytes -= oldPage.bytes || 0;
+    }
     return structuredClone(result);
   }
   async function browse(sourceId = '', { cursor = null, pageSize = 24, progressive = false, genre = '', fresh = false, genreMap = null } = {}) {
@@ -172,7 +178,7 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
         const selected = records.filter(source => !sourceId || source.id === sourceId);
         if (Buffer.byteLength(JSON.stringify(selected)) > maxBytes) throw fail(503, '来源配置超过分页缓存容量');
         session = { id: randomBytes(16).toString('hex'), scope, genre, size, fingerprint, records: structuredClone(selected),
-          expires: now() + ttl, generation, pages: new Map(), pending: new Map(), seen: new Set(), bytes: 0,
+          expires: now() + ttl, generation, pages: new Map(), pending: new Map(), seen: new Set(), bytes: 0, nextIndex: 0,
           state: { turn: 0, sources: selected.map(() => ({ cursor: null, buffer: [], done: false })) } };
         sessions.set(session.id, session);
         firstPages.set(key, session.id);
@@ -183,9 +189,10 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
       ? { ...page.result, pollCursor: token(session, index), pending: false, completed: page.completed, total: page.total }
       : page.result;
     if (session.pages.has(index)) return structuredClone(finalSnapshot(session.pages.get(index)));
+    if (index < session.nextIndex) throw fail(410, '推荐分页已过期，请重新读取首页');
     let job = session.pending.get(index);
     if (!job) {
-      if (index !== session.pages.size) throw fail(400, '推荐分页游标顺序无效');
+      if (index !== session.nextIndex) throw fail(400, '推荐分页游标顺序无效');
       job = { progressive, listeners: new Set(), notify() { for (const resolve of this.listeners) resolve(); } };
       session.pending.set(index, job);
       job.promise = build(session, index, job).finally(() => {

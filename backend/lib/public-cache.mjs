@@ -1,4 +1,4 @@
-const states=new WeakMap(),interval=250,maxEntries=512,maxBytes=64*1024*1024;
+const states=new WeakMap(),interval=250,maxEntries=256,maxBytes=24*1024*1024;
 const stateFor=db=>{let state=states.get(db);if(!state){state={entries:new Map(),bytes:0,version:null,checkedAt:-Infinity,epoch:-1,checking:null};states.set(db,state);}return state;};
 const remove=(state,key)=>{const entry=state.entries.get(key);if(entry){state.bytes-=entry.bytes||0;state.entries.delete(key);}};
 export function clearPublicCache(db){states.delete(db);}

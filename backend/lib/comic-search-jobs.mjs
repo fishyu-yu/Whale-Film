@@ -4,7 +4,7 @@ export function createComicSearchJobs({
   now = Date.now,
   ttl = 5 * 60 * 1000,
   failureTtl = 10 * 1000,
-  maxEntries = 128,
+  maxEntries = 64,
   initialWaitMs = 250,
   onSettled = null,
   setTimer = setTimeout,

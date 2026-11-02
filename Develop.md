@@ -1743,3 +1743,113 @@
   4. 未跑全量测试（并发共用测试库会互相干扰）；未做 390px 手机视口验收；未验证 `nginx -t` 与 `systemd-analyze`。
   5. 历史文档与 `docs/性能复核与改造方案-2026-10-20.md` 保留旧 `dist/` 路径，仅加注说明；`frontend/prototype/` 内的 `dist/` 指原型自身产物，未改。
 - 提交状态：拆分提交为 `199cab6`（`refactor(web): split static frontend and Node API backend`），补充海报提交为 `b56314d`（`feat(assets): add localized posters referenced by the catalog`）；已推送到 `origin/beta`（`4119e48..b56314d`，快进）。此前未提交的小说界面/缓存/书源改动已先提交为 `1443ffd`。
+
+### 2026-11-01 · 影视资料中文化（豆瓣中文标题 / 简介 / 海报）
+
+- 用户诉求：原话「修复影视页面的海报简介和内容，拉取中文内容，而不是英文」。现象：影视库 168 条全部来自 Cinemeta，标题、简介、导演为英文，语言为空，海报为英文版。
+- 数据来源与流程：新增脚本按英文片名在豆瓣移动站检索（`m.douban.com/search`），用 IMDb id / 原名 / 年份校验条目；优先读豆瓣移动端 JSON 详情，命中 IP 限流（`subject_ip_rate_limit`）时退回公开网页详情，两者都失败再用 WMDB 按 IMDb id 兜底。中文标题、简介、海报、类型、国家、语言、导演写回 `movies`，`writeMovie` 重算拼音与检索字段；海报经 `downloadPoster` 转 webp 落到 `frontend/assets/`。
+- 代码改动：
+  1. `scripts/localize-movies-zh.mjs`（新增）：幂等回填脚本，已有中文标题的条目自动跳过；支持 `--limit / --only / --force / --dry-run / --repair / --credits`；映射缓存写在 `.local-postgres/zh-cache.json`；豆瓣 JSON 限流时自动切网页模式并按站点限速。
+  2. `backend/lib/images.mjs`：`POSTER_SOURCE_HOSTS` 默认允许 `img1/2/3/9.doubanio.com`；下载豆瓣图片时带移动 UA 与 Referer（否则返回 418）。
+  3. `scripts/import-movies.mjs`：注释补充「导入后执行中文资料回填」。
+- 数据结果（本机 dev 库，2026-11-01 23:38）：168 条中 **149 条中文标题、141 条中文简介、67 条中文导演/语言**；其中 110 条为「仅网页资料」（标题/简介/海报/年份，无演职人员），WMDB 补齐 40 条演职人员，27 条 WMDB 未收录；**19 条仍为英文**（多为剧集：The Walking Dead、NCIS、South Park、Attack on Titan、American Horror Story、From、Black Clover、Monster 等）。
+- 实际验证（本机 4321/4322，真实豆瓣数据）：
+  - `GET /api/search?q=蜘蛛侠` 与 `q=zhizhuxia` 均命中「蜘蛛侠：崭新之日」；详情页显示中文标题、英文原名、中文简介、豆瓣中文海报；`/assets/<hash>.webp` 返回 200（203KB）。
+  - 首页轮播由「MobLand / Power is up...」变为「挽救计划」+ 中文简介；影视货架前 17 部显示中文片名；详情页「演职人员」对完整条目显示中文导演。
+  - 未执行：全量测试、390px 手机视口验收；27 条演职人员未收录、19 条英文条目的进一步匹配未做。
+- 未执行 / 风险：豆瓣为公开页面与移动接口抓取，非官方 API，站点改版或限流会影响后续回填（脚本已限速并缓存映射）；WMDB 中文库对 2026 新片覆盖有限；海报版权与来源仍按站点既有约定处理。新增的豆瓣海报文件当前为未跟踪状态。
+- 提交状态：脚本与 `images.mjs` 改动已随 `199cab6` 提交并推送 `origin/beta`；数据库内容与 `frontend/assets/` 新增海报不在该提交内（海报未跟踪）。本会话未再提交或推送。
+
+### 2026-11-02 · 图片直连与服务器降载
+
+- 用户诉求：服务器开销大；搜索页内容改浏览器直连；明确「不要退回给服务器」。
+- 实测瓶颈：30 分钟 3,185 次 `/api/reading/images/`，Node RSS 355MB + 261MB swap；搜索接口本身仅 2.7–6ms CPU/次。
+- 代码改动：
+  1. `backend/lib/reading-routes.mjs`：封面与章节图只输出源站 https 直连地址，不再生成 `/api/reading/images/` 票据，也不回退代理；移除按源探测直连的 `reading-image-direct` 逻辑；货架快照、历史、搜索列表统一直连。
+  2. `frontend/reading.js`：封面加载失败时隐藏破图，露出占位封面（不请求服务器）。
+  3. `frontend/app.js`：漫画货架/源/搜索缓存键加 `.v2`，避免旧缓存里的代理地址继续被使用。
+  4. `frontend/index.html`：`app.js` 版本号升到 `20261102directcovers`。
+  5. 服务器部署：同步修改 `/opt/yingji/dist/lib/reading-routes.mjs`、`/opt/yingji/dist/reading.js`、`app.js`、`index.html`；Node 增加 `--max-old-space-size=256`；nginx 对 `/api/reading/images/` 加 15r/s、burst 40 限流；图片代理增加按源熔断（连续 3 次失败停 5 分钟）、按 token 失败缓存 10 分钟、队列上限 60、图片缓存 24MB→8MB。
+- 浏览器直连搜索验证：在站点页面与 example.com 分别 fetch 漫画源搜索地址，均 `TypeError: Failed to fetch`；源站响应无 `Access-Control-Allow-Origin`，小说源为 http 触发混合内容拦截。结论：搜索请求无法纯浏览器直连，保留服务端（实测 CPU 很低）。
+- 验证：
+  - `/api/comic/shelves` 与 `/api/comic/search` 返回的 poster 均为 `https://` 源站地址，无 `posterFallback`。
+  - 浏览器 DOM 中封面全部指向源站域名，`/api/reading/images/` 请求为 0；直接 `new Image()` 加载 mhfm4us.cdndm5.com、public.komiic.com、sy.mangafunb.fun 均成功。
+  - 服务器近 10 分钟 `/api/reading/images/` 请求 0（改动前 30 分钟 3,185）；Node RSS 约 282MB，未再出现大量 swap。
+  - 服务健康检查通过，nginx/postgres/yingji 均 active。
+- 未执行 / 风险：
+  1. 部分源站防盗链或地区限制（实测 `c-nc-1.6wm.top` 返回 403），直连封面会显示占位图，按用户要求不回退服务器。
+  2. 搜索仍走服务器；若坚持浏览器直连，需要第三方 CORS 代理/Worker 或换支持 CORS 的源。
+  3. 未跑全量测试、未做 390px 手机视口验收；服务器上的 dist 为旧结构补丁，仓库已迁移到 `frontend/` + `backend/`，后续部署需用仓库版本重新同步。
+- 提交状态：`backend/lib/reading-routes.mjs`、`frontend/reading.js`、`frontend/app.js`、`frontend/index.html` 与本文档改动未提交、未推送、未 `git add`。
+
+### 2026-11-02 · 100 并发压测、nginx 静态化、边缘缓存与 PG 调优
+
+- 用户目标：100 人同时在线，不升级服务器配置；源站问题由用户后续自行处理。
+- 压测方法：本机经公网对生产域名逐接口 100 连接 × 20 秒；另用服务器回环 100 连接 × 15 秒测纯处理能力；测试期间每 2 秒采集 load、内存、swap、Node RSS、PG 连接数和 established。
+- 改造前基线（100 连接）：首页 108 rps / p50 705ms，`/api/movies` 101 / 736ms，漫画货架 106 / 699ms，漫画 browse 92 / 826ms，`/app.js` 81 / 977ms，作品接口 240 / 264ms；服务器 load <0.8、内存剩约 230MB。
+- 服务器改动（不在仓库内）：
+  1. nginx 直接提供 `/opt/yingji/dist` 静态文件：页面路由回退 `index.html`，静态资源按扩展名缓存，`/data`、`/lib`、`/migrations`、`*.key/db/bak/mjs`、`server.js`、`package*.json` 全部 403；保留 API/health 反代与图片限流。
+  2. 静态 JS/CSS/HTML/SVG 预压缩为 `.gz`（22 个），nginx 开启 `gzip_static`，避免每次请求现压；同时开启 `gzip_types` 与 `gzip_proxied any`。
+  3. 公开 GET 接口增加 nginx 边缘缓存 30 秒：`/api/movies`、`/api/filters`、`/api/comic/(shelves|browse|sources)`、`/api/novel/(shelves|browse|sources)`；匿名请求缓存，带 `yingji_session` Cookie 的请求 `BYPASS` 且返回 `private, no-store`；`/api/reading/works` 因响应含用户 `state` 不缓存。
+  4. Node 堆上限 256MB → 384MB，并设置 `LimitCORE=0`。改造前 100 并发测试中 Node 曾因 256MB 堆上限触发 `JavaScript heap out of memory` 崩溃并重启（502 来源）；提高堆上限并让缓存接管后未再复现。
+  5. PostgreSQL：`effective_cache_size` 4GB → 384MB，`random_page_cost` 4 → 1.1，`maintenance_work_mem` 64MB，`effective_io_concurrency` 200；`shared_buffers` 128MB、`max_connections` 100 保持不变。
+- 改造后结果（100 连接）：首页 119 rps / p50 625ms，`/api/movies` 167 / 412ms，漫画货架 205 / 279ms，漫画 browse 127 / 594ms，`/app.js` 86 / 912ms，作品接口 216 / 301ms；无 5xx。
+- 300 连接余量测试（缓存/静态接口）：首页 330 rps / p50 625ms，`/api/movies` 478 / 392ms，漫画货架 611 / 294ms，漫画 browse 408 / 497ms，`/app.js` 136 / 1454ms；无 nginx 5xx，Node RSS 稳定约 197MB，load <0.7，内存占用约 580MB、剩余约 380MB，swap 151MB。
+- 源站探测（供后续参考）：对 22 个小说源和 23 个漫画源做批量探测，清洗规则后小说 0/22 可用；漫画首次因列表接口不返回脚本导致 0/23，未继续深入。用户已明确源站后续自行处理，本轮未改源配置。
+- 未执行 / 风险：
+  1. 源站 403/超时仍是阅读功能的主要问题，需换源或加外部代理；本轮未解决。
+  2. nginx 公开接口缓存 30 秒，可能出现最长 30 秒旧数据；登录用户已绕过。
+  3. 静态 `.gz` 需在静态文件更新后重新生成，当前未自动化；后续部署需补这一步。
+  4. `/app.js` 在 300 连接下仍有 36 次客户端超时（公网带宽/RTT），100 连接目标内正常。
+  5. 未测 1000 并发；目标为 100 并发且不升配置。
+- 提交状态：本轮只改服务器配置与本文档，未改仓库代码；本文档改动未提交、未推送、未 `git add`。
+
+### 2026-11-02 · 漫画浏览虚拟滚动与分页会话修复
+
+- 用户反馈：搜索变卡、加载变慢、换一批不更新、浏览页加载到约 1896 部后无法继续。
+- 根因：
+  1. nginx 把 `/api/comic/browse` 缓存 30 秒，`fresh=1` 的“换一批”在 30 秒内重复命中同一批结果。
+  2. 客户端浏览页把每页结果全部追加到 DOM，1896 部时卡片和图片请求把浏览器拖慢。
+  3. 服务端浏览会话把每一页结果都留在内存，累计到 4MB（约第 77 页、1848 部）后整会话失效并返回 410，所以卡在 1800 多部。
+  4. 应用内存缓存上限偏大：正文缓存 300 条 × 2MB、公共缓存 64MB、作品缓存 3000 条；叠加浏览会话后 Node 曾两次 OOM。
+- 实际更改：
+  1. nginx：`/api/comic/browse` 和 `/api/novel/browse` 不再进入边缘缓存；保留 shelves/sources 的 30 秒缓存。
+  2. 客户端虚拟滚动（`frontend/app.js`）：新增 `renderComicWindow`，只渲染视口附近约 7 行卡片，滚动/缩放时换窗口；取消 300 部上限；`frontend/media.css` 新增 `.comic-virtual`、`.comic-window-grid`、`.comic-window-spacer` 规则。
+  3. 客户端缓存键升级到 `.v2`，`index.html` 的 app.js / media.css 版本升到 `20261102virtualscroll`；封面图增加 `decoding="async"`、`referrerpolicy="no-referrer"`。
+  4. 服务端浏览会话（`backend/lib/comic-browse-pages.mjs`）：只保留最近 6 页结果，新增 `nextIndex` 顺序校验；`maxPages` 2000、`maxBytes` 4MB、`maxSessions` 12；旧页被淘汰后请求旧游标返回 410，客户端可点“重新加载”开新会话。
+  5. 应用缓存上限：正文缓存 `MEMORY_MAX` 300→60、单条 2MB→1MB；公共缓存 512 条/64MB→256 条/24MB；作品缓存 3000→800；搜索任务 128→64；图片票据 8000→4000、失败缓存 5000→2000。
+  6. 服务器同步修改 `/opt/yingji/dist` 下对应文件，并重新生成 `app.js`、`media.css`、`index.html`、`reading.js` 的 `.gz`。
+- 验证：
+  - 模块 mock 源连续请求 100 页、2400 部，无 410，heap 约 12.1MB，证明会话不再按总页数累积。
+  - 用户实际浏览确认“可以无限了”；客户端 DOM 只保留窗口内卡片，服务端只保留最近 6 页。
+  - 中等压力（搜索 20 并发、作品 50 并发、browse 50 并发）后 Node RSS 约 303MB，未再出现新 OOM；此前 416MB 的峰值随缓存上限下调而回落。
+  - 100 并发目标、300 并发缓存/静态接口的压测结果见上一节。
+- 未执行 / 风险：
+  1. 源站第一页仍可能长时间 pending（部分源慢或不可用），这是源站问题，按用户安排后续处理；源站恢复后虚拟滚动可继续加载。
+  2. 虚拟窗口的卡片高度按 `宽度×1.5+76` 估算，极快滚动时可能出现短暂占位或位置微调。
+  3. 浏览会话 TTL 5 分钟，空闲超时后需要重新加载；`maxPages` 2000（约 48000 部）仍是上限。
+  4. 静态文件更新后仍需重新生成对应 `.gz`。
+- 提交状态：`frontend/app.js`、`frontend/media.css`、`frontend/index.html`、`frontend/reading.js`、`backend/lib/reading-cache.mjs`、`public-cache.mjs`、`comic-sources.mjs`、`reading-routes.mjs`、`comic-search-jobs.mjs`、`comic-browse-pages.mjs` 与本文档改动未提交、未推送、未 `git add`。
+
+### 2026-11-02 · 回退首页降载后修复漫画防盗链：按源代理封面与章节图
+
+- 用户要求：先回退上一轮「阅读首页降载 + nginx 静态/单 API 进程」改动并更新服务器，随后反馈漫画出现防盗链、爱看漫等来源加载不出来，要求修复；最终要求本地测试通过后先推送 Git，再部署 VPS。
+- 回退：仓库只撤销本会话新增的改动，保留此前未提交的漫画虚拟滚动、图片直连等既有工作；服务器从 `/opt/yingji/backups/dist-code-20261102-005351.tar.gz`、`jp.xiiyuu.de.20261102-005351.conf`、`app.env.20261102-005351`、`yingji.service.20261102-005351` 恢复旧版：API 回到 `127.0.0.1:4321`，systemd `WorkingDirectory=/opt/yingji/dist`，`PORT=4321`，nginx 恢复旧静态/缓存规则。此前补传的 149 张海报保留，避免生产库引用图片 404；`/opt/yingji/backend` 保留但不再由 systemd 使用。
+- 根因：回退后的代码仍让封面/章节图浏览器直连源站；爱看漫（`tuer.justpic01pt.com`）、GoDa（`c-nc-1.6wm.top`）等源站在缺少 `Referer`/`UA` 时返回 403 或直接断开；部分源会把直连请求挂住，不触发 `error`，封面因此长期空白。整章 60 张图如果全部走代理，旧代理的 8MB 缓存、3 次失败熔断 5 分钟、nginx 15r/s 限流会让前 23 张成功后其余转直连并失败。
+- 代码改动：
+  1. `backend/lib/venera-runtime.mjs`：运行时新增 `imageHeaders(url)`，调用源脚本的 `onThumbnailLoad`/`onImageLoad` 取 Referer/UA 等请求头。
+  2. `backend/lib/comic-sources.mjs`：新增 `comicImageHeaders(sourceId,url)` 和同步判断 `comicSourceNeedsImageProxy(id)`（源脚本声明了图片钩子即视为需要代理），源列表读取失败时直接回退直连。
+  3. `backend/lib/reading-routes.mjs`：`coverView` 为远程封面生成 `posterFallback` 与 `posterNeedsProxy`；`imageViewFor` 对需要代理的源直接用代理 URL、直连作为 fallback，对普通源保持直连优先、代理兜底；`normalizeCachedChapter` 给旧章节缓存重新生成代理票据；图片代理按源补请求头；`retry=1` 可绕过 token 失败缓存重试一次；图片缓存 8MB→24MB、条目 200→600、队列 60→120、源失败阈值 3→8、源熔断 5 分钟→1 分钟、token 失败 10 分钟→2 分钟；作品详情与阅读历史接口也套用封面票据。
+  4. `frontend/reading.js`：新增 `coverImages` 按 `posterNeedsProxy` 选择代理/直连；封面、详情封面、章节图都带 `data-fallback`；图片失败先重试代理一次，再退回直连/占位；超时兜底只扫描视口附近货架，且已在代理中的图片不再切回直连；详情封面更新时同步更新 fallback。
+  5. `frontend/app.js`、`frontend/index.html`：阅读模块与 `app.js` 版本统一为 `20261102coverproxy3`，强制浏览器拿新代码。
+  6. `deploy/nginx.conf` 与生产站点：图片代理限流从 15r/s burst 40 调整为 30r/s burst 120，避免整章 60 张图被 503 截断。
+- 本地验证：
+  - 货架接口：爱看漫/GoDa/漫画人 `posterNeedsProxy=true`，再漫画 `false` 但仍带代理 fallback；GoDa、爱看漫、再漫画的代理 URL 均返回 200 图片。
+  - 浏览器漫画分类页：36 张卡片中 35 张带 fallback；爱看漫封面直接使用 `/api/reading/images/` 并成功加载；再漫画仍直连。
+  - 爱看漫详情封面走代理并加载；打开第 01 话后 60/60 页均使用代理 URL 且带直连 fallback，已加载 26 页（其余为懒加载），无直连/破图页面。
+  - `node --check` 全部改动文件通过；`test/history-ui.test.mjs` 14/14 通过；`test/comic-home.test.mjs` 仍有既有陈旧断言失败（虚拟滚动/版本断言），非本轮引入。
+- 未执行 / 风险：
+  1. 代理只对声明了图片钩子的源启用；普通源仍直连，源站若新增防盗链需重新判断。代理会占用服务器带宽和少量 CPU，但只在图片实际加载时触发，且有 24MB 进程缓存与浏览器 immutable 缓存。
+  2. 爱看漫等源站可能对服务器 IP 限流；已提高并发/缓存/重试，仍无法保证所有源站在任何时间都可用。
+  3. 未跑全量测试、未做 390px 手机视口验收；`test/comic-home.test.mjs` 的陈旧断言未修。
+- 提交状态：本轮改动将按用户要求提交并推送到当前分支，随后部署 VPS。

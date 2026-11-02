@@ -8,10 +8,9 @@ import { checkedUrl } from './legado-source.mjs';
 import { prepareLegadoImport, saveLegadoImport } from './legado-import.mjs';
 import { fetchLegadoText } from './legado-net.mjs';
 import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent, fetchSourceImage, SourceError } from './reading-providers.mjs';
-import { configureVirtualPersistence, persistVirtualWork, listComicSources, listComicCategories, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, getVirtualSources, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, setComicSourcesEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck, configureShelfRestore, configureSearchRestore, configureShelfInvalidation, resolveSourceAllCategory, ALL_CATEGORY_SCOPE } from './comic-sources.mjs';
+import { configureVirtualPersistence, persistVirtualWork, listComicSources, listComicCategories, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, getVirtualSources, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, comicImageHeaders, comicSourceNeedsImageProxy, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, setComicSourcesEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck, configureShelfRestore, configureSearchRestore, configureShelfInvalidation, resolveSourceAllCategory, ALL_CATEGORY_SCOPE } from './comic-sources.mjs';
 import { readComicShelfIndex, readComicShelfItems, readComicShelfGenreMap, restoreComicShelfWork, removeComicShelfSources, comicShelfStatus, buildComicShelfSnapshot, publishComicShelfSnapshot } from './comic-shelves.mjs';
 import { readComicSearchWork } from './comic-search-cache.mjs';
-import { directDecision, ensureDirectDecision } from './reading-image-direct.mjs';
 import { readCachedChapterList, writeCachedChapterList, readCachedChapter, writeCachedChapter } from './reading-cache.mjs';
 
 configureVirtualPersistence(db);
@@ -47,47 +46,49 @@ function ticketFor(sourceId, url, headers) {
   const token = hash(sourceId + '\n' + stableImageURL(url) + '\n' + (clean ? JSON.stringify(clean) : ''), 48);
   imageTickets.set(token, { sourceId, url, headers: clean, expires: now() + TICKET_TTL });
   /* 有界清理，避免长时间运行后无限增长。 */
-  if (imageTickets.size > 20000) {
+  if (imageTickets.size > 4000) {
     const deadline = now();
-    for (const [key, value] of imageTickets) if (value.expires < deadline || imageTickets.size > 15000) imageTickets.delete(key);
+    for (const [key, value] of imageTickets) if (value.expires < deadline || imageTickets.size > 3000) imageTickets.delete(key);
   }
   return '/api/reading/images/' + token;
 }
 
-/* 图片地址：Venera 源的 https 图优先直连，省掉服务端转发与带宽；   同时给出代理地址作为兜底，前端 onerror 时自动回退，源站防盗链也不会裂图。
-   直连是否可用由 reading-image-direct 按源探测后决定：防盗链源会返回 200 的
-   提示图而 onerror 不触发，未探测过的源一律先走代理，保证内容正确。 */
-function imageViewFor(source, url, headers, allowDirect = false) {
-  const proxy = ticketFor(source.id, url, headers);
-  const direct = allowDirect && source.engine === 'venera' && /^https:\/\//i.test(String(url || ''));
-  return direct ? { url, fallback: proxy } : { url: proxy, fallback: '' };
+/* 封面优先直连源站；声明了防盗链钩子的源直接走代理，其余源失败时再用 posterFallback。 */
+function coverView(sourceId, raw) {
+  const value = String(raw || '');
+  const remote = /^https?:\/\//i.test(value);
+  return { poster: value || 'assets/reading-cover.svg', posterFallback: remote ? ticketFor(sourceId, value) : '', posterNeedsProxy: remote && comicSourceNeedsImageProxy(sourceId) };
 }
 
-/* 章节正文图片列表：已记住结论的源直接按结论出地址；未探测过的源当场探一页，
-   最多等 2.5 秒，超时先按代理返回（内容一定正确），探测在后台继续并落盘。 */
+/* 章节图同样按源决定：需要请求头的源直接走代理，其余源先直连、失败再走代理。 */
+function imageViewFor(source, url, headers) {
+  const value = String(url || '');
+  if (!/^https:\/\//i.test(value)) return { url: '', fallback: '' };
+  const ticket = ticketFor(source.id, value, headers);
+  return comicSourceNeedsImageProxy(source.id) ? { url: ticket, fallback: value } : { url: value, fallback: ticket };
+}
+
 async function chapterImageView(source, pages) {
   const list = Array.isArray(pages) ? pages : [];
-  let decided = directDecision(source.id, source);
-  if (decided === undefined && source.engine === 'venera') {
-    const sample = list.find(page => page && /^https:\/\//i.test(String(page.url || '')));
-    if (sample) {
-      await Promise.race([
-        ensureDirectDecision(source, sample.url, sample.headers).catch(() => {}),
-        new Promise(resolve => setTimeout(resolve, 2500)),
-      ]);
-      decided = directDecision(source.id, source);
-    }
-  }
-  return list.map(page => imageViewFor(source, page.url, page.headers, decided === true));
+  return list.map(page => imageViewFor(source, page.url, page.headers));
 }
 
-/* 列表封面同样走本地代理：源站大多不返回缓存头，刷新一次要重下几十张小图。
+/* 旧缓存里的章节图可能只有直连地址；命中缓存时重新生成代理票据，避免升级后仍显示空白。 */
+function normalizeCachedChapter(content, source) {
+  if (!content || content.type !== 'images' || !Array.isArray(content.pages)) return content;
+  return {
+    ...content,
+    pages: content.pages.map(page => imageViewFor(source, typeof page === 'string' ? page : page?.url, page && typeof page === 'object' ? page.headers : null)),
+  };
+}
+
+/* 列表封面优先直连源站，代理地址作为前端 onerror 的兜底；
    返回新对象而不改原对象——搜索/货架结果来自进程内缓存，改写会污染缓存。 */
 function withCoverTickets(value, depth = 0) {
   if (Array.isArray(value)) return value.map(item => withCoverTickets(item, depth + 1));
   if (!value || typeof value !== 'object' || depth > 4) return value;
   const copy = { ...value };
-  if (typeof copy.poster === 'string' && /^https?:\/\//i.test(copy.poster) && copy.sourceId) copy.poster = ticketFor(copy.sourceId, copy.poster);
+  if (typeof copy.poster === 'string' && /^https?:\/\//i.test(copy.poster) && copy.sourceId) Object.assign(copy, coverView(copy.sourceId, copy.poster));
   for (const key of Object.keys(copy)) {
     const child = copy[key];
     if (child && typeof child === 'object' && key !== 'poster') copy[key] = withCoverTickets(child, depth + 1);
@@ -183,7 +184,7 @@ const novelWorkRow = (id, title, author, summary, cover, sourceId) => {
     id, ord: 0, title, originalTitle: title, year: null, channel: 'novel', type: 'novel',
     genres: [], countries: [], language: '', director: author || '', runtime: 0,
     summary: summary || '', source: '', sourceId: sourceId || '', sourceUrl: '',
-    poster: raw && sourceId ? ticketFor(sourceId, raw) : raw || 'assets/reading-cover.svg',
+    poster: raw || 'assets/reading-cover.svg',
     posterRaw: raw,
     backdrop: '', logo: '', py: '', pyAb: '',
     extra: {}, source_count: 0, state: null,
@@ -300,9 +301,8 @@ function reviveShelfItems(items) {
   return (Array.isArray(items) ? items : []).map(work => {
     if (!work || typeof work !== 'object') return work;
     const raw = String(work.posterRaw || '');
-    const sourceId = String(work.sourceId || '');
-    /* 票据只在本进程有效：从库里读回来的封面要重新开票。 */
-    return raw && sourceId ? { ...work, poster: ticketFor(sourceId, raw) } : work;
+    /* 封面直接给源站地址，不再开本进程票据。 */
+    return raw ? { ...work, poster: raw } : work;
   });
 }
 async function readShelfSnapshot(sourceId, genre) {
@@ -384,6 +384,7 @@ export async function warmNovelShelves({ limit = 6 } = {}) {
 
 /* 图片排队与进程内缓存：源站对同一 IP 的并发很敏感，一股脑发二三十张会大面积超时。 */
 const IMAGE_CONCURRENCY = 4;
+const IMAGE_QUEUE_MAX = 120;
 const imageQueues = new Map();
 function withImageSlot(key, task) {
   const state = imageQueues.get(key) || { active: 0, queue: [] };
@@ -398,11 +399,12 @@ function withImageSlot(key, task) {
     });
   };
   if (state.active < IMAGE_CONCURRENCY) return run();
+  if (state.queue.length >= IMAGE_QUEUE_MAX) return Promise.reject(new Error('图片队列已满'));
   return new Promise((resolve, reject) => { state.queue.push(() => run().then(resolve, reject)); });
 }
 
 const imageBytes = new Map();
-const IMAGE_BYTES_MAX = 400;
+const IMAGE_BYTES_MAX = 600;
 const IMAGE_BYTES_TOTAL = 24 * 1024 * 1024;
 let imageBytesUsed = 0;
 function rememberImage(token, data, mime) {
@@ -416,6 +418,42 @@ function rememberImage(token, data, mime) {
     if (oldest === undefined) break;
     imageBytesUsed -= imageBytes.get(oldest).data.length;
     imageBytes.delete(oldest);
+  }
+}
+
+/* 源站长时间不可达时，避免每张图都等满超时再重试：同一源连续失败后熔断 5 分钟，
+   同一张图失败后 10 分钟内直接返回 502，不再占用队列和内存。 */
+const IMAGE_FAIL_THRESHOLD = 8;
+const IMAGE_SOURCE_COOLDOWN = 60 * 1000;
+const IMAGE_TOKEN_COOLDOWN = 2 * 60 * 1000;
+const imageSourceFails = new Map();
+const imageTokenFails = new Map();
+function imageSourceBlocked(id) {
+  const state = imageSourceFails.get(id);
+  if (!state) return false;
+  if (state.until > now()) return true;
+  imageSourceFails.delete(id);
+  return false;
+}
+function noteImageSuccess(id) { imageSourceFails.delete(id); }
+function noteImageFailure(id) {
+  const state = imageSourceFails.get(id) || { count: 0, until: 0 };
+  state.count++;
+  if (state.count >= IMAGE_FAIL_THRESHOLD) { state.count = 0; state.until = now() + IMAGE_SOURCE_COOLDOWN; }
+  imageSourceFails.set(id, state);
+}
+function imageTokenFailed(token) {
+  const until = imageTokenFails.get(token);
+  if (!until) return false;
+  if (until > now()) return true;
+  imageTokenFails.delete(token);
+  return false;
+}
+function rememberImageFailure(token) {
+  imageTokenFails.set(token, now() + IMAGE_TOKEN_COOLDOWN);
+  if (imageTokenFails.size > 2000) {
+    const deadline = now();
+    for (const [key, until] of imageTokenFails) if (until < deadline || imageTokenFails.size > 1500) imageTokenFails.delete(key);
   }
 }
 
@@ -618,7 +656,7 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
         ORDER BY ${favorite ? 'st.updated_at' : 'st.last_visited_at'} DESC LIMIT 500`).all(user.id);
       for (const row of virtual) {
         const work = row.snapshot?.work
-          ? { ...row.snapshot.work, poster: /^https?:\/\//i.test(row.snapshot.work.poster || '') ? ticketFor(row.snapshot.sourceId, row.snapshot.work.poster) : row.snapshot.work.poster }
+          ? { ...row.snapshot.work, poster: row.snapshot.work.posterRaw || row.snapshot.work.poster }
           : staleWork(row, 'comic');
         items.push({
           ...work,
@@ -654,7 +692,7 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
         });
       }
     }
-    return done(200, { items: items.slice(0,500) });
+    return done(200, { items: withCoverTickets(items.slice(0,500)) });
   }
 
   if (req.method === 'DELETE' && pathname === '/api/reading/history') {
@@ -706,7 +744,7 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
       const virtual = await getVirtualWork(workId);
       if (!virtual) return done(404, { error: '作品缓存已过期，请重新搜索' });
       if (req.method === 'GET' && rest === '') {
-        return done(200, { work: virtual, state: await stateOf(user?.id, workId) });
+        return done(200, { work: withCoverTickets(virtual), state: await stateOf(user?.id, workId) });
       }
       if (req.method === 'GET' && rest === '/sources') {
         return done(200, { items: await getVirtualSources(workId) });
@@ -722,7 +760,7 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
 
     if (req.method === 'GET' && rest === '') {
       const state = await stateOf(user?.id, workId);
-      return done(200, { work: workOf(work), state });
+      return done(200, { work: withCoverTickets(workOf(work)), state });
     }
 
     if (req.method === 'PUT' && rest === '/state') {
@@ -882,7 +920,7 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
     /* 正文是静态文本，命中缓存就直接回，源站都不用碰。 */
     const cachedChapter = await readCachedChapter(entryId, chapterKey);
     if (cachedChapter) {
-      return done(200, { id: chapterKey, content: cachedChapter, source: { name: entry.source_name, engine: entry.engine }, cached: true });
+      return done(200, { id: chapterKey, content: normalizeCachedChapter(cachedChapter, source), source: { name: entry.source_name, engine: entry.engine }, cached: true });
     }
     try {
       const content = await getSourceContent(source, entryRow, { id: rawChapterId });
@@ -903,6 +941,7 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
   const imageMatch = pathname.match(/^\/api\/reading\/images\/([a-f0-9]{48})$/);
   if (imageMatch) {
     const token = imageMatch[1];
+    const retryRequest = url.searchParams.get('retry') === '1';
     const ticket = imageTickets.get(token);
     if (!ticket || ticket.expires < now()) return done(404, { error: '图片地址已过期' });
     /* 票据是对「源 + 图片地址 + 请求头」的确定性哈希，同一张图的地址永远一致，
@@ -927,23 +966,34 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
       if (local) source = { id: local.id, engine: 'venera', config: { script: local.script } };
     }
     if (!source) return done(404, { error: '来源不存在' });
+    if (!retryRequest && imageTokenFailed(token)) return done(502, { error: '图片暂时不可用' });
+    if (imageSourceBlocked(source.id)) { rememberImageFailure(token); return done(502, { error: '图片源暂时不可用' }); }
+    /* 封面票据没有携带请求头时，向源脚本要一份缩略图头（Referer/UA），
+       解决 c-nc-1.6wm.top 这类不带 Referer 就 403 的防盗链。 */
+    let requestHeaders = ticket.headers;
+    if (!requestHeaders && source.engine === 'venera') {
+      try { requestHeaders = await comicImageHeaders(ticket.sourceId, ticket.url); } catch {}
+    }
     try {
       /* 首页一屏就要二三十张封面，全放出去源站会大面积超时，
          按源排队（4 路）比一口气打过去更快拿到图；失败再给一次机会。 */
       const loadCover = async () => {
-        try { return await fetchSourceImage({ id: source.id, engine: source.engine, config: source.config }, ticket.url, ticket.headers); }
+        try { return await fetchSourceImage({ id: source.id, engine: source.engine, config: source.config }, ticket.url, requestHeaders); }
         catch (error) {
           await new Promise(resolve => setTimeout(resolve, 400));
-          return fetchSourceImage({ id: source.id, engine: source.engine, config: source.config }, ticket.url, ticket.headers);
+          return fetchSourceImage({ id: source.id, engine: source.engine, config: source.config }, ticket.url, requestHeaders);
         }
       };
       const { data, mime } = await withImageSlot(source.id, loadCover);
+      noteImageSuccess(source.id);
       const type = mime || 'application/octet-stream';
       rememberImage(token, data, type);
       res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cacheControl, 'ETag': etag, 'Content-Length': data.length });
       res.end(data);
       return true;
     } catch (error) {
+      noteImageFailure(source.id);
+      rememberImageFailure(token);
       json(res, 502, { error: error.message || '图片读取失败' });
       return true;
     }

@@ -4,7 +4,7 @@ import {VirtualGrid} from './virtual-grid.js';
 import {libraryQuery} from './query-cache.js';
 import { initAuthUI, getUser, authHeaders } from './auth-ui.js';
 import { initMediaWheel } from './media-wheel.js';
-import { initReading } from './reading.js?v=20261101novelnext';
+import { initReading } from './reading.js?v=20261102coverproxy3';
 const $=id=>document.getElementById(id);
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const account=getUser();
@@ -154,13 +154,13 @@ function loadComicShelfGenres(){
  if(comicShelfGenresError&&Date.now()-comicShelfGenresAt<COMIC_GENRE_RETRY_MS)return comicShelfGenresPromise||Promise.resolve();
  /* 全源题材列表走会话缓存，进分类页时 chips 立即可用；带源的列表随选择即时取。
    空列表不读写缓存，避免把一次异常结果记住半小时。 */
- if(!source&&comicShelfGenres===null){try{const cached=JSON.parse(sessionStorage.getItem('yingji.comicShelfGenres'));if(cached&&Date.now()-cached.t<30*60*1000&&Array.isArray(cached.items)&&cached.items.length){comicShelfGenres=cached.items;comicShelfGenresSource='';return Promise.resolve();}}catch{}}
+ if(!source&&comicShelfGenres===null){try{const cached=JSON.parse(sessionStorage.getItem('yingji.comicShelfGenres.v2'));if(cached&&Date.now()-cached.t<30*60*1000&&Array.isArray(cached.items)&&cached.items.length){comicShelfGenres=cached.items;comicShelfGenresSource='';return Promise.resolve();}}catch{}}
  comicShelfGenresError='';comicShelfGenresSource=source;comicShelfGenres=null;
  comicShelfGenresPromise=(async()=>{
   try{const data=await request('/api/comic/shelves'+(source?'?source='+encodeURIComponent(source):''),{signal:AbortSignal.timeout(20000)});
    comicShelfGenres=(Array.isArray(data.shelves)?data.shelves:[]).filter(item=>item&&item.genre&&item.genre!=='__all__').map(item=>({genre:String(item.genre),name:String(item.name||item.genre),count:Number(item.count)||0}));
    comicShelfGenresAt=Date.now();
-   if(!source&&comicShelfGenres.length){try{sessionStorage.setItem('yingji.comicShelfGenres',JSON.stringify({t:Date.now(),items:comicShelfGenres}))}catch{}}
+   if(!source&&comicShelfGenres.length){try{sessionStorage.setItem('yingji.comicShelfGenres.v2',JSON.stringify({t:Date.now(),items:comicShelfGenres}))}catch{}}
   }
   catch(error){comicShelfGenresError=error.name==='TimeoutError'?'题材读取超时，请重试。':'题材读取失败：'+(error.message||'请重试。');comicShelfGenres=null;comicShelfGenresSource=null;comicShelfGenresAt=Date.now();}
   finally{comicShelfGenresPromise=null;if(state.media==='comic')renderComicFilters();}
@@ -821,11 +821,11 @@ function scheduleNovelHome(){
 function loadComicSources(){
  if(comicSourcesPromise)return comicSourcesPromise;
  /* 命中会话缓存先预填，界面立即渲染；仍发起后台请求保持数据新鲜。 */
- if(comicSources===null){try{const cached=JSON.parse(sessionStorage.getItem('yingji.comicSources'));if(cached&&Date.now()-cached.t<30*60*1000&&Array.isArray(cached.items))comicSources=cached.items;}catch{}}
+ if(comicSources===null){try{const cached=JSON.parse(sessionStorage.getItem('yingji.comicSources.v2'));if(cached&&Date.now()-cached.t<30*60*1000&&Array.isArray(cached.items))comicSources=cached.items;}catch{}}
  comicSourcesPromise=(async()=>{
   try{
    const data=await request('/api/comic/sources');comicSources=data.items||[];
-   try{sessionStorage.setItem('yingji.comicSources',JSON.stringify({t:Date.now(),items:comicSources}))}catch{}
+   try{sessionStorage.setItem('yingji.comicSources.v2',JSON.stringify({t:Date.now(),items:comicSources}))}catch{}
   }catch{comicSources=[];}
   finally{comicSourcesPromise=null;}
   if(state.media==='comic'&&!['history','favorites'].includes(state.view)){
@@ -837,7 +837,7 @@ function scheduleComicSearch(){
  cancelComicSearch();const q=state.q.trim(),source=comicSourceId,genre=state.genre||'',version=comicSearchVersion;
  const controller=comicSearchController=new AbortController();
  const box=$('comic-results');if(!box)return;
- const searchCacheKey='yingji.comicSearch.'+JSON.stringify([q,source,genre]);
+ const searchCacheKey='yingji.comicSearch.v2.'+JSON.stringify([q,source,genre]);
  let cachedItems=null;
  try{const cached=JSON.parse(sessionStorage.getItem(searchCacheKey));if(cached&&Date.now()-cached.t<30*24*60*60*1000&&Array.isArray(cached.items))cachedItems=cached.items;}catch{}
  if(cachedItems)box.innerHTML=cachedItems.map((m,i)=>movieCard(m,i)).join('');
@@ -884,6 +884,28 @@ function scheduleComicSearch(){
  };
  poll();
 }
+/* 漫画浏览的窗口渲染：只把视口附近的卡片放进 DOM，滚动时再换窗口。
+   这样取消 300 部上限后，加载几千部也不会把页面 DOM 和图片全部堆起来。 */
+function renderComicWindow(box,entry){
+ if(!box||!entry?.items||!box.clientWidth)return;
+ box.classList.add('comic-virtual');
+ const narrow=innerWidth<=800;
+ const gap=narrow?16:Math.min(28,Math.max(16,innerWidth*0.015));
+ const minW=narrow?120:Math.min(240,Math.max(140,innerWidth*0.112));
+ const pad=box.clientWidth*(narrow?0.04:0.031)*2;
+ const cols=Math.max(1,Math.floor((box.clientWidth-pad+gap)/(minW+gap)));
+ const width=Math.max(0,(box.clientWidth-pad-gap*(cols-1))/cols);
+ const cardHeight=width*1.5+76,stride=cardHeight+gap;
+ const total=entry.items.length,rows=Math.ceil(total/cols);
+ const boxTop=box.getBoundingClientRect().top+window.scrollY;
+ const first=Math.max(0,Math.floor((window.scrollY-boxTop)/stride)-3);
+ const last=Math.min(rows,Math.ceil((window.scrollY+innerHeight-boxTop)/stride)+4);
+ const start=first*cols,end=Math.min(total,last*cols);
+ if(entry.window&&entry.window.start===start&&entry.window.end===end&&entry.window.total===total&&entry.window.cols===cols)return;
+ const top=first*stride,bottom=Math.max(0,(rows-last)*stride);
+ box.innerHTML=`<div class="comic-window-spacer" style="height:${top}px"></div><div class="comic-window-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));gap:${gap}px">${entry.items.slice(start,end).map((m,i)=>movieCard(m,start+i)).join('')}</div><div class="comic-window-spacer" style="height:${bottom}px"></div>`;
+ entry.window={start,end,total,cols};
+}
 function scheduleComicBrowse({fresh=false}={}){
  cancelComicSearch();const source=comicSourceId,version=comicSearchVersion;
  const box=$('comic-results'),sentinel=$('comic-browse-sentinel'),message=$('comic-browse-message'),more=$('comic-browse-more');if(!box||!sentinel||!message||!more)return;
@@ -896,8 +918,7 @@ function scheduleComicBrowse({fresh=false}={}){
  sentinel.hidden=false;
  const paint=()=>{
   if(!current())return;
-  if(entry.box!==box||box.comicBrowseEntry!==entry){box.innerHTML=entry.items.map((m,i)=>movieCard(m,i)).join('');entry.box=box;box.comicBrowseEntry=entry;entry.rendered=entry.items.length;}
-  else if(entry.items.length>entry.rendered){if(!entry.rendered)box.innerHTML='';box.insertAdjacentHTML('beforeend',entry.items.slice(entry.rendered).map((m,i)=>movieCard(m,entry.rendered+i)).join(''));entry.rendered=entry.items.length;}
+  renderComicWindow(box,entry);
   if(!entry.items.length)box.innerHTML=entry.error?'<p class="reading-home-empty">推荐暂时无法加载，请重试。</p>':!entry.hasMore?`<p class="reading-home-empty">${entry.genre?'当前来源下没有可用的“'+escapeHTML(entry.genre)+'”漫画，可切换源、重置分类或重试。':entry.warnings.size?'暂时没有可用的源推荐，请重试或选择其他源。':'这个源没有提供推荐页，直接搜索漫画名或作者即可。'}</p>`:comicLoadingCards();
   const waiting=session.loading||entry.pending;box.setAttribute('aria-busy',String(waiting));more.hidden=waiting;more.disabled=waiting;
   const note=$('comic-search-note');if(note){note.textContent=[entry.items.length?`已加载 ${entry.items.length} 部`:'',entry.pending?`其余来源加载中 ${entry.completed}/${entry.total}`:'',entry.warnings.size?`${entry.warnings.size} 个源暂不可用`:''].filter(Boolean).join(' · ');note.title=[...entry.warnings].join('；');}

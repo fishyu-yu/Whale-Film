@@ -2,6 +2,7 @@
    搜索/详情/目录/图片全部按需向 Venera 兼容源请求，
    作品与来源条目使用有界缓存，账号历史中的作品可由数据库快照恢复。 */
 import fs from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createVeneraRuntime, fetchVeneraScript } from './venera-runtime.mjs';
@@ -23,7 +24,7 @@ const DATA_DIR = path.join(import.meta.dirname, '..', 'data');
 const FILE = path.join(DATA_DIR, 'comic-sources.json');
 const MAX_SCRIPT = 512 * 1024;
 const WORK_TTL = 6 * 60 * 60 * 1000;
-const MAX_WORKS = 3000;
+const MAX_WORKS = 800;
 /* 仓库里混有成人内容源，导入时跳过，避免默认出现在全年龄漫画频道。 */
 const BLOCKED_KEYS = new Set(['nhentai', 'ehentai', 'wnacg', 'jm', 'hitomi', 'picacg', 'mh18', 'hcomic', 'hot_manga', 'mycomic']);
 /* 需要自建服务或当前网络下封面不可用的源，导入后默认停用，可在后台手动启用。 */
@@ -97,6 +98,26 @@ export async function listComicSources({ enabledOnly = false } = {}) {
 export async function getComicSource(id) {
   const list = await readFile();
   return list.find(source => source.id === id) || null;
+}
+
+/* 源脚本声明了 onThumbnailLoad/onImageLoad，说明源站图片需要 Referer/UA 等请求头，
+   浏览器直连大概率被防盗链拦截；这类源的封面直接走本站代理，其余源仍然直连。 */
+export function comicSourceNeedsImageProxy(id) {
+  let list = cache;
+  if (!Array.isArray(list)) {
+    try { const data = JSON.parse(readFileSync(FILE, 'utf8')); list = Array.isArray(data.sources) ? data.sources : []; cache = list; }
+    catch { list = []; }
+  }
+  const source = list.find(item => item.id === id);
+  return !!(source?.script && /onThumbnailLoad|onImageLoad/.test(source.script));
+}
+
+/* 图片代理兜底：源站防盗链需要 Referer/UA 时，从源脚本的 onThumbnailLoad/onImageLoad 取。 */
+export async function comicImageHeaders(sourceId, url) {
+  const source = await getComicSource(sourceId);
+  if (!source?.script) return null;
+  const runtime = await createVeneraRuntime({ id: source.id, name: source.name, config: { script: source.script } });
+  return runtime.imageHeaders ? runtime.imageHeaders(url) : null;
 }
 
 export async function importComicSource({ name, script, scriptUrl, enabled = true }) {
