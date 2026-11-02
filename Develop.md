@@ -1858,3 +1858,22 @@
   2. 爱看漫章节接口对 VPS 地区返回 403，属于源站地区封锁；不配置允许地区的出站代理或更换来源时无法在 VPS 上读取。跨源搜索对该作品目前只返回爱看漫本身，需换书名/导入其他源。
   3. 未跑全量测试、未做 390px 手机视口验收；`test/comic-home.test.mjs` 的陈旧断言未修。
 - 提交状态：代理与限流修复已提交为 `6fde9be`，失败提示/代理说明为 `9345320`，均已推送 `origin/beta`；`coverproxy4` 已部署到 VPS。爱看漫章节的地区封锁仍需出站代理或更换来源，未在本轮解决。
+
+### 2026-11-02 · 按用户要求关闭图片代理，恢复直连；历史缓存过期自动重搜
+
+- 用户要求：原话「之前是不是都不走代理，那都不走代理吧，播放不了用户开梯子可以看吗」；随后补充「点击历史记录漫画，会加载不了，显示缓存过期，重新搜索，但是他不自动重新搜索好给我，修复」。
+- 直连改动：
+  1. `backend/lib/reading-routes.mjs`：`coverView` 不再生成 `posterFallback`；`imageViewFor` 不再生成代理 fallback；阅读来源条目封面直接返回源地址；移除按源图片请求头与章节缓存代理化；命中旧章节缓存时把 `/api/reading/images/` 地址换回直连 fallback；图片代理路由保留但不再产生新票据。
+  2. `backend/lib/comic-sources.mjs`：移除 `comicImageHeaders`、`comicSourceNeedsImageProxy`；`backend/lib/venera-runtime.mjs` 移除 `imageHeaders`。
+  3. `frontend/reading.js`：封面、详情封面、章节图全部直连；移除封面代理选择、代理重试、超时切代理扫描；封面失败隐藏破图，章节图失败显示重试。
+  4. `frontend/app.js`、`frontend/index.html`：版本统一为 `20261102direct`。
+  5. `deploy/app.env.example`：移除 `HTTPS_PROXY` 说明（用户明确不走代理）。
+- 历史缓存过期自动重搜：
+  1. `frontend/reading.js` 的 `loadSources` 捕获「缓存已过期/重新搜索」后，用作品标题请求 `/api/comic/search`，匹配同标题结果，更新 `detail.work` 与详情 URL（新 id），再重新加载来源/章节；`detail.recoveryAttempted` 防止循环重试。
+  2. 本地用假 `vw-expired-test` 历史记录验证：点击后 URL 自动变为 `vw-fb88c4f18656d051b305`，加载到 GoDa 来源、24 章和预览页。
+- 验证：
+  - 货架接口 `posterFallback` 全为空、无 `posterNeedsProxy`；本地漫画分类页 36 张图全部直连，新 `/api/reading/images/` 请求为 0（网络面板中的旧请求来自之前的代理测试）。
+  - `node --check` 通过；`test/history-ui.test.mjs` 14/14 通过。
+- 关于用户开梯子：图片是浏览器直连，用户开梯子/换网络可以改善图片加载；章节列表与正文仍由 VPS 请求，用户梯子不影响。爱看漫对 VPS 返回 `403 The region has been denied`，除非 VPS 能访问源站或改用其他来源，否则章节无法在站内读取。
+- 未执行 / 风险：直连后爱看漫/GoDa 等防盗链源封面可能失败，按用户要求不回退服务器代理；未跑全量测试、未做 390px 验收。
+- 提交状态：本轮改动将提交推送 `origin/beta` 并部署 VPS。

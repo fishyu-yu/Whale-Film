@@ -8,7 +8,7 @@ import { checkedUrl } from './legado-source.mjs';
 import { prepareLegadoImport, saveLegadoImport } from './legado-import.mjs';
 import { fetchLegadoText } from './legado-net.mjs';
 import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent, fetchSourceImage, SourceError } from './reading-providers.mjs';
-import { configureVirtualPersistence, persistVirtualWork, listComicSources, listComicCategories, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, getVirtualSources, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, comicImageHeaders, comicSourceNeedsImageProxy, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, setComicSourcesEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck, configureShelfRestore, configureSearchRestore, configureShelfInvalidation, resolveSourceAllCategory, ALL_CATEGORY_SCOPE } from './comic-sources.mjs';
+import { configureVirtualPersistence, persistVirtualWork, listComicSources, listComicCategories, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, getVirtualSources, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, setComicSourcesEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck, configureShelfRestore, configureSearchRestore, configureShelfInvalidation, resolveSourceAllCategory, ALL_CATEGORY_SCOPE } from './comic-sources.mjs';
 import { readComicShelfIndex, readComicShelfItems, readComicShelfGenreMap, restoreComicShelfWork, removeComicShelfSources, comicShelfStatus, buildComicShelfSnapshot, publishComicShelfSnapshot } from './comic-shelves.mjs';
 import { readComicSearchWork } from './comic-search-cache.mjs';
 import { readCachedChapterList, writeCachedChapterList, readCachedChapter, writeCachedChapter } from './reading-cache.mjs';
@@ -53,32 +53,34 @@ function ticketFor(sourceId, url, headers) {
   return '/api/reading/images/' + token;
 }
 
-/* 封面优先直连源站；声明了防盗链钩子的源直接走代理，其余源失败时再用 posterFallback。 */
+/* 封面只给浏览器直连源站，不再回退本站代理；源站不可达时由前端显示占位图。 */
 function coverView(sourceId, raw) {
   const value = String(raw || '');
-  const remote = /^https?:\/\//i.test(value);
-  return { poster: value || 'assets/reading-cover.svg', posterFallback: remote ? ticketFor(sourceId, value) : '', posterNeedsProxy: remote && comicSourceNeedsImageProxy(sourceId) };
+  return { poster: value || 'assets/reading-cover.svg', posterFallback: '' };
 }
 
-/* 章节图同样按源决定：需要请求头的源直接走代理，其余源先直连、失败再走代理。 */
-function imageViewFor(source, url, headers) {
+/* 章节图同样只给浏览器直连，不再经过本站代理。 */
+function imageViewFor(source, url) {
   const value = String(url || '');
-  if (!/^https:\/\//i.test(value)) return { url: '', fallback: '' };
-  const ticket = ticketFor(source.id, value, headers);
-  return comicSourceNeedsImageProxy(source.id) ? { url: ticket, fallback: value } : { url: value, fallback: ticket };
+  return /^https:\/\//i.test(value) ? { url: value, fallback: '' } : { url: '', fallback: '' };
 }
 
 async function chapterImageView(source, pages) {
   const list = Array.isArray(pages) ? pages : [];
-  return list.map(page => imageViewFor(source, page.url, page.headers));
+  return list.map(page => imageViewFor(source, page.url));
 }
 
-/* 旧缓存里的章节图可能只有直连地址；命中缓存时重新生成代理票据，避免升级后仍显示空白。 */
-function normalizeCachedChapter(content, source) {
+/* 旧缓存可能保留代理地址；命中缓存时换回直连 fallback，确保全站不再请求图片代理。 */
+function directChapterContent(content) {
   if (!content || content.type !== 'images' || !Array.isArray(content.pages)) return content;
   return {
     ...content,
-    pages: content.pages.map(page => imageViewFor(source, typeof page === 'string' ? page : page?.url, page && typeof page === 'object' ? page.headers : null)),
+    pages: content.pages.map(page => {
+      if (typeof page === 'string') return page;
+      const url = String(page?.url || ''), fallback = String(page?.fallback || '');
+      if (url.startsWith('/api/reading/images/') && /^https?:\/\//i.test(fallback)) return { ...page, url: fallback, fallback: '' };
+      return { ...page, fallback: '' };
+    }),
   };
 }
 
@@ -208,7 +210,7 @@ async function sourceRows(workId) {
 const entryView = row => ({
   id: row.id, sourceId: row.source_id, sourceName: row.source_name, engine: row.engine,
   enabled: !!row.enabled, title: row.title, author: row.author, summary: row.summary,
-  cover: row.cover ? ticketFor(row.source_id, row.cover) : '',
+  cover: row.cover ? String(row.cover) : '',
   externalUrl: row.external_url, updatedAt: Number(row.updated_at),
 });
 
@@ -384,7 +386,7 @@ export async function warmNovelShelves({ limit = 6 } = {}) {
 
 /* 图片排队与进程内缓存：源站对同一 IP 的并发很敏感，一股脑发二三十张会大面积超时。 */
 const IMAGE_CONCURRENCY = 4;
-const IMAGE_QUEUE_MAX = 120;
+const IMAGE_QUEUE_MAX = 60;
 const imageQueues = new Map();
 function withImageSlot(key, task) {
   const state = imageQueues.get(key) || { active: 0, queue: [] };
@@ -404,8 +406,8 @@ function withImageSlot(key, task) {
 }
 
 const imageBytes = new Map();
-const IMAGE_BYTES_MAX = 600;
-const IMAGE_BYTES_TOTAL = 24 * 1024 * 1024;
+const IMAGE_BYTES_MAX = 200;
+const IMAGE_BYTES_TOTAL = 8 * 1024 * 1024;
 let imageBytesUsed = 0;
 function rememberImage(token, data, mime) {
   if (!data?.length || data.length > 2 * 1024 * 1024) return;
@@ -423,9 +425,9 @@ function rememberImage(token, data, mime) {
 
 /* 源站长时间不可达时，避免每张图都等满超时再重试：同一源连续失败后熔断 5 分钟，
    同一张图失败后 10 分钟内直接返回 502，不再占用队列和内存。 */
-const IMAGE_FAIL_THRESHOLD = 8;
-const IMAGE_SOURCE_COOLDOWN = 60 * 1000;
-const IMAGE_TOKEN_COOLDOWN = 2 * 60 * 1000;
+const IMAGE_FAIL_THRESHOLD = 3;
+const IMAGE_SOURCE_COOLDOWN = 5 * 60 * 1000;
+const IMAGE_TOKEN_COOLDOWN = 10 * 60 * 1000;
 const imageSourceFails = new Map();
 const imageTokenFails = new Map();
 function imageSourceBlocked(id) {
@@ -920,7 +922,7 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
     /* 正文是静态文本，命中缓存就直接回，源站都不用碰。 */
     const cachedChapter = await readCachedChapter(entryId, chapterKey);
     if (cachedChapter) {
-      return done(200, { id: chapterKey, content: normalizeCachedChapter(cachedChapter, source), source: { name: entry.source_name, engine: entry.engine }, cached: true });
+      return done(200, { id: chapterKey, content: directChapterContent(cachedChapter), source: { name: entry.source_name, engine: entry.engine }, cached: true });
     }
     try {
       const content = await getSourceContent(source, entryRow, { id: rawChapterId });
@@ -941,7 +943,6 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
   const imageMatch = pathname.match(/^\/api\/reading\/images\/([a-f0-9]{48})$/);
   if (imageMatch) {
     const token = imageMatch[1];
-    const retryRequest = url.searchParams.get('retry') === '1';
     const ticket = imageTickets.get(token);
     if (!ticket || ticket.expires < now()) return done(404, { error: '图片地址已过期' });
     /* 票据是对「源 + 图片地址 + 请求头」的确定性哈希，同一张图的地址永远一致，
@@ -966,22 +967,16 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
       if (local) source = { id: local.id, engine: 'venera', config: { script: local.script } };
     }
     if (!source) return done(404, { error: '来源不存在' });
-    if (!retryRequest && imageTokenFailed(token)) return done(502, { error: '图片暂时不可用' });
+    if (imageTokenFailed(token)) return done(502, { error: '图片暂时不可用' });
     if (imageSourceBlocked(source.id)) { rememberImageFailure(token); return done(502, { error: '图片源暂时不可用' }); }
-    /* 封面票据没有携带请求头时，向源脚本要一份缩略图头（Referer/UA），
-       解决 c-nc-1.6wm.top 这类不带 Referer 就 403 的防盗链。 */
-    let requestHeaders = ticket.headers;
-    if (!requestHeaders && source.engine === 'venera') {
-      try { requestHeaders = await comicImageHeaders(ticket.sourceId, ticket.url); } catch {}
-    }
     try {
       /* 首页一屏就要二三十张封面，全放出去源站会大面积超时，
          按源排队（4 路）比一口气打过去更快拿到图；失败再给一次机会。 */
       const loadCover = async () => {
-        try { return await fetchSourceImage({ id: source.id, engine: source.engine, config: source.config }, ticket.url, requestHeaders); }
+        try { return await fetchSourceImage({ id: source.id, engine: source.engine, config: source.config }, ticket.url, ticket.headers); }
         catch (error) {
           await new Promise(resolve => setTimeout(resolve, 400));
-          return fetchSourceImage({ id: source.id, engine: source.engine, config: source.config }, ticket.url, requestHeaders);
+          return fetchSourceImage({ id: source.id, engine: source.engine, config: source.config }, ticket.url, ticket.headers);
         }
       };
       const { data, mime } = await withImageSlot(source.id, loadCover);

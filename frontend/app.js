@@ -4,7 +4,7 @@ import {VirtualGrid} from './virtual-grid.js';
 import {libraryQuery} from './query-cache.js';
 import { initAuthUI, getUser, authHeaders } from './auth-ui.js';
 import { initMediaWheel } from './media-wheel.js';
-import { initReading } from './reading.js?v=20261102coverproxy4';
+import { initReading } from './reading.js?v=20261102direct';
 const $=id=>document.getElementById(id);
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const account=getUser();

@@ -522,20 +522,6 @@ export async function createVeneraRuntime(source) {
     name: String(entry.name || source.name || ''),
     key: String(entry.key || source.id),
     version: String(entry.version || ''),
-    /* 封面/章节图代理用：按源脚本的缩略图或图片钩子拿 Referer/UA 等请求头。 */
-    async imageHeaders(url) {
-      const value = String(url || '');
-      if (!value) return null;
-      let config = null;
-      try { config = entry.comic?.onThumbnailLoad ? await entry.comic.onThumbnailLoad(value) : null; } catch {}
-      if (!config && entry.comic?.onImageLoad) {
-        try { config = await entry.comic.onImageLoad(value, '', ''); } catch {}
-      }
-      const headers = config && typeof config === 'object' ? config.headers : null;
-      return headers && typeof headers === 'object'
-        ? Object.fromEntries(Object.entries(headers).filter(([, header]) => typeof header === 'string'))
-        : null;
-    },
     async categories() {
       if (typeof entry.categoryComics?.load !== 'function') return [];
       const items = [];

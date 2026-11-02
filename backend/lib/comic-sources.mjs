@@ -2,7 +2,6 @@
    搜索/详情/目录/图片全部按需向 Venera 兼容源请求，
    作品与来源条目使用有界缓存，账号历史中的作品可由数据库快照恢复。 */
 import fs from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createVeneraRuntime, fetchVeneraScript } from './venera-runtime.mjs';
@@ -98,26 +97,6 @@ export async function listComicSources({ enabledOnly = false } = {}) {
 export async function getComicSource(id) {
   const list = await readFile();
   return list.find(source => source.id === id) || null;
-}
-
-/* 源脚本声明了 onThumbnailLoad/onImageLoad，说明源站图片需要 Referer/UA 等请求头，
-   浏览器直连大概率被防盗链拦截；这类源的封面直接走本站代理，其余源仍然直连。 */
-export function comicSourceNeedsImageProxy(id) {
-  let list = cache;
-  if (!Array.isArray(list)) {
-    try { const data = JSON.parse(readFileSync(FILE, 'utf8')); list = Array.isArray(data.sources) ? data.sources : []; cache = list; }
-    catch { list = []; }
-  }
-  const source = list.find(item => item.id === id);
-  return !!(source?.script && /onThumbnailLoad|onImageLoad/.test(source.script));
-}
-
-/* 图片代理兜底：源站防盗链需要 Referer/UA 时，从源脚本的 onThumbnailLoad/onImageLoad 取。 */
-export async function comicImageHeaders(sourceId, url) {
-  const source = await getComicSource(sourceId);
-  if (!source?.script) return null;
-  const runtime = await createVeneraRuntime({ id: source.id, name: source.name, config: { script: source.script } });
-  return runtime.imageHeaders ? runtime.imageHeaders(url) : null;
 }
 
 export async function importComicSource({ name, script, scriptUrl, enabled = true }) {
