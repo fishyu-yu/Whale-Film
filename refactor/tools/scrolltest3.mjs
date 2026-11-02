@@ -1,0 +1,21 @@
+const PWC = 'C:/Users/heartJJ/.workbuddy/binaries/node/versions/22.22.2-6/node_modules/@playwright/cli/node_modules/playwright-core';
+const { createRequire } = await import('node:module');
+const require = createRequire(import.meta.url);
+const { chromium } = require(PWC);
+const browser = await chromium.launch({ headless: true, channel: 'msedge' }).catch(() => chromium.launch({ headless: true }));
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto('http://localhost:5180/movie/categories', { waitUntil: 'load' });
+await page.waitForSelector('.movie-grid .movie-card');
+await page.evaluate(() => window.scrollTo(0, 1200));
+await page.waitForTimeout(400);
+await page.evaluate(() => {
+  window.__log = [];
+  const d = document.getElementById('detail-dialog');
+  const orig = d.showModal.bind(d);
+  d.showModal = () => { window.__log.push(['before showModal', scrollY, history.state?.scrollY]); orig(); window.__log.push(['after showModal', scrollY]); setTimeout(() => window.__log.push(['+50ms', scrollY]), 50); };
+  window.addEventListener('scroll', () => window.__log.push(['scroll', scrollY]), { passive: true });
+});
+await page.click('.movie-grid .movie-card a');
+await page.waitForTimeout(800);
+console.log(await page.evaluate(() => window.__log.slice(0, 20)));
+await browser.close();

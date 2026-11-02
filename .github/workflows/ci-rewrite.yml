@@ -1,0 +1,58 @@
+name: CI (rewrite)
+
+on:
+  push:
+    branches: [rewrite/v2]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-rewrite-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  DATABASE_URL: postgresql://yingji:yingji@localhost:5432/yingji
+  SESSION_SECRET: ci-only-session-secret-0123456789abcdef
+
+jobs:
+  verify:
+    name: typecheck · lint · build · test
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: yingji
+          POSTGRES_PASSWORD: yingji
+          POSTGRES_DB: yingji
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Build shared package
+        run: npm run build -w @yingji/shared
+      - name: Apply migrations
+        run: npm run db:migrate -w @yingji/api
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test
+      - name: First-load budgets
+        run: node refactor/tools/budget.mjs

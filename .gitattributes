@@ -26,3 +26,6 @@
 # 文档与素材的统计归类
 docs/** linguist-documentation
 dist/assets/** linguist-vendored
+
+# 第三方沙箱运行时按原样入库（含其原始空白），不做空白检查
+apps/api/src/features/reading/vendor/** -whitespace

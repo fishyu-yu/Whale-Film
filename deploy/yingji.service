@@ -1,5 +1,5 @@
 [Unit]
-Description=Yingji film catalog
+Description=Yingji API (v2)
 After=network-online.target
 Wants=network-online.target
 
@@ -7,9 +7,9 @@ Wants=network-online.target
 Type=simple
 User=yingji
 Group=yingji
-WorkingDirectory=/opt/yingji/backend
+WorkingDirectory=/opt/yingji
 EnvironmentFile=/etc/yingji/app.env
-ExecStart=/usr/bin/node server.js
+ExecStart=/usr/bin/node apps/api/dist/server.js
 Restart=on-failure
 RestartSec=3
 TimeoutStopSec=20
@@ -17,7 +17,7 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/yingji /opt/yingji/frontend/assets
+ReadWritePaths=/var/lib/yingji /srv/yingji/assets
 UMask=0077
 LimitNOFILE=65536
 

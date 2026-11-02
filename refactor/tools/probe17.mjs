@@ -1,0 +1,21 @@
+const PWC = 'C:/Users/heartJJ/.workbuddy/binaries/node/versions/22.22.2-6/node_modules/@playwright/cli/node_modules/playwright-core';
+const { createRequire } = await import('node:module');
+const require = createRequire(import.meta.url);
+const { chromium } = require(PWC);
+const browser = await chromium.launch({ headless: true, channel: 'msedge' }).catch(() => chromium.launch({ headless: true }));
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto('http://localhost:5174/comic', { waitUntil: 'load' });
+await page.waitForTimeout(2500);
+const report = async (label) => console.log(label, await page.evaluate(() => {
+  const shelves = [...document.querySelectorAll('.shelf-section')];
+  const real = shelves.map(s => s.querySelectorAll('.movie-card:not(.skeleton-card)').length);
+  return { realShelves: real.filter(n => n > 0).length, totalCards: real.reduce((a, b) => a + b, 0), h: document.body.scrollHeight };
+}));
+await report('t=2.5s');
+await page.evaluate(() => window.scrollTo(0, 3000));
+await page.waitForTimeout(2000);
+await report('after scroll 3000');
+await page.evaluate(() => window.scrollTo(0, 9000));
+await page.waitForTimeout(2500);
+await report('after scroll 9000');
+await browser.close();

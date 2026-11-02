@@ -103,3 +103,11 @@ next-env.d.ts
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+
+# v2 rewrite build output
+apps/*/dist/
+apps/web/node_modules/
+refactor/tools/*.log
+# Baseline/comparison screenshots are generated artefacts (refactor/tools/baseline.cjs)
+refactor/baseline/
+refactor/*.png

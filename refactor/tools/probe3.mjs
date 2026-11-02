@@ -1,0 +1,14 @@
+const PWC = 'C:/Users/heartJJ/.workbuddy/binaries/node/versions/22.22.2-6/node_modules/@playwright/cli/node_modules/playwright-core';
+const { createRequire } = await import('node:module');
+const require = createRequire(import.meta.url);
+const { chromium } = require(PWC);
+const browser = await chromium.launch({ headless: true, channel: 'msedge' }).catch(() => chromium.launch({ headless: true }));
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+page.on('request', r => { if (r.url().includes('/assets/')) console.log('REQ', r.url().slice(0, 120)); });
+page.on('response', r => { if (r.url().includes('/assets/')) console.log('RES', r.status(), r.url().slice(0, 120)); });
+await page.goto('http://localhost:5174/movie/categories', { waitUntil: 'load' });
+await page.waitForTimeout(3000);
+await page.evaluate(() => window.scrollTo(0, 600));
+await page.waitForTimeout(2000);
+console.log(await page.evaluate(() => [...document.querySelectorAll('.movie-grid img')].slice(0, 3).map(i => ({ hidden: i.hidden, natural: i.naturalWidth }))));
+await browser.close();
