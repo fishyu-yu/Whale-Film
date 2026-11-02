@@ -1841,15 +1841,20 @@
   2. `backend/lib/comic-sources.mjs`：新增 `comicImageHeaders(sourceId,url)` 和同步判断 `comicSourceNeedsImageProxy(id)`（源脚本声明了图片钩子即视为需要代理），源列表读取失败时直接回退直连。
   3. `backend/lib/reading-routes.mjs`：`coverView` 为远程封面生成 `posterFallback` 与 `posterNeedsProxy`；`imageViewFor` 对需要代理的源直接用代理 URL、直连作为 fallback，对普通源保持直连优先、代理兜底；`normalizeCachedChapter` 给旧章节缓存重新生成代理票据；图片代理按源补请求头；`retry=1` 可绕过 token 失败缓存重试一次；图片缓存 8MB→24MB、条目 200→600、队列 60→120、源失败阈值 3→8、源熔断 5 分钟→1 分钟、token 失败 10 分钟→2 分钟；作品详情与阅读历史接口也套用封面票据。
   4. `frontend/reading.js`：新增 `coverImages` 按 `posterNeedsProxy` 选择代理/直连；封面、详情封面、章节图都带 `data-fallback`；图片失败先重试代理一次，再退回直连/占位；超时兜底只扫描视口附近货架，且已在代理中的图片不再切回直连；详情封面更新时同步更新 fallback。
-  5. `frontend/app.js`、`frontend/index.html`：阅读模块与 `app.js` 版本统一为 `20261102coverproxy3`，强制浏览器拿新代码。
+  5. `frontend/app.js`、`frontend/index.html`：阅读模块与 `app.js` 版本统一为 `20261102coverproxy4`，强制浏览器拿新代码。
   6. `deploy/nginx.conf` 与生产站点：图片代理限流从 15r/s burst 40 调整为 30r/s burst 120，避免整章 60 张图被 503 截断。
+  7. `frontend/reading.js`：章节目录/正文失败时，如果错误包含 403/地区/反爬，显示「该来源可能限制了服务器所在地区」并新增「查找其他来源」按钮；`deploy/app.env.example` 补充可选出站代理 `HTTPS_PROXY` 说明。
 - 本地验证：
   - 货架接口：爱看漫/GoDa/漫画人 `posterNeedsProxy=true`，再漫画 `false` 但仍带代理 fallback；GoDa、爱看漫、再漫画的代理 URL 均返回 200 图片。
   - 浏览器漫画分类页：36 张卡片中 35 张带 fallback；爱看漫封面直接使用 `/api/reading/images/` 并成功加载；再漫画仍直连。
   - 爱看漫详情封面走代理并加载；打开第 01 话后 60/60 页均使用代理 URL 且带直连 fallback，已加载 26 页（其余为懒加载），无直连/破图页面。
   - `node --check` 全部改动文件通过；`test/history-ui.test.mjs` 14/14 通过；`test/comic-home.test.mjs` 仍有既有陈旧断言失败（虚拟滚动/版本断言），非本轮引入。
+- 生产验证与地区限制：
+  - 已部署 `coverproxy3` 后端/前端：爱看漫封面走 `/api/reading/images/` 返回 200；漫画首页 24 张近屏图 22 张加载、21 张走代理。
+  - 爱看漫章节页 `https://www.ikmmh.com/book/71560/` 从 VPS 直接返回 `403 The region has been denied`（响应体明确写 `Connection: 129.225.132.53 (Client)`），不是代理或图片缓存问题；同一地址从本地开发机可以访问。该源对 VPS 所在地区做了硬性封锁，代码无法用 Referer/UA 绕过。
+  - 已部署 `coverproxy4` 的失败提示与「查找其他来源」按钮；`HTTPS_PROXY` 支持已写入环境示例，配置允许地区的出站代理后可再验证爱看漫章节。
 - 未执行 / 风险：
   1. 代理只对声明了图片钩子的源启用；普通源仍直连，源站若新增防盗链需重新判断。代理会占用服务器带宽和少量 CPU，但只在图片实际加载时触发，且有 24MB 进程缓存与浏览器 immutable 缓存。
-  2. 爱看漫等源站可能对服务器 IP 限流；已提高并发/缓存/重试，仍无法保证所有源站在任何时间都可用。
+  2. 爱看漫章节接口对 VPS 地区返回 403，属于源站地区封锁；不配置允许地区的出站代理或更换来源时无法在 VPS 上读取。跨源搜索对该作品目前只返回爱看漫本身，需换书名/导入其他源。
   3. 未跑全量测试、未做 390px 手机视口验收；`test/comic-home.test.mjs` 的陈旧断言未修。
-- 提交状态：本轮改动将按用户要求提交并推送到当前分支，随后部署 VPS。
+- 提交状态：代理与限流修复已提交为 `6fde9be` 并推送 `origin/beta`；`coverproxy4` 的失败提示、`app.env.example` 代理说明与本节补充将随后提交推送。

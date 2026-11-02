@@ -549,8 +549,9 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
         previewBox.innerHTML = `<div class="reading-empty"><p>${esc(error.message)}</p><button class="btn btn-info" type="button" data-preview-retry>重试加载这一话</button></div>`;
         previewBox.querySelector('[data-preview-retry]').onclick = event => { event.stopPropagation(); selectSource(entry.id, false); };
       }
-      document.getElementById('reading-chapters').innerHTML = `<div class="reading-empty"><p>${esc(error.message)}</p><button class="btn btn-info" type="button" data-chapter-retry>重试目录</button></div>`;
+      document.getElementById('reading-chapters').innerHTML = `<div class="reading-empty"><p>${esc(error.message)}</p>${/403|地区|region|反爬/i.test(error.message) ? '<p class="reading-muted">该来源可能限制了服务器所在地区，可在下方换一个来源，或用其他书名查找。</p>' : ''}<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-info" type="button" data-chapter-retry>重试目录</button><button class="btn btn-info" type="button" data-chapter-other-source>查找其他来源</button></div></div>`;
       document.querySelector('[data-chapter-retry]').onclick = () => selectSource(entry.id);
+      document.querySelector('[data-chapter-other-source]')?.addEventListener('click', () => { loadSources(true); document.getElementById('reading-source-query')?.focus(); });
     }
   }
   function alignedChapter(state) {
