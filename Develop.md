@@ -1931,3 +1931,43 @@
 - 验证：`node --check` 通过；comic-browse-pages/home/genre-fallback 48/49（唯一失败为既有 window.addEventListener 旧断言）。资源版本 `20261102genres5`，已上传 app.js/index.html/media.css。
 - 未执行 / 风险：未做真实滚动截图对比（抖动是视觉问题，以机制推断为主）；实测步进首次生效时窗口位置会有一次微调（一次性，之后稳定）；搜索结果页（非虚拟窗口路径）本就逐卡追加，不受影响。
 - 提交状态：已提交。
+
+### 2026-11-02 · 前端卡片链路重构：封面淡入 + 进入视口弹出 + 死代码清理（未部署）
+
+- 用户要求：① 彻底重构——清理遗留代码/无效引用/重复逻辑，统一结构，功能不变；② 影视/漫画/小说三类卡片先渲染框架与文字，图片后到并带动画；③ 二次补充：动画改为「卡片在画面外不播，进入视口后弹出」。
+- 卡片加载新机制（`frontend/app.js` 顶部统一基础设施）：
+  - 封面淡入：`load`/`error` 不冒泡，用捕获监听统一接管 `.poster-link`/`.reading-cover`/`.reading-detail-cover` 内图片；就绪加 `card-img-loaded`（CSS opacity 0→1，0.45s）并给容器加 `card-img-ready` 停骨架微光；失败 `img.hidden` 露占位（漫画/小说为「图标+标题」占位封面）。`MutationObserver` 兜底处理内联前已 complete 的缓存图与空 src。
+  - 进入视口弹出：`.movie-card` 初始 `opacity:0 + scale(.92) translateY(18px)`，`IntersectionObserver`（rootMargin 120px）进入视口才加 `in-view` 播 `card-pop`（0.55s，62% 处 overshoot 到 1.015 弹一下），替代原「注入即播」的 fadeUp；播放后 unobserve。
+  - 三层链路：卡片滚入弹出 → 海报区骨架微光（shimmer，仅影视卡）→ 封面就绪淡入。`prefers-reduced-motion` 下卡片直接可见、动画全禁（原有全局规则 + 新增兜底）。
+  - 保留既有修复：`.comic-window-grid`/`.comic-result-grid` 虚拟窗口重建频繁，维持「直接可见、不参与弹出」（genres5 抖动修复语义不变，规则改写为 `animation:none;opacity:1;transform:none`）。
+- 重构清理项：
+  - `movieCard()`（app.js）单行超长函数拆多行；局部变量 `w` 改 `seen`（原与全局 watched 数组近名易混）；img 补 `decoding="async"`；删除无任何 CSS 定义的 `cardImageContainer` 类（app.js + reading.js 共 2 处）。
+  - 删除 `reading.js` 顶层重复的封面 error 监听（并入 app.js 统一机制）与从未被调用的 `returnToSources()`。
+  - 合并恒同值常量 `MEDIA_READ_KEYS`/`MEDIA_DATA_KEYS` → 仅保留 `MEDIA_DATA_KEYS`（4 处引用统一）。
+  - 删除 `paintComicRandom` 中恒空状态写入遗留（`const note=''` 与 status 写空循环，status 容器保留）；`COMIC_RANDOM_POLL_LIMIT` 修正异常缩进。
+  - admin 后台整链死代码：`openImageDialog()`（调用点早于 backend 拆分提交就已消失）、`imageMovie` 状态、img-slot 上传监听、`admin.html` 的 `#image-dialog` 对话框、`auth.css` 中 `#image-dialog`/`#poster-dialog`/`#shelf-dialog` 全部样式（后两者亦无任何引用）。后端 `POST /api/admin/movies/set-image` 路由保留未动（属后端能力，前端不再调用）。
+  - 删除 `frontend/vendor/hls.light.min.js`（290KB，全项目零引用）；`vendor/abyss` 主题与 `prototype/` 原型目录确认在用/有说明，保留。
+- 资源版本：`20261102cards2`（index.html 的 app/app.css/cinema/media/reading.css/reading.js 全部升级；app.css 此前无版本号，本轮补上）。
+- 验证：`node --check` app.js/reading.js/admin.js 通过；本地 4321 实测（Edge）：影视首页 52 卡中仅视口内 8 张初始显示，滚动后 in-view 增至 24 且 opacity=1（弹出按视口触发）；影视/漫画/小说三频道截图卡片布局完好，漫画无封面卡正常显示占位封面（图标+标题），小说频道封面为源站 http 被 CSP 拦截属既有行为、占位正常；console 无 JS 运行时错误（仅外部源站图片 net::ERR 与 CSP 拦截，均为既有现象）。
+- 未执行 / 风险：admin 后台仅语法与引用清零验证，未登录实测（image-dialog 删除不影响现存影片编辑/联网获取资料链路，`uploadImage` 仍被 785 行功能使用）；`.comic-window-grid`/`.comic-result-grid` 不参与弹出为保留历史修复，如需这两处也弹需另行解决虚拟网格重播抖动；未跑全量静态测试（前轮既有失败未处理）；本轮仅本地，未提交未部署。
+- 提交状态：未提交。
+
+### 2026-11-02 · 修复大量封面加载不出来（CSP 拦 http 封面）+ 全界面统一弹出动画（未部署）
+
+- 用户反馈：① 好多图加载不出来；② 还有其他界面没有弹出动画。
+- 封面根因：页面 CSP 由两处下发——`frontend/static.mjs:33`（页面 HTML，真正生效处）与 `backend/server.js:46`（API 响应）——均为 `img-src 'self' https: data:`，`http://` 源站封面全被拦截（小说源 92xs.info 全部封面是 http，首轮验证时 151 张图 0 显示、console 全是 CSP violation）。上一轮只改了 server.js 没找到 static.mjs 这份，页面实际未生效。
+- 修复：两处 CSP 的 img-src 均改为 `'self' http: https: data:`。图片属被动内容，放宽 http 仅影响封面加载；脚本/样式/连接源未放宽。本地 http 页面直接放行；生产 https 页面由浏览器混合内容规则处理（图片自动升级失败会回落 http）。
+- 服务重启：API（4322）与前端静态服务（4321）均以 detached 独立 node 进程重启（复刻 preview-start.mjs 的 env 拉起，独立于工具会话存活）。
+- 全界面弹出：删除 media.css 中 `.comic-window-grid/.comic-result-grid` 的 `animation:none;opacity:1;transform:none` 豁免，漫画浏览虚拟窗口、漫画/小说搜索结果网格统一参与进入视口弹出。防抖动改用新机制：app.js 的 `revealedIds`（按 `data-movie` 记录已弹作品，上限 5000 清空），重建的卡片同步加 `in-view no-anim` 直接以最终态出现——虚拟网格重渲染不再重播动画（替代 genres5 的按容器禁动画方案，抖动语义保留且体验更优：往回滚动也不重播）。新增 `.movie-card.in-view.no-anim{animation:none;opacity:1;transform:none}`。
+- 资源版本：`20261102cards3`（app.js/app.css/media.css 经 index.html 引用升级）。
+- 验证：`node --check` static.mjs/app.js 通过；`curl -I` 确认页面与 API 响应头均为新 CSP；实测 `/comic/categories` 49 卡、视口内 21 张弹出入场；`/novel` 封面从 0 张可见恢复为 26+ 张持续加载显示，截图确认随机推荐货架封面全部真实渲染。
+- 未执行 / 风险：源站慢速/挂掉时封面仍会回退占位（直连模式下的既有行为）；生产部署需同步 static.mjs（若 nginx 也下发 CSP，需同步检查服务器 nginx 配置的 img-src）；两份 CSP 建议后续收敛为单一来源避免再次不同步。
+- 提交状态：未提交。
+
+### 2026-11-02 · 本地预览看门狗（scripts/local-watchdog.mjs）
+
+- 背景：会话后台任务派生的本地 API/前端进程多次自行退出（exit 1），预览断线需要手动拉。
+- 实现：每 10 秒巡检 PG 55432 / API 4322 / Web 4321，端口不通就 detached 拉起并写 `watchdog.log`；同一服务 30 秒内只拉起一次防崩溃循环；`--restart api web` 可手动重启指定服务。
+- 验证：杀掉前端进程后 ~10 秒自动恢复（新 PID，页面 200）；语法检查通过。
+- 用法：`node scripts/local-watchdog.mjs`（前台常驻守护）；计划任务注册被沙箱策略拦截（schtasks 拒绝），如需开机自启由用户手动运行或注册。
+- 提交状态：已提交。
