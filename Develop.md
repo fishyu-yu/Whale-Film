@@ -1907,3 +1907,15 @@
 - 验证：`node --check` 通过；comic-search-ui 46 项失败集合与改动前完全一致（16 处既有骨架屏旧断言，非本轮引入），comic-home/browse-pages/loading-motion/genre-fallback 定向通过，新增 `test/comic-genre-fallback.test.mjs` 4 项全绿；线上 `curl` 确认 genres3 版本、Cache-Control 生效、`/api/comic/browse?...&all=1` 不再返回 note，本地浏览器实测优酷源题材行由空变为 160+ chips（localStorage 命中后二次打开零请求）。
 - 未执行 / 风险：IAB 预览浏览器存在按路径（忽略查询串）缓存 JS 的现象，测试时一度像「没生效」，实为测试工具缓存，普通浏览器不受影响；未做 390px 手机视口回归；全量静态测试仍有既有失败（旧断言/缺失模块/并发库超时），未在本轮处理；服务器 nginx 对访客 API 统一覆盖为 `public, max-age=15, stale-while-revalidate=30`，应用层 `private, max-age=60` 只对直连生效；优酷漫画源当时处于源冷却（503），属上游可用性问题。
 - 提交状态：本轮改动已提交；服务器为 `20261102genres3`。
+
+### 2026-11-02 · 漫画首页请求风暴治理与首屏提速（已部署 genres4）
+
+- 用户反馈：漫画请求太多加载卡；点进漫画主页「前面的」内容迟迟不出来；搜索页同样。
+- 根因：`scheduleComicHome` 的 `loadIndex` 用 3 个 worker 把**全部**货架队列抓完——货架索引有 168 个题材，等于首页一发 168 个 `/api/comic/shelves?genre=` 请求加约 2000 张封面；随机推荐走实时 browse 轮询（最多 8 轮），首屏要等源站。
+- 修复：
+  - 货架懒加载：首屏只抓前 3 架，其余用 IntersectionObserver（rootMargin 900px）滚到附近再抓；未加载的货架渲染骨架占位并保持可见（隐藏节点不会进入视口），读完为空才隐藏，出错保持隐藏+重试按钮（兼容既有测试断言）；货架节点重建时观察器迁移。
+  - 随机推荐快照化：新增 `/api/comic/random`（`readComicShelfRandom` 从本周 `comic_shelf_items` `ORDER BY random()` 抽 60 部，带封面票据，private max-age=30），前端优先吃快照、一次请求即出首排；快照没有该源内容（404）才回退实时 browse 轮询，轮询上限 8→5。
+  - `index.html` 增加 7 个 `modulepreload`（drag-scroll/page-router/virtual-grid/query-cache/auth-ui/media-wheel/reading.js），把串行 ES 模块链并行化，直连 RTT ~250ms 的服务器上首屏 JS 少等约 2s。
+- 验证：comic-home 21/22（唯一失败为既有 window.addEventListener 旧断言）；genre-fallback/loading-motion/page-static-routes/comic-browse-pages 41/41；comic-search-ui 失败集合与基线一致。本地 `/api/comic/random` 60 部毫秒级返回，带源参数无快照时 404 走回退。服务器部署后 random=200、modulepreload=7、版本 genres4。
+- 未执行 / 风险：搜索页本身逻辑未改（其卡顿主要来自首页抢占带宽与服务器 CPU，本轮治理后应明显缓解，若仍慢需单独看 `/api/comic/search` 的源站聚合）；懒加载只在真实滚动时验证了本地行为，服务器弱网下的 rootMargin 手感未调；快照随机每次请求都 random()，60 部在 2000 行表上开销可忽略。
+- 提交状态：已提交；服务器为 `20261102genres4`。

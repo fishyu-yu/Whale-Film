@@ -1,0 +1,61 @@
+{
+  "base": "https://jp.xiiyuu.de",
+  "concurrency": 10,
+  "seconds": 33.1,
+  "requests": 332,
+  "rows": [
+    {
+      "key": "sources",
+      "group": "api",
+      "n": 116,
+      "rps": 3.5,
+      "avg": 420.2,
+      "p50": 269.7,
+      "p95": 1289.9,
+      "p99": 2216.7,
+      "max": 2236.3,
+      "err": 0,
+      "statuses": "200"
+    },
+    {
+      "key": "shelves",
+      "group": "api",
+      "n": 111,
+      "rps": 3.4,
+      "avg": 753.2,
+      "p50": 291.5,
+      "p95": 1632.7,
+      "p99": 2764.7,
+      "max": 20014.5,
+      "err": 1,
+      "statuses": "0/200"
+    },
+    {
+      "key": "shelves-src",
+      "group": "api",
+      "n": 68,
+      "rps": 2.1,
+      "avg": 324.6,
+      "p50": 268.9,
+      "p95": 815.7,
+      "p99": 938.8,
+      "max": 938.8,
+      "err": 0,
+      "statuses": "200"
+    },
+    {
+      "key": "novel-sources",
+      "group": "api",
+      "n": 37,
+      "rps": 1.1,
+      "avg": 462.6,
+      "p50": 270.3,
+      "p95": 1837.5,
+      "p99": 2401.4,
+      "max": 2401.4,
+      "err": 0,
+      "statuses": "200"
+    }
+  ],
+  "totalErrors": 1
+}

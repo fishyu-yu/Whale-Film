@@ -1,0 +1,61 @@
+{
+  "base": "http://127.0.0.1:4321",
+  "concurrency": 20,
+  "seconds": 15,
+  "requests": 53276,
+  "rows": [
+    {
+      "key": "sources",
+      "group": "api",
+      "n": 17753,
+      "rps": 1183.1,
+      "avg": 5.1,
+      "p50": 4.7,
+      "p95": 7.6,
+      "p99": 10.1,
+      "max": 39.1,
+      "err": 0,
+      "statuses": "200"
+    },
+    {
+      "key": "shelves",
+      "group": "api",
+      "n": 17756,
+      "rps": 1183.3,
+      "avg": 5.2,
+      "p50": 4.8,
+      "p95": 7.7,
+      "p99": 10.2,
+      "max": 36.7,
+      "err": 0,
+      "statuses": "200"
+    },
+    {
+      "key": "shelves-src",
+      "group": "api",
+      "n": 11843,
+      "rps": 789.2,
+      "avg": 5.1,
+      "p50": 4.7,
+      "p95": 7.7,
+      "p99": 10.3,
+      "max": 40.7,
+      "err": 0,
+      "statuses": "200"
+    },
+    {
+      "key": "novel-sources",
+      "group": "api",
+      "n": 5924,
+      "rps": 394.8,
+      "avg": 9.8,
+      "p50": 9.2,
+      "p95": 13.3,
+      "p99": 16.2,
+      "max": 230.5,
+      "err": 0,
+      "statuses": "200"
+    }
+  ],
+  "totalErrors": 0
+}

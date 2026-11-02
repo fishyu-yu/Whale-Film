@@ -53,6 +53,7 @@ function setup(handler, {getUser = () => null, getLibrary = async () => ({items:
     },
     setTimeout: fn => { timers.set(++timerId, fn); return timerId; }, clearTimeout: id => timers.delete(id),
     request: async (url, options) => {
+      if(url.startsWith('/api/comic/random')) {randomCalls.push({url,options});return randomHandler(url,options);}
       if(url.startsWith('/api/comic/browse?')&&!new URL(url,'http://localhost').searchParams.has('genre')&&state.view==='discover') {randomCalls.push({url,options});return randomHandler(url,options);}
       calls.push({ url, options }); return handler(url, options);
     },

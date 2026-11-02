@@ -9,7 +9,7 @@ import { prepareLegadoImport, saveLegadoImport } from './legado-import.mjs';
 import { fetchLegadoText } from './legado-net.mjs';
 import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent, fetchSourceImage, SourceError } from './reading-providers.mjs';
 import { configureVirtualPersistence, persistVirtualWork, listComicSources, listComicCategories, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, restoreVirtualIdentity, getVirtualSources, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, setComicSourcesEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck, configureShelfRestore, configureSearchRestore, configureShelfInvalidation, resolveSourceAllCategory, ALL_CATEGORY_SCOPE } from './comic-sources.mjs';
-import { readComicShelfIndex, readComicShelfItems, readComicShelfGenreMap, restoreComicShelfWork, removeComicShelfSources, comicShelfStatus, buildComicShelfSnapshot, publishComicShelfSnapshot } from './comic-shelves.mjs';
+import { readComicShelfIndex, readComicShelfItems, readComicShelfGenreMap, readComicShelfRandom, restoreComicShelfWork, removeComicShelfSources, comicShelfStatus, buildComicShelfSnapshot, publishComicShelfSnapshot } from './comic-shelves.mjs';
 import { readComicSearchWork } from './comic-search-cache.mjs';
 import { readCachedChapterList, writeCachedChapterList, readCachedChapter, writeCachedChapter } from './reading-cache.mjs';
 
@@ -487,6 +487,17 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
       return done(200, withCoverTickets(shelf));
     } catch (error) {
       return done(503, { error: error?.message || '题材货架暂不可用' });
+    }
+  }
+  /* 首页随机推荐：直接从本周货架快照抽样，一次请求毫秒级返回，不再轮询源站。
+     快照里没有该源内容时回 404，前端自动退回实时浏览。 */
+  if (req.method === 'GET' && pathname === '/api/comic/random') {
+    try {
+      const items = await readComicShelfRandom({ source: String(url.searchParams.get('source') || '').trim().slice(0, 80) });
+      if (!items) return done(404, { error: '货架快照还没有内容' });
+      return done(200, withCoverTickets({ items }), { 'Cache-Control': 'private, max-age=30' });
+    } catch (error) {
+      return done(503, { error: error?.message || '随机推荐暂不可用' });
     }
   }
   if (req.method === 'GET' && pathname === '/api/comic/search') {

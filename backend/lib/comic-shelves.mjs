@@ -139,6 +139,25 @@ export async function readComicShelfItems(genre, { source = '' } = {}) {
   };
 }
 
+/* 首页随机推荐抽样：直接从本周货架快照随机取一批，一次请求毫秒级返回，
+   不再打源站。快照里没有该源内容（分类挂掉的源）时返回 null，由前端回退实时浏览。 */
+export async function readComicShelfRandom({ source = '', limit = 60 } = {}) {
+  const batch = await activeBatch();
+  if (!batch) return null;
+  const size = Math.min(Math.max(Number(limit) || 60, 1), 120);
+  const rows = source
+    ? await db.prepare('SELECT snapshot FROM comic_shelf_items WHERE batch_id=? AND source_id=? ORDER BY random() LIMIT ?').all(batch.id, source, size)
+    : await db.prepare('SELECT snapshot FROM comic_shelf_items WHERE batch_id=? ORDER BY random() LIMIT ?').all(batch.id, size);
+  const items = [], seen = new Set();
+  for (const row of rows) {
+    const work = row.snapshot?.work;
+    if (!work?.id || seen.has(work.id)) continue;
+    seen.add(work.id);
+    items.push(work);
+  }
+  return items.length >= 6 ? items : null;
+}
+
 /* 进程重启后，货架作品仍可打开详情与章节：按 work_id 从已发布快照里恢复。 */
 export async function restoreComicShelfWork(workId) {
   const row = await db.prepare('SELECT snapshot FROM comic_shelf_items WHERE work_id=? ORDER BY batch_id DESC LIMIT 1').get(String(workId || ''));

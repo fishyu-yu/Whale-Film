@@ -4,7 +4,7 @@ import {VirtualGrid} from './virtual-grid.js';
 import {libraryQuery} from './query-cache.js';
 import { initAuthUI, getUser, authHeaders } from './auth-ui.js';
 import { initMediaWheel } from './media-wheel.js';
-import { initReading } from './reading.js?v=20261102genres3';
+import { initReading } from './reading.js?v=20261102genres4';
 const $=id=>document.getElementById(id);
 const escapeHTML=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const account=getUser();
@@ -400,6 +400,7 @@ const comicHomeCache=new Map();
 function isComicHome(){return ['home','discover'].includes(state.view)&&!state.q.trim()&&!state.genre;}
 function scheduleComicHome(){
  cancelComicSearch();const source=comicSourceId,version=comicSearchVersion,controller=comicSearchController=new AbortController();
+ let shelfWatcher=null;
  const box=$('comic-results');if(!box)return;
  const current=()=>version===comicSearchVersion&&!controller.signal.aborted&&state.media==='comic'&&isComicHome();
  let entry=comicHomeCache.get(source);
@@ -424,10 +425,12 @@ function scheduleComicHome(){
   }
   let rendered=box.comicHomeRender;
   if(!rendered||rendered.entry!==entry||rendered.shelves!==shelves){
-   box.innerHTML=shelves.map(shelf=>`<section class="shelf-section" aria-label="${escapeHTML(shelf.name)}" hidden><div class="shelf-heading"><h2>${escapeHTML(shelf.name)}</h2><a class="shelf-view-all" href="${allURL(shelf.genre)}">查看全部</a></div><div class="poster-row" data-drag-scroll tabindex="0" role="group" aria-label="${escapeHTML(shelf.name)}"></div><div class="comic-shelf-status"></div></section>`).join('');
+   box.innerHTML=shelves.map((shelf,i)=>`<section class="shelf-section" aria-label="${escapeHTML(shelf.name)}" data-shelf-index="${i}"><div class="shelf-heading"><h2>${escapeHTML(shelf.name)}</h2><a class="shelf-view-all" href="${allURL(shelf.genre)}">查看全部</a></div><div class="poster-row" data-drag-scroll tabindex="0" role="group" aria-label="${escapeHTML(shelf.name)}"></div><div class="comic-shelf-status"></div></section>`).join('');
    const sections=box.querySelectorAll('.shelf-section');
    rendered=box.comicHomeRender={entry,shelves,rows:shelves.map((shelf,i)=>({section:sections[i],row:sections[i]?.querySelector('.poster-row'),status:sections[i]?.querySelector('.comic-shelf-status'),html:null,signature:''}))};
    box.comicHomeHTML=null;
+   /* 货架节点重建后，把懒加载观察器挪到新节点上。 */
+   if(shelfWatcher&&typeof IntersectionObserver==='function')for(const view of rendered.rows)shelfWatcher.observe(view.section);
   }
   box.hidden=false;
   for(const [i,shelf] of shelves.entries()){
@@ -436,15 +439,22 @@ function scheduleComicHome(){
    const signature=(shelf.loading?'L':'')+'|'+(shelf.error||'')+'|'+shelf.items.length;
    if(view.signature!==signature){
     view.signature=signature;
-    const html=shelf.items.map((work,index)=>movieCard(work,index)).join('');
-    if(view.html!==html){view.row.innerHTML=html;view.html=html;}
+    if(shelf.items.length){
+     const html=shelf.items.map((work,index)=>movieCard(work,index)).join('');
+     if(view.html!==html){view.row.innerHTML=html;view.html=html;}
+     if(view.skeleton){view.skeleton=false;view.html=html;}
+    }else if(!shelf.error&&!view.skeleton){
+     /* 懒加载：还没轮到的货架显示骨架占位，滚到附近才真正请求。 */
+     view.row.innerHTML=comicLoadingCards(6);view.skeleton=true;view.html='';
+    }
     view.row.setAttribute('aria-busy',String(!!shelf.loading));
     const note=shelf.error?`<p class="reading-home-empty">${escapeHTML(shelf.error)}</p><button class="filter-chip" type="button" data-shelf-retry="${escapeHTML(shelf.genre)}">重试</button>`:'';
     view.status.innerHTML=note;
     const retry=view.status.querySelector('[data-shelf-retry]');
     if(retry)retry.onclick=()=>{if(!current())return;shelf.error='';shelf.loaded=false;loadShelf(shelf);};
    }
-   view.section.hidden=!shelf.items.length;
+   /* 懒加载期间货架必须可见（否则永远不会进入视口）；读取出错保持隐藏，重试按钮留在 DOM。 */
+   view.section.hidden=shelf.error?true:(shelf.loaded&&!shelf.items.length);
   }
   paintComicRandom(entry);
  };
@@ -456,6 +466,16 @@ function scheduleComicHome(){
   const random=entry.random;if(random.done||random.error)return;
   random.operation=controller;random.loading=true;paintComicRandom(entry);
   try{
+   /* 快照抽样优先：一次请求毫秒级返回，首页第一排立刻有内容，也不再连发轮询。
+      快照没内容（如分类挂掉的源）再回退实时浏览轮询。 */
+   try{
+    const snap=await request('/api/comic/random'+(source?'?source='+encodeURIComponent(source):''),{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8000)])});
+    if(!current())return;
+    if(Array.isArray(snap.items)&&snap.items.length){
+     for(const work of snap.items)if(work?.id&&!random.candidates.has(work.id))random.candidates.set(work.id,work);
+     random.done=true;paintComicRandom(entry);return;
+    }
+   }catch{}
    while(current()&&random.rounds<COMIC_RANDOM_POLL_LIMIT){
     const params=new URLSearchParams({pageSize:'24',progressive:'1',...(source?{source}:{}),...(random.pollCursor?{cursor:random.pollCursor}:{})});
     let data;
@@ -501,14 +521,31 @@ function scheduleComicHome(){
    entry.refreshedAt=Number(data.refreshedAt)||0;entry.indexError='';
   }catch(error){if(!current())return;entry.indexError=error.name==='TimeoutError'?'货架读取超时，请重试。':error.message||'货架读取失败';entry.shelves=null;}
   paint();
+  /* 首屏只抓马上能看到的几架，其余滚到附近再抓：全量抓是上百个请求加两千张封面，整页都会卡。 */
   const queue=(entry.shelves||[]).slice();
-  await Promise.all(Array.from({length:Math.min(3,queue.length)},async()=>{while(current()&&queue.length)await loadShelf(queue.shift());}));
+  await Promise.all(queue.splice(0,3).map(shelf=>loadShelf(shelf)));
+  if(!current()||!queue.length)return;
+  if(typeof IntersectionObserver!=='function'){
+   await Promise.all(Array.from({length:3},async()=>{while(current()&&queue.length)await loadShelf(queue.shift());}));
+   return;
+  }
+  if(shelfWatcher)shelfWatcher.disconnect();
+  shelfWatcher=new IntersectionObserver(entries=>{
+   if(!current()){shelfWatcher.disconnect();shelfWatcher=null;return;}
+   for(const item of entries){
+    if(!item.isIntersecting)continue;
+    const shelf=(entry.shelves||[])[Number(item.target.dataset.shelfIndex)];
+    if(shelf)loadShelf(shelf);
+    shelfWatcher.unobserve(item.target);
+   }
+  },{rootMargin:'900px 0px'});
+  for(const view of box.comicHomeRender?.rows||[])shelfWatcher.observe(view.section);
  };
  paint();
  loadRandom();
  if(!entry.shelves)loadIndex();
 }
-const COMIC_RANDOM_POLL_LIMIT=8;
+ const COMIC_RANDOM_POLL_LIMIT=5;
 function comicLoadingCards(count=24){return Array.from({length:count},()=>'<div class="comic-loading-card" aria-hidden="true"><div></div><span></span><small></small></div>').join('');}
 function comicSourceMarkup(){
  const sources=comicSources===null?'<span class="reading-muted motion-inline"><span class="motion-dot" aria-hidden="true"></span>正在读取源…</span>':comicSources.length?comicSources.filter(source=>source.enabled!==false).map(source=>`<button type="button" class="filter-chip ${comicSourceId===source.id?'selected':''}" data-comic-source="${escapeHTML(source.id)}" aria-pressed="${comicSourceId===source.id}">${escapeHTML(source.name)}</button>`).join(''):'<p class="reading-home-empty">还没有导入漫画源。管理员可在后台「漫画源」导入 Venera 兼容脚本。</p>';
