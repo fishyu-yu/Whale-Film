@@ -70,6 +70,10 @@ body.media-page main{padding-top:calc(var(--site-header-height) + 34px)}
 .comic-filter-panel button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .comic-filter-panel button:active{transform:scale(.98)}
 .filter-toggle.has-selection{box-shadow:inset 0 0 0 1px currentColor}
+/* 题材还在读 / 读失败：给一个明确的 chip，而不是让整行只剩「不限类型」 */
+.comic-filter-panel .filter-chip-loading,.comic-filter-panel .filter-chip-retry{cursor:default;opacity:.78;display:inline-flex;align-items:center;gap:7px}
+.comic-filter-panel .filter-chip-retry{opacity:1;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.comic-filter-panel .filter-chip-retry[aria-busy="true"]{opacity:.6;pointer-events:none}
 @media(max-width:520px){.comic-filter-panel .filter-row{gap:8px!important}.comic-filter-panel .filter-chip{font-size:12px}}
 
 /* 源驱动漫画 */
@@ -89,11 +93,9 @@ body.media-page main{padding-top:calc(var(--site-header-height) + 34px)}
 .comic-browse-status[hidden],.comic-browse-status button[hidden]{display:none}
 .comic-browse-status button:active{transform:scale(.98)}
 .comic-browse-status button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
-.comic-loading-card>div{aspect-ratio:2/3;border-radius:10px;background:var(--line);animation:comic-loading-pulse 1.4s ease-in-out infinite alternate}
+.comic-loading-card>div{aspect-ratio:2/3;border-radius:10px;background:var(--line)}
 .comic-loading-card>span{display:block;width:72%;height:19.5px;margin-top:12px;border-radius:4px;background:var(--line)}
 .comic-loading-card>small{display:block;width:48%;height:15px;margin-top:4px;border-radius:4px;background:var(--line)}
-@keyframes comic-loading-pulse{from{opacity:.45}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.comic-loading-card>div{animation:none}}
 .comic-source-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:6px}
 .comic-source-chips::-webkit-scrollbar{display:none}
 

@@ -281,9 +281,16 @@ const ALL_CATEGORY_RE = /^(?:全部|所有|全部漫画|全部漫畫|所有漫�
 export const ALL_CATEGORY_SCOPE = '__all__';
 const pickAllCategory = list => (Array.isArray(list) ? list : [])
   .find(category => ALL_CATEGORY_RE.test(String(category?.name || '').trim())) || null;
+/* 解析成功的「全部」分类名缓存一段时间：分类接口偶发超时不该让「全部作品」退化成推荐。 */
+const allCategoryCache = new Map();
+const ALL_CATEGORY_CACHE_TTL = 10 * 60 * 1000;
 export async function resolveSourceAllCategory(sourceId) {
-  const { rawBySource } = await categories.getFor([sourceId], { wait: 3000 });
-  return pickAllCategory(rawBySource?.[sourceId] || [])?.name || '';
+  const hit = allCategoryCache.get(sourceId);
+  if (hit && Date.now() - hit.at < ALL_CATEGORY_CACHE_TTL) return hit.name;
+  const { rawBySource } = await categories.getFor([sourceId], { wait: 5000 });
+  const name = pickAllCategory(rawBySource?.[sourceId] || [])?.name || '';
+  if (name) allCategoryCache.set(sourceId, { at: Date.now(), name });
+  return name;
 }
 export async function listComicCategories() {
   /* 下拉不必等满全部源：先给已读到的，剩下的在后台继续读。 */
@@ -396,6 +403,7 @@ function makeVirtualWork(source, comic) {
   const expires = now() + WORK_TTL;
   if (previous?.enriched) Object.assign(work, previous.work);
   work.genres = [...new Set([...(previous?.work.genres || []), ...comicGenres(comic)])];
+  work.recovery = { sourceId: source.id, comicId };
   works.set(workId, { workId, entryId, sourceId: source.id, sourceName: source.name, comicId, work, enriched: previous?.enriched || false, expires });
   entries.set(entryId, { workId, entryId, sourceId: source.id, sourceName: source.name, comicId, title, author, expires });
   prune();
@@ -519,7 +527,20 @@ export async function getVirtualWork(id) {
       }
     } catch {}
   }
-  return record.work;
+  return { ...record.work, recovery: { sourceId: record.sourceId, comicId: record.comicId } };
+}
+
+/* Restore only the exact source/work pair represented by the original ID. */
+export async function restoreVirtualIdentity(workId, identity) {
+  const sourceId = typeof identity?.sourceId === 'string' ? identity.sourceId : '';
+  const comicId = typeof identity?.comicId === 'string' ? identity.comicId : '';
+  if (!sourceId || !comicId || sourceId.length > 200 || comicId.length > 2000 ||
+      'vw-' + hash(sourceId + '\n' + comicId).slice(0, 20) !== workId) return null;
+  const source = await getComicSource(sourceId);
+  if (!source || source.enabled === false) return null;
+  const existing = works.get(workId);
+  if (!existing || existing.expires < now()) makeVirtualWork(source, { id: comicId });
+  return getVirtualWork(workId);
 }
 
 export async function getVirtualSources(workId) {

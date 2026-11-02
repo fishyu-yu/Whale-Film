@@ -10,8 +10,9 @@
  <link rel="stylesheet" href="cinema.css">
  <link rel="stylesheet" href="vendor/abyss/abyss.css">
  <link rel="stylesheet" href="auth.css?v=20261031nomusic">
+ <link rel="stylesheet" href="motion.css?v=20261102motion">
  <script src="/config.js"></script>
- <script src="admin.js?v=20261101novel-import" type="module"></script>
+ <script src="admin.js?v=20261102motion" type="module"></script>
 </head>
 <body class="subpage admin-page">
  <header class="site-header">
@@ -36,7 +37,7 @@
    <div class="users-card">
     <div class="movies-toolbar"><div><h2>影视列表 <span id="movies-count"></span></h2><p class="users-sub" style="margin:4px 0 0">↑↓ 调整排序，编辑 / 新增在浮窗表单中完成。</p></div><button type="button" id="btn-new-movie" class="primary-btn">+ 新增影视</button></div>
     <div class="admin-query"><label for="movies-query">搜索</label><input id="movies-query" type="search" placeholder="按片名、导演或拼音搜索" maxlength="100" autocomplete="off"></div>
-    <div id="movies-table-wrap"><p class="users-empty">正在加载…</p></div>
+    <div id="movies-table-wrap"><div class="motion-loading motion-loading-admin" role="status"><span class="motion-mark motion-mark-small" aria-hidden="true"></span><span>正在加载…</span></div></div>
     <nav class="catalog-pager" aria-label="影片管理分页"><button type="button" class="ghost-btn" id="movies-prev">上一页</button><span id="movies-page-label" aria-live="polite"></span><button type="button" class="ghost-btn" id="movies-next">下一页</button></nav>
    </div>
   </section>
@@ -56,7 +57,7 @@
      <div class="row-actions"><button type="button" id="btn-comic-sources-enable" disabled>启用所选</button><button type="button" id="btn-comic-sources-disable" disabled>关闭所选</button></div>
     </div>
     <p id="comic-source-bulk-error" class="form-error" role="alert" hidden></p>
-    <div id="comic-sources-wrap"><p class="users-empty">正在加载…</p></div>
+    <div id="comic-sources-wrap"><div class="motion-loading motion-loading-admin" role="status"><span class="motion-mark motion-mark-small" aria-hidden="true"></span><span>正在加载…</span></div></div>
    </div>
   </section>
 
@@ -68,7 +69,7 @@
     </div>
     <p class="users-sub" style="margin:0 0 12px">支持声明式规则，具体兼容性以逐源导入结果为准。不支持的 JS、登录、WebView 或加密等能力会明确报错或以停用状态保存；停用不代表可用，修正规则后需重新导入。规则校验通过也不等于已联网验证可读。</p>
     <p id="novel-source-list-error" class="form-error" role="alert" hidden></p>
-    <div id="novel-sources-wrap"><p class="users-empty">正在加载…</p></div>
+    <div id="novel-sources-wrap"><div class="motion-loading motion-loading-admin" role="status"><span class="motion-mark motion-mark-small" aria-hidden="true"></span><span>正在加载…</span></div></div>
    </div>
   </section>
 
@@ -76,7 +77,7 @@
    <div class="users-card">
     <div class="movies-toolbar"><div><h2>用户列表</h2><p class="users-sub" style="margin:4px 0 0">创建用户在浮窗表单中完成，内置管理员不可删除。</p></div><button type="button" class="primary-btn" id="btn-new-user">+ 新建用户</button></div>
     <div class="admin-query"><label for="users-query">搜索</label><input id="users-query" type="search" placeholder="按用户名开头搜索" maxlength="100" autocomplete="off"></div>
-    <div id="users-table-wrap"><p class="users-empty">正在加载…</p></div>
+    <div id="users-table-wrap"><div class="motion-loading motion-loading-admin" role="status"><span class="motion-mark motion-mark-small" aria-hidden="true"></span><span>正在加载…</span></div></div>
     <nav class="catalog-pager" aria-label="用户管理分页"><button type="button" class="ghost-btn" id="users-prev">上一页</button><span id="users-page-label" aria-live="polite"></span><button type="button" class="ghost-btn" id="users-next">下一页</button></nav>
    </div>
   </section>

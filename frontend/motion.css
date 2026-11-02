@@ -1,0 +1,57 @@
+/* Loading language: quiet light passing over a frame, rather than a busy spinner. */
+:root{--motion-ink:#c9b6db;--motion-muted:#aaa3b0;--motion-skeleton:#25232a;--motion-glint:rgba(238,226,249,.075)}
+html[data-theme="light"]{--motion-ink:#78618b;--motion-muted:#716b77;--motion-skeleton:#e6e2e8;--motion-glint:rgba(255,255,255,.55)}
+
+.motion-loading{display:flex;align-items:center;justify-content:center;gap:15px;color:var(--motion-muted);font-size:13px;line-height:1.5}
+.motion-loading-detail{min-height:45vh;flex-direction:column;gap:20px;padding:40px 24px;text-align:center}
+.motion-loading-admin{min-height:84px;padding:16px;text-align:center}
+.motion-mark,.reading-spinner{position:relative;display:block;flex:none;width:42px;height:28px;border:0;border-radius:0;background:linear-gradient(currentColor,currentColor) center / 30px 1px no-repeat;color:var(--motion-ink);animation:motion-line 2s ease-in-out infinite;transform-origin:center;opacity:.8}
+.motion-mark::before,.motion-mark::after,.reading-spinner::before,.reading-spinner::after{content:"";position:absolute;left:50%;width:24px;height:1px;background:currentColor;transform:translateX(-50%);transform-origin:center;animation:motion-light 2s ease-in-out infinite}
+.motion-mark::before,.reading-spinner::before{top:5px;animation-delay:-.25s}
+.motion-mark::after,.reading-spinner::after{bottom:5px;animation-delay:.25s}
+.motion-mark-small{width:28px;height:18px;background-size:19px 1px}
+.motion-mark-small::before,.motion-mark-small::after{width:15px}
+.motion-mark-small::before{top:3px}.motion-mark-small::after{bottom:3px}
+@keyframes motion-line{0%,100%{opacity:.42}50%{opacity:1}}
+@keyframes motion-light{0%,100%{opacity:.3;transform:translateX(-50%) scaleX(.55)}50%{opacity:1;transform:translateX(-50%) scaleX(1)}}
+.reading-loading{color:var(--motion-muted)}
+.reading-preview-inline .reading-loading{gap:20px}
+.reader-message-loading .reading-loading{padding:0;flex-direction:column;gap:20px;color:var(--reader-fg)}
+#source-picker-list .reading-loading{min-height:120px;flex-direction:column;gap:14px}
+
+/* List placeholders keep the same silhouette as the poster they replace. */
+#library-status.is-initial-loading{display:block;min-height:0;text-align:left}
+.library-loading-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(16px,1.9vw,29px) clamp(10px,1.5vw,22px)}
+@media(min-width:1600px){.library-loading-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(max-width:1599px){.library-loading-grid .comic-loading-card:nth-child(n+7){display:none}}
+@media(max-width:1100px){.library-loading-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.library-loading-grid .comic-loading-card:nth-child(n+6){display:none}}
+@media(max-width:800px){.library-loading-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.library-loading-grid .comic-loading-card:nth-child(n+5){display:none}}
+@media(max-width:520px){.library-loading-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.library-loading-grid .comic-loading-card:nth-child(n+4){display:none}}
+/* A virtualized result container temporarily holds a normal grid while empty. */
+#comic-results.comic-virtual:has(>.comic-loading-card){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(140px,11.2vw,240px)),1fr));gap:clamp(16px,1.5vw,28px)}
+@media(max-width:800px){#comic-results.comic-virtual:has(>.comic-loading-card){grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));gap:16px}}
+.comic-loading-card>div,.comic-loading-card>span,.comic-loading-card>small,.virtual-placeholder{background-color:var(--motion-skeleton);opacity:1}
+.comic-loading-card>div,.virtual-placeholder{background-image:linear-gradient(105deg,transparent 28%,var(--motion-glint) 48%,transparent 68%);background-size:250% 100%;animation:motion-shimmer 2.6s ease-in-out infinite}
+.comic-loading-card>span,.comic-loading-card>small{height:10px;border-radius:5px}
+.comic-loading-card>small{height:8px;margin-top:9px}
+@keyframes motion-shimmer{0%,12%{background-position:100% 0}85%,100%{background-position:0 0}}
+.motion-inline{display:inline-flex;align-items:center;gap:9px}
+.motion-dot{display:inline-block;flex:none;width:5px;height:5px;border-radius:50%;background:var(--motion-ink);animation:motion-dot 1.8s ease-in-out infinite}
+#comic-results[aria-busy="true"]~#comic-browse-sentinel #comic-browse-message:not(:empty)::before{content:"";display:inline-block;width:5px;height:5px;margin:0 9px 2px 0;border-radius:50%;background:var(--motion-ink);animation:motion-dot 1.8s ease-in-out infinite}
+@keyframes motion-dot{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+
+/* Motion follows a reader's action: opening a panel or receiving the requested chapter. */
+#source-picker-hint[data-loading]::before{content:"";display:inline-block;width:5px;height:5px;margin:0 8px 2px 0;border-radius:50%;background:var(--motion-ink);animation:motion-dot 1.8s ease-in-out infinite}
+#source-picker-list:has(>.source-picker-option){animation:motion-content-in .24s ease-out both}
+.source-picker[open],#detail-directory:not([hidden]),#reader-directory:not([hidden]){animation:motion-drawer-in .24s cubic-bezier(.2,.7,.2,1) both}
+.filter-panel:not([hidden]){animation:motion-filter-in .24s cubic-bezier(.2,.7,.2,1) both}
+#detail-reader-settings:not([hidden]),#reader-settings:not([hidden]){animation:motion-sheet-in .2s ease-out both}
+#reading-preview .reading-preview-pages{animation:motion-content-in .24s ease-out both}
+@keyframes motion-content-in{from{opacity:.45}to{opacity:1}}
+@keyframes motion-drawer-in{from{opacity:.55;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+@keyframes motion-filter-in{from{opacity:.6;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes motion-sheet-in{from{opacity:.5;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){
+ .motion-mark,.motion-mark::before,.motion-mark::after,.reading-spinner,.reading-spinner::before,.reading-spinner::after,.motion-dot,#comic-results[aria-busy="true"]~#comic-browse-sentinel #comic-browse-message::before,#source-picker-hint[data-loading]::before,#source-picker-list:has(>.source-picker-option),.source-picker[open],.filter-panel:not([hidden]),#detail-directory:not([hidden]),#reader-directory:not([hidden]),#detail-reader-settings:not([hidden]),#reader-settings:not([hidden]),#reading-preview .reading-preview-pages,.comic-loading-card>div,.comic-loading-card>span,.comic-loading-card>small,.virtual-placeholder{animation:none}
+ .comic-loading-card>div,.comic-loading-card>span,.comic-loading-card>small,.virtual-placeholder{background-image:none}
+}

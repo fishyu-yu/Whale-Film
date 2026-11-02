@@ -734,7 +734,7 @@ $('mf-search').addEventListener('click', async () => {
   if (!q) { toast('请输入片名关键词'); return; }
   const btn = $('mf-search');
   btn.disabled = true; btn.textContent = '搜索中…';
-  $('mf-results').innerHTML = '<p class="users-empty">正在搜索…</p>';
+  $('mf-results').innerHTML = '<div class="motion-loading motion-loading-admin" role="status"><span class="motion-mark motion-mark-small" aria-hidden="true"></span><span>正在搜索…</span></div>';
   try {
     const { ok, data } = await api(`/api/admin/meta/search?q=${encodeURIComponent(q)}&type=${$('mf-type').value}`);
     if (!ok) { $('mf-results').innerHTML = ''; toast(data.error || '搜索失败'); return; }

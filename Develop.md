@@ -1877,3 +1877,33 @@
 - 关于用户开梯子：图片是浏览器直连，用户开梯子/换网络可以改善图片加载；章节列表与正文仍由 VPS 请求，用户梯子不影响。爱看漫对 VPS 返回 `403 The region has been denied`，除非 VPS 能访问源站或改用其他来源，否则章节无法在站内读取。
 - 未执行 / 风险：直连后爱看漫/GoDa 等防盗链源封面可能失败，按用户要求不回退服务器代理；未跑全量测试、未做 390px 验收。
 - 提交状态：本轮改动已提交为 `6a31152` 并推送 `origin/beta`；VPS 已部署 `20261102direct`，直连与历史缓存过期自动重搜均已验证。
+
+### 2026-11-02 · 漫画历史记录优先恢复原来源
+
+- 实际变化：漫画作品和访客记录保存原源 ID 与源内作品 ID；快照缺失时按这两个标识校验并恢复同一作品，保留原作品 ID、阅读章节和进度，不再按同名结果自动切换到其他源。账号历史的现有快照也提供恢复标识。旧记录缺少标识时，仅在搜索结果的作品 ID 与原记录完全一致时恢复，无法确认时在阅读区域提示并允许重试。
+- 涉及文件：`backend/lib/comic-sources.mjs`、`backend/lib/reading-routes.mjs`、`frontend/reading.js`、`frontend/app.js`、`frontend/index.html`、`frontend/serve.mjs`、`test/comic-history-recovery.test.mjs`、`test/frontend-proxy-origin.test.mjs`。开发代理保留浏览器请求的 Host，避免恢复请求被同源检查误拒；更新前端资源版本。
+- 验证：相关 JS 语法检查通过；历史、原源恢复与详情路由定向测试通过；账号历史和搜索缓存等数据库测试单独执行通过。浏览器以访客打开漫画、从历史记录重新打开，确认原来源与章节内容；原源恢复接口返回 200，错误身份返回 404。`git diff --check` 和文档链接检查通过。
+- 未执行 / 风险：全量静态测试运行结果为 332 通过、31 失败、8 跳过；包含既有旧断言、缺失的阅读源测试模块、数据库并发超时等，未全部修复。浏览器未模拟真实历史快照丢失后的端到端恢复，也未测试所有来源和账号的实际续读。旧记录若缺少源内作品 ID，且搜索无法精确找回原 ID，不能自动恢复；源被停用或不可访问时也不能保证内容可读。图片仍按此前要求直连源站。
+- 提交状态：本轮未提交、未推送、未部署。
+
+### 2026-11-02 · 加载状态与阅读面板动效统一
+
+- 设计参考：[Carbon Design System Loading](https://www.carbondesignsystem.com/building-blocks/core/patterns/loading) 的「结构化列表用骨架、局部操作用局部指示」原则，以及 [Loading.io Pure CSS Loaders](https://loading.io/css/) 的轻量节奏；动效与代码均为本站原创，没有复制第三方素材或新增依赖。
+- 实际变化：新增 `frontend/motion.css`，用三段细线呼吸光效替换旧转圈、用低对比流光替换漫画海报旧脉冲；虚拟漫画列表空态恢复多列骨架布局。影视、漫画与小说的首次列表加载使用匹配海报列数的骨架，后续分页仍使用轻量局部提示；阅读来源、目录、正文、连续阅读、历史/收藏货架、搜索筛选与影片详情也统一等待反馈。换源抽屉、目录/设置面板和加载完成的章节内容只在操作后短暂入场；换源搜索有缓存时仍显示进行中提示，并忽略关闭或重开后晚到的旧结果。
+- 后台与适配：管理后台四处初始列表占位及影视资料搜索也改用同一动效；手机窄屏的漫画标题与搜索提示分行，避免标题被挤成竖排。提供浅色主题变量及 `prefers-reduced-motion` 静态占位；`frontend/index.html`、`frontend/admin.html` 更新脚本/样式版本，`frontend/reading.css`、`frontend/media.css` 清理旧转圈和旧脉冲规则。
+- 涉及文件：`frontend/{app.js,reading.js,admin.js,index.html,admin.html,reading.css,media.css,motion.css}`，新增 `test/loading-motion.test.mjs`。
+- 验证：`node --check` 检查三份修改的 JS；动效、阅读、历史、代理与小说源定向测试 48/48 通过，后台相关测试 32/32 通过（合计 80/80）。浏览器预览在 1024px 桌面确认漫画骨架为六列且运行动效，详情章节能加载；换源抽屉及目录打开有入场动画、搜索中提示在结果返回后消失；375px 手机视口标题不竖排且页面不横向溢出。影片列表首次请求的骨架状态由测试模拟并确认请求完成后清除；真实 API 响应太快，未截到该骨架。后台访客页面确认样式文件加载，但未登录管理员验证四处占位的真实加载过程。
+- 未执行 / 风险：未做全量静态测试或真实账号/生产环境验收；已有源站图片 404/连接中断和访客接口 401 仍可能出现在浏览器控制台，与本轮动效无关。前一轮全量测试有旧断言、缺失模块及数据库并发超时等失败；本轮没有处理这些既有失败。
+- 提交状态：本轮未提交、未推送、未部署。
+
+### 2026-11-02 · 题材下拉修复、双层缓存与「全部作品」静默展示（已部署）
+
+- 题材为空根因：选源后部分源（拷贝漫画多账号、优酷等）货架接口只回 `__all__` 兜底，被前端过滤后题材行只剩「不限类型」；且筛选面板首帧渲染在请求返回前，看起来像永远加载不出来。
+- 前端修复（`frontend/app.js`）：`fetchComicShelfGenres` 三级兜底（货架索引 → 该源源站分类 `/api/comic/categories` 按源过滤 → 全源题材并集）；题材按源缓存到 localStorage（`yingji.comicGenres.v3`，货架题材 6h、分类兜底 10min），渲染前同步预填，命中即首帧出 chips；读不到时显示「题材读取中…」加载 chip，失败显示「题材读取失败，点击重试」按钮（绕过冷却强制重试）。源列表改 localStorage 持久缓存（`yingji.comicSources.v3`，30min TTL、5min 内不回源），小说源同样处理；不再每次进页面闪「正在读取源…」。
+- 后端：`/api/comic/sources`、`/api/novel/sources`、`/api/comic/categories` 补 `Cache-Control: private, max-age=…`；`readComicShelfIndex` 加 60s 进程内缓存（发布/删源时清空）——该接口此前每次下拉都全表 GROUP BY。
+- 「全部作品」静默展示（用户要求）：`resolveSourceAllCategory` 等待 3s→5s 并缓存解析结果 10min；`/api/comic/browse` 三处「读取失败/没有全部分类/没有返回内容，已自动改为源推荐」提示全部移除，回退逻辑保留；前端到底文案去掉「该源没有「全部」分类，以上为源推荐」，统一为中性提示。
+- 压测：新增 `scripts/stress.mjs`（无依赖，p50/p95/p99、RPS、错误率，支持 --base/--concurrency/--seconds/--only/--json）。本地对比（并发 20×15s，--only api）：改动前 2845 RPS、shelves p50 8.3ms → 改动后 3550 RPS、p50 4.8ms（+25%）。服务器环回（并发 8×15s）：145 RPS、shelves p50 79.6ms → 331 RPS、p50 5.4ms（+128%）；并发 24 复测 321 RPS、零错误，1C1G 单核饱和点约 330 RPS。报告在 `test-reports/stress-*.json`。
+- 部署：jp.xiiyuu.de（systemd `yingji`，目录 `/opt/yingji/dist`）。已同步 frontend/{app.js,index.html,media.css,reading.js,reading.css,admin.js,admin.html,motion.css} 与 backend/lib/{reading-routes,comic-sources,comic-browse-pages,comic-shelves}.mjs（含上一轮未提交的动效与历史恢复改动，随本轮一并上线）；旧文件备份在 `/opt/yingji/backups/20261102genres/`。资源版本 `20261102genres3`。
+- 验证：`node --check` 通过；comic-search-ui 46 项失败集合与改动前完全一致（16 处既有骨架屏旧断言，非本轮引入），comic-home/browse-pages/loading-motion/genre-fallback 定向通过，新增 `test/comic-genre-fallback.test.mjs` 4 项全绿；线上 `curl` 确认 genres3 版本、Cache-Control 生效、`/api/comic/browse?...&all=1` 不再返回 note，本地浏览器实测优酷源题材行由空变为 160+ chips（localStorage 命中后二次打开零请求）。
+- 未执行 / 风险：IAB 预览浏览器存在按路径（忽略查询串）缓存 JS 的现象，测试时一度像「没生效」，实为测试工具缓存，普通浏览器不受影响；未做 390px 手机视口回归；全量静态测试仍有既有失败（旧断言/缺失模块/并发库超时），未在本轮处理；服务器 nginx 对访客 API 统一覆盖为 `public, max-age=15, stale-while-revalidate=30`，应用层 `private, max-age=60` 只对直连生效；优酷漫画源当时处于源冷却（503），属上游可用性问题。
+- 提交状态：本轮改动已提交；服务器为 `20261102genres3`。

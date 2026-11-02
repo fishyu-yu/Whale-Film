@@ -119,14 +119,14 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     if (!work?.id || !state) return;
     const current = {...state, updatedAt: state.updatedAt || Date.now()};
     states.set(work.id, current);
-    records[work.id] = {work: compactWork(work), state: current};
+    records[work.id] = {work: compactWork({...records[work.id]?.work, ...work, recovery: work.recovery || records[work.id]?.work?.recovery}), state: current};
     const keys = Object.keys(records).sort((a, b) => Number(records[b]?.state?.updatedAt || 0) - Number(records[a]?.state?.updatedAt || 0));
     for (const key of keys.slice(200)) delete records[key];
     try { localStorage.setItem(storageKey(), JSON.stringify(records)); } catch {}
   }
   function compactWork(work) {
-    const {id,title,originalTitle,channel,poster,director,author,year,genres,countries,language,summarySource} = work;
-    return {id,title,originalTitle,channel,poster,director,author,year,summary:descriptionOf(work).slice(0,2000),summarySource,genres:genres || [],countries:countries || [],language};
+    const {id,title,originalTitle,channel,poster,director,author,year,genres,countries,language,summarySource,sourceId,sourceName,recovery} = work;
+    return {id,title,originalTitle,channel,poster,director,author,year,summary:descriptionOf(work).slice(0,2000),summarySource,genres:genres || [],countries:countries || [],language,sourceId,sourceName,recovery};
   }
   function getState(id) { syncOwner(); return states.get(id) || records[id]?.state || null; }
   function rememberWork(work) { if (work?.id) knownWorks.set(work.id, work); }
@@ -360,15 +360,23 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     try { await detail?.stateReady; if (detail?.work.id !== work.id) return; const state = await saveState(work, {favorite:!getState(work.id)?.favorite}); if (detail?.work.id === work.id) updateDetailState(); if (state) toast(state.favorite ? '已加入收藏' : '已取消收藏'); }
     catch {} finally { button.disabled = false; }
   }
-  /* 历史/收藏里的虚拟作品快照过期时，用标题重新搜索一次并恢复作品，再继续加载来源。 */
-  async function recoverExpiredWork(work) {
+  /* Prefer the saved source identity. Legacy records can only be recovered by an exact ID match. */
+  async function recoverExpiredWork(work, signal) {
+    const saved = records[work.id]?.work || {};
+    const recoverySignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000);
+    const identity = work.recovery || saved.recovery;
+    if (identity?.sourceId && identity?.comicId) {
+      const data = await request(endpoint(work.id) + '/restore', {method:'POST', body:identity, signal:recoverySignal}).catch(() => null);
+      if (data?.work?.id === work.id) return data.work;
+      return null;
+    }
     const title = String(work?.title || '').trim();
-    if (!title) return null;
-    const data = await request('/api/comic/search?' + new URLSearchParams({ q: title, pageSize: '24' }), { signal: AbortSignal.timeout(30000) }).catch(() => null);
-    const items = Array.isArray(data?.items) ? data.items : [];
-    const norm = value => String(value || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
-    const target = norm(title);
-    return items.find(item => item.channel === 'comic' && norm(item.title) === target) || items[0] || null;
+    if (!title || title === '未知作品') return null;
+    const params = new URLSearchParams({q:title, pageSize:'24'});
+    const sourceId = work.sourceId || saved.sourceId;
+    if (sourceId) params.set('source', sourceId);
+    const data = await request('/api/comic/search?' + params, {signal:recoverySignal}).catch(() => null);
+    return (Array.isArray(data?.items) ? data.items : []).find(item => item.channel === 'comic' && item.id === work.id) || null;
   }
   async function loadSources(search) {
     if (!detail) return;
@@ -377,11 +385,11 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     selectedEntry = null; chapters = []; previewRef = null; previewController?.abort();
     const chapterSection = document.getElementById('reading-chapter-section'); if (chapterSection) chapterSection.hidden = true;
     const previewSection = document.getElementById('reading-preview-section');
-    /* 漫画详情是内嵌阅读：加载期间保留内容区并转圈，避免打开后一片空白。 */
+    /* 漫画详情是内嵌阅读：加载期间保留内容区和等待反馈，避免打开后一片空白。 */
     if (previewSection) previewSection.hidden = !detail.inline;
     if (detail.inline) { const previewBox = document.getElementById('reading-preview'); if (previewBox) { previewBox.className = 'reading-preview reading-preview-inline'; previewBox.innerHTML = spinnerHTML('正在读取章节目录…'); } }
     const box = document.getElementById('reading-sources');
-    box.innerHTML = `<div class="reading-loading">${icon('travel_explore')}<span>${search ? '正在查找可用来源…' : '正在读取来源…'}</span></div>`;
+    box.innerHTML = spinnerHTML(search ? '正在查找可用来源…' : '正在读取来源…');
     try {
       const query = document.getElementById('reading-source-query')?.value.trim() || work.title;
       /* 非搜索加载优先消费悬停预取的来源列表：点开时来源已经就绪，不再重复请求。 */
@@ -395,22 +403,32 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
       else if (sourceEntries.length === 1) selectSource(sourceEntries[0].id, false);
     } catch (error) {
       if (error.name === 'AbortError' || !detail || version !== detailVersion) return;
-      if (!detail.recoveryAttempted && /缓存已过期|重新搜索/.test(error.message)) {
+      if (!detail.recoveryAttempted && work.channel === 'comic' && /缓存已过期|重新搜索/.test(error.message)) {
         detail.recoveryAttempted = true;
-        box.innerHTML = spinnerHTML('作品缓存已过期，正在自动重新搜索…');
-        const recovered = await recoverExpiredWork(work);
+        box.innerHTML = spinnerHTML('正在恢复原来的阅读来源…');
+        const recovered = await recoverExpiredWork(work, controller.signal);
         if (!detail || version !== detailVersion || controller.signal.aborted) return;
-        if (recovered?.id) {
-          detail.work = { ...work, ...recovered };
+        if (recovered?.id === work.id) {
+          await detail.stateReady;
+          if (!detail || version !== detailVersion || controller.signal.aborted) return;
+          const refreshed = await request(endpoint(work.id), {signal:controller.signal}).catch(() => null);
+          if (!detail || version !== detailVersion || controller.signal.aborted) return;
+          detail.work = { ...work, ...recovered, ...refreshed?.work, unavailable:false };
+          if (refreshed?.state) remember(detail.work, refreshed.state);
           rememberWork(detail.work);
           updateDetailMetadata(detail.work);
-          const url = detailURL(detail.work, readPageRoute(location.href).state);
-          history.replaceState({ ...history.state, yingjiPage: true, yingjiDetail: true }, '', url);
+          updateDetailState();
+          await visit(detail.work).catch(() => {});
+          if (!detail || version !== detailVersion || controller.signal.aborted) return;
           return loadSources(false);
         }
+        error = new Error('原来的来源无法恢复，可能已停用、暂时不可用或旧记录缺少来源信息。阅读进度仍保留，请稍后重试。');
       }
-      box.innerHTML = `<div class="reading-empty"><p>${esc(error.message)}</p><button type="button" class="btn btn-info" data-source-retry>重试加载</button></div>`;
-      box.querySelector('[data-source-retry]').onclick = () => loadSources(search);
+      const failure = `<div class="reading-empty"><p>${esc(error.message)}</p><button type="button" class="btn btn-info" data-source-retry>重试加载</button></div>`;
+      box.innerHTML = failure;
+      const previewBox = document.getElementById('reading-preview');
+      if (detail.inline && previewBox) { previewBox.innerHTML = failure; previewBox.querySelector('[data-source-retry]').onclick = () => { detail.recoveryAttempted = false; loadSources(search); }; }
+      box.querySelector('[data-source-retry]').onclick = () => { detail.recoveryAttempted = false; loadSources(search); };
     }
   }
   function renderSources(errors = []) {
@@ -429,7 +447,7 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     selectedEntry = entry; chapters = []; detail.chapterVisible=160; renderSources();
     const section = document.getElementById('reading-chapter-section'); if (section && !detail.inline) section.hidden = false;
     document.getElementById('reading-selected-source').textContent = entry.sourceName || '已选来源';
-    document.getElementById('reading-chapters').innerHTML = '<p class="reading-muted">正在加载章节目录…</p>';
+    document.getElementById('reading-chapters').innerHTML = spinnerHTML('正在加载章节目录…');
     document.getElementById('reading-alignment').hidden = true;
     if (scroll) section.scrollIntoView({behavior:'smooth', block:'start'});
     /* 目录到手就立刻铺满界面：正文是另一条独立的请求，慢也只在正文区显示进度。 */
@@ -596,7 +614,7 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
       localStorage.setItem(CHAPTER_STORE, JSON.stringify(all));
     } catch {}
   }
-  const spinnerHTML = text => `<div class="reading-loading"><span class="reading-spinner" aria-hidden="true"></span><span>${esc(text)}</span></div>`;
+  const spinnerHTML = text => `<div class="reading-loading" role="status"><span class="reading-spinner" aria-hidden="true"></span><span>${esc(text)}</span></div>`;
   /* 连续阅读：同一话渲染成一个 section，滚到底自动接下一话。 */
   const pendingFetches = new Map();
   /* 悬停预取的正文：目录一到就把「续读章节或第一章」先抓下来。
@@ -1445,7 +1463,7 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     current.loaded = false; current.chapter = chapter;
     document.getElementById('reader-chapter-title').textContent = chapter.title;
     document.getElementById('reader-position').textContent = '';
-    contentBox.innerHTML = '<div class="reader-message" role="status">正在加载这一章…</div>';
+    contentBox.innerHTML = `<div class="reader-message reader-message-loading">${spinnerHTML('正在加载这一章…')}</div>`;
     document.getElementById('reader-bottom-nav').hidden = true;
     announce(getUser() ? '阅读后自动同步进度' : '进度保存在此浏览器');
     updateReaderNavigation(); renderReaderDirectory(); viewport.scrollTop = 0;
@@ -1518,7 +1536,7 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     saveQueue.then(() => { if (detail && selectedEntry && chapters.length) loadPreview(); }).catch(() => {});
   }
   /* ---- 换源浮窗：点按钮立刻弹出，自动拿当前书名向所有来源搜一遍 ---- */
-  let sourcePickerMode = 'detail';
+  let sourcePickerMode = 'detail', sourcePickerRequest = 0;
   function pickerEntries() { return sourcePickerMode === 'reader' ? (reader?.sources || []) : sourceEntries; }
   function pickerCurrentId() { return String(sourcePickerMode === 'reader' ? reader?.entry?.id || '' : selectedEntry?.id || ''); }
   function renderSourcePicker(entries, message) {
@@ -1536,6 +1554,7 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
   function closeSourcePicker() {
     const box = document.getElementById('source-picker');
     if (!box || !box.open) return;
+    sourcePickerRequest++;
     box.close();
     const behind = document.getElementById('detail-dialog').open || document.getElementById('reader-dialog').open;
     document.body.style.overflow = behind ? 'hidden' : '';
@@ -1544,11 +1563,14 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     const work = (mode === 'reader' ? reader?.work : detail?.work) || null;
     if (!work) return;
     sourcePickerMode = mode;
+    const version = ++sourcePickerRequest;
     const box = document.getElementById('source-picker');
     const list = document.getElementById('source-picker-list');
     document.getElementById('source-picker-work').textContent = work.title;
-    document.getElementById('source-picker-hint').textContent = '正在按书名搜索有这个作品的来源…';
-    list.innerHTML = '';
+    const hint = document.getElementById('source-picker-hint');
+    hint.textContent = '正在按书名搜索有这个作品的来源…';
+    hint.dataset.loading = 'true';
+    list.innerHTML = spinnerHTML('正在查找来源…');
     if (!box.open) box.showModal();
     document.body.style.overflow = 'hidden';
     /* 已有列表先秒开，再自动向所有来源搜索一遍补全。 */
@@ -1556,7 +1578,8 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
     if (cached.length) renderSourcePicker(cached, `已列出 ${cached.length} 个来源，正在继续搜索…`);
     try {
       const data = await request(endpoint(work.id) + '/sources/search', { method: 'POST', body: { q: work.title } });
-      if (!box.open) return;
+      if (!box.open || version !== sourcePickerRequest) return;
+      hint.removeAttribute('data-loading');
       const items = data.items || [];
       if (mode === 'reader' && reader) reader.sources = items;
       else sourceEntries = items;
@@ -1565,8 +1588,10 @@ export function initReading({request, getUser, toast, onStateChange = () => {}})
         ? `共 ${items.length} 个来源有这个作品${missing ? `，${missing} 个来源暂时不可用` : ''}`
         : '这次没搜到别的来源，可以换个书名再试');
     } catch (error) {
-      if (!box.open) return;
-      document.getElementById('source-picker-hint').textContent = '搜索来源失败：' + (error.message || '网络错误');
+      if (!box.open || version !== sourcePickerRequest) return;
+      hint.removeAttribute('data-loading');
+      hint.textContent = '搜索来源失败：' + (error.message || '网络错误');
+      if (!cached.length) list.innerHTML = '<button type="button" class="source-picker-retry" data-picker-retry>重新搜索</button>';
     }
   }
   function pickSource(entryId) {

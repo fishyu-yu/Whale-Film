@@ -31,6 +31,11 @@ let activeCache = null;
 let building = null;
 let publishing = null;
 let started = false;
+/* 题材索引进程内缓存：数据一周才变一次，却是筛选下拉每次打开都要读一遍的接口。
+   60 秒足够新鲜，发布新批次时主动清空。 */
+const INDEX_TTL = 60 * 1000;
+const indexCache = new Map();
+export function clearComicShelfIndexCache() { indexCache.clear(); }
 
 async function activeBatch() {
   if (activeCache && activeCache.expires > Date.now()) return activeCache.batch;
@@ -41,6 +46,9 @@ async function activeBatch() {
 
 /* 不选源：返回所有源共有的题材并集；选了源：只返回该源确实抓到作品的题材。 */
 export async function readComicShelfIndex({ source = '' } = {}) {
+  const cacheKey = String(source || '');
+  const hit = indexCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < INDEX_TTL) return hit.value;
   const batch = await activeBatch();
   if (!batch) return { batch: 0, refreshedAt: 0, stale: true, shelves: [] };
   const rows = source
@@ -53,14 +61,18 @@ export async function readComicShelfIndex({ source = '' } = {}) {
   const refreshedAt = Number(batch.published_at || batch.finished_at || batch.started_at || 0);
   /* 这个源一个货架都没有：多半是它的分类接口挂了，退回该源的实时推荐。 */
   if (source && !rows.length) {
-    return { batch: Number(batch.id), refreshedAt, stale: false, fallback: true, shelves: [{ genre: ALL_SHELF, name: '全部作品', count: 0 }] };
+    const value = { batch: Number(batch.id), refreshedAt, stale: false, fallback: true, shelves: [{ genre: ALL_SHELF, name: '全部作品', count: 0 }] };
+    indexCache.set(cacheKey, { at: Date.now(), value });
+    return value;
   }
-  return {
+  const value = {
     batch: Number(batch.id),
     refreshedAt,
     stale: false,
     shelves: rows.map(row => ({ genre: row.genre, name: row.name, count: Number(row.count) })),
   };
+  indexCache.set(cacheKey, { at: Date.now(), value });
+  return value;
 }
 
 /* 筛选浏览用：某题材在各源入库时使用的源内分类名（每周快照里已归并繁简等变体）。
@@ -151,6 +163,7 @@ export async function removeComicShelfSources(ids) {
     await refreshBatchTotals();
   })();
   activeCache = null;
+  clearComicShelfIndexCache();
   return removed;
 }
 
@@ -289,6 +302,7 @@ async function runPublish(batchId = null) {
       ON CONFLICT(id) DO UPDATE SET active_batch=excluded.active_batch,updated_at=excluded.updated_at`).run(target.id, Date.now());
   })();
   activeCache = null;
+  clearComicShelfIndexCache();
   /* 只保留当前发布的批次，旧内容连同作品快照一起删除。 */
   await db.prepare('DELETE FROM comic_shelf_batches WHERE id<>?').run(target.id).catch(() => {});
   const finalTotals = await batchTotals(target.id);

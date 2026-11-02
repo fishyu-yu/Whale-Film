@@ -229,11 +229,7 @@ body:has(.reading-navigation:not([hidden])) #media-home{padding-top:0}body:has(.
 .reading-inline-back svg{width:28px;height:28px;display:block}
 /* 读到第一话之后，封面头部整块收起，直接显示漫画内容。 */
 .reading-detail.is-chapter-hidden{display:none!important}
-/* 章节加载占位：转圈 */
-.reading-spinner{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #ffffff2e;border-top-color:#c9a9ec;animation:reading-spin .8s linear infinite}
-@keyframes reading-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.reading-spinner{animation-duration:1.8s}}
-/* 载入中：内容区占满一屏并居中转圈 */
+/* 章节等待占位：内容区占满一屏，动效统一交给 motion.css。 */
 .reading-preview-inline .reading-loading{min-height:68svh;flex-direction:column;gap:14px;font-size:12.5px;padding:0 20px;text-align:center}
 /* 详情打开改为轻量淡入（仅透明度，不做全页快照） */
 #detail-dialog[open]{animation:detail-fade-in .18s ease-out both}

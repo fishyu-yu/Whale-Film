@@ -8,7 +8,7 @@ import { checkedUrl } from './legado-source.mjs';
 import { prepareLegadoImport, saveLegadoImport } from './legado-import.mjs';
 import { fetchLegadoText } from './legado-net.mjs';
 import { validateSource, probeSource, searchSource, getSourceChapters, getSourceContent, fetchSourceImage, SourceError } from './reading-providers.mjs';
-import { configureVirtualPersistence, persistVirtualWork, listComicSources, listComicCategories, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, getVirtualSources, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, setComicSourcesEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck, configureShelfRestore, configureSearchRestore, configureShelfInvalidation, resolveSourceAllCategory, ALL_CATEGORY_SCOPE } from './comic-sources.mjs';
+import { configureVirtualPersistence, persistVirtualWork, listComicSources, listComicCategories, searchComicSources, browseComicSources, isVirtualWork, getVirtualWork, restoreVirtualIdentity, getVirtualSources, isVirtualEntry, getVirtualChapters, getVirtualPages, getVirtualEntrySource, getComicSource, importComicSource, importComicRepo, deleteComicSource, testComicSource, setComicSourceEnabled, setComicSourcesEnabled, startComicSourceCheck, getComicSourceCheck, applyComicSourceCheck, configureShelfRestore, configureSearchRestore, configureShelfInvalidation, resolveSourceAllCategory, ALL_CATEGORY_SCOPE } from './comic-sources.mjs';
 import { readComicShelfIndex, readComicShelfItems, readComicShelfGenreMap, restoreComicShelfWork, removeComicShelfSources, comicShelfStatus, buildComicShelfSnapshot, publishComicShelfSnapshot } from './comic-shelves.mjs';
 import { readComicSearchWork } from './comic-search-cache.mjs';
 import { readCachedChapterList, writeCachedChapterList, readCachedChapter, writeCachedChapter } from './reading-cache.mjs';
@@ -465,17 +465,23 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
   const user = await currentUser(req);
 
   /* ---- 源驱动漫画：不读数据库 ---- */
+  /* 源清单变化极少：给浏览器 1 分钟私有缓存，切页面不再每次回源；
+     前端还有 localStorage 兜底，实际只在首访或缓存过期时打一次。 */
   if (req.method === 'GET' && pathname === '/api/comic/sources') {
-    return done(200, { items: await listComicSources({ enabledOnly: true }) });
+    return done(200, { items: await listComicSources({ enabledOnly: true }) }, { 'Cache-Control': 'private, max-age=60' });
   }
   if (req.method === 'GET' && pathname === '/api/comic/categories') {
-    return done(200, await listComicCategories());
+    return done(200, await listComicCategories(), { 'Cache-Control': 'private, max-age=120' });
   }
   /* 首页题材货架：只读每周一 04:00 入库、06:00 兜底的快照，一周内内容不变。 */
   if (req.method === 'GET' && pathname === '/api/comic/shelves') {
     const genre = String(url.searchParams.get('genre') || '').trim().slice(0, 100);
     try {
-      if (!genre) return done(200, await readComicShelfIndex({ source: String(url.searchParams.get('source') || '').trim().slice(0, 80) }));
+      if (!genre) {
+        const index = await readComicShelfIndex({ source: String(url.searchParams.get('source') || '').trim().slice(0, 80) });
+        /* 没有批次时短缓存，别让「刚建好批次」被浏览器压 5 分钟。 */
+        return done(200, index, { 'Cache-Control': index.batch ? 'private, max-age=300' : 'private, max-age=30' });
+      }
       const shelf = await readComicShelfItems(genre, { source: String(url.searchParams.get('source') || '').trim().slice(0, 80) });
       if (!shelf) return done(404, { error: '题材货架不存在，请刷新页面重试' });
       return done(200, withCoverTickets(shelf));
@@ -500,7 +506,8 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
       const sourceId = String(url.searchParams.get('source') || '');
       const wantedGenre = String(url.searchParams.get('genre') || '').trim();
       const wantsAll = url.searchParams.get('all') === '1';
-      /* 选源后要看「全部作品」：优先换成该源的「全部」分类，没有就退回源推荐。 */
+      /* 选源后要看「全部作品」：优先换成该源的「全部」分类。
+         分类接口慢或挂掉时直接按源推荐展示，不插提示——用户要的是内容本身。 */
       let allScope = false;
       if (wantsAll && !wantedGenre) {
         const scope = sourceId ? await resolveSourceAllCategory(sourceId) : ALL_CATEGORY_SCOPE;
@@ -513,15 +520,14 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
         genre: String(url.searchParams.get('genre') || '').trim().slice(0, 200),
         fresh: url.searchParams.get('fresh') === '1',
       });
-      let result, note = '';
+      let result;
       if (allScope) {
         try {
           result = await browseComicSources(sourceId, browseOptions());
-        } catch (error) {
+        } catch {
           /* 分类接口挂了也别让整页报错：退回推荐首页。 */
           url.searchParams.delete('genre');
           result = await browseComicSources(sourceId, browseOptions());
-          note = sourceId ? '该源的「全部」分类读取失败，已自动改为源推荐' : '「全部」分类读取失败，已自动改为全站推荐';
         }
       } else {
         /* 题材浏览带上数据库货架的「题材→源内分类名」映射：
@@ -529,19 +535,15 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
         const genreMap = wantedGenre ? await readComicShelfGenreMap(wantedGenre).catch(() => null) : null;
         result = await browseComicSources(sourceId, { ...browseOptions(), genreMap });
       }
-      if (!note && wantsAll && !String(url.searchParams.get('genre') || '').trim()) {
-        note = sourceId ? '该源没有「全部」分类，当前显示的是源推荐' : '没有可用的「全部」分类，当前显示的是全站推荐';
-      }
       /* 「全部」分类存在但返回空（部分源如此）时，自动退回推荐的首页，不让用户面对空白。 */
-      if (!note && allScope && url.searchParams.get('genre') && !url.searchParams.get('cursor')
+      if (allScope && url.searchParams.get('genre') && !url.searchParams.get('cursor')
         && !(result.items || []).length && result.hasMore !== true) {
         url.searchParams.delete('genre');
         result = await browseComicSources(sourceId, browseOptions());
-        note = sourceId ? '该源的「全部」分类没有返回内容，已自动改为源推荐' : '「全部」分类没有返回内容，已自动改为全站推荐';
       }
       const resolved = String(url.searchParams.get('genre') || '').trim();
       const mode = resolved === ALL_CATEGORY_SCOPE || (wantsAll && resolved) ? 'all' : (resolved ? 'genre' : 'explore');
-      return done(200, { ...withCoverTickets(result), mode, note });
+      return done(200, { ...withCoverTickets(result), mode });
     } catch (error) {
       return done([400, 410, 503].includes(error?.status) ? error.status : 503, {
         error: error?.message || '推荐暂不可用', errors: error?.errors || [],
@@ -551,7 +553,7 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
 
   if (req.method === 'GET' && pathname === '/api/novel/sources') {
     const rows = await db.prepare("SELECT id,name,engine FROM reading_sources WHERE enabled AND kind='novel' ORDER BY created_at").all();
-    return done(200, { items: rows.map(({id,name,engine}) => ({id,name,engine})) });
+    return done(200, { items: rows.map(({id,name,engine}) => ({id,name,engine})) }, { 'Cache-Control': 'private, max-age=60' });
   }
   /* 小说检索入库、题材货架与随机推荐共用模块级的 novelWorksFromSearch / novelShelfRecord。 */
   if (req.method === 'GET' && pathname === '/api/novel/search') {
@@ -658,7 +660,8 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
         ORDER BY ${favorite ? 'st.updated_at' : 'st.last_visited_at'} DESC LIMIT 500`).all(user.id);
       for (const row of virtual) {
         const work = row.snapshot?.work
-          ? { ...row.snapshot.work, poster: row.snapshot.work.posterRaw || row.snapshot.work.poster }
+          ? { ...row.snapshot.work, poster: row.snapshot.work.posterRaw || row.snapshot.work.poster,
+              recovery: { sourceId: row.snapshot.sourceId, comicId: row.snapshot.comicId } }
           : staleWork(row, 'comic');
         items.push({
           ...work,
@@ -715,6 +718,13 @@ export async function handleReadingRoutes(req, res, pathname, { json, readBody }
   if (workMatch) {
     const workId = decodeURIComponent(workMatch[1]);
     const rest = workMatch[2] || '';
+
+    if (isVirtualWork(workId) && req.method === 'POST' && rest === '/restore') {
+      const body = await readBody(req);
+      const work = await restoreVirtualIdentity(workId, body);
+      if (!work) return done(404, { error: '无法恢复原来的来源，来源可能已停用或记录不完整' });
+      return done(200, { work: withCoverTickets(work), state: await stateOf(user?.id, workId) });
+    }
 
     if (rest === '/history' && ['PUT','DELETE'].includes(req.method)) {
       if (!user) return done(401, { error:'请先登录' });

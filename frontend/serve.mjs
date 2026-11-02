@@ -21,7 +21,8 @@ function proxy(req, res) {
     return;
   }
   const client = target.protocol === 'https:' ? https : http;
-  const headers = { ...req.headers, host: target.host };
+  /* Preserve the browser-facing host so the API's same-origin check works. */
+  const headers = { ...req.headers, host: req.headers.host || target.host };
   const remote = req.socket.remoteAddress;
   if (remote) {
     headers['x-real-ip'] = remote;

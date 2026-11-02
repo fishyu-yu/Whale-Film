@@ -138,7 +138,10 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
     session.nextIndex = index + 1;
     session.pages.set(index, { result, completed: state.sources.length, total: state.sources.length, bytes });
     while (session.pages.size > maxCachedPages) {
-      const [oldIndex, oldPage] = session.pages.entries().next().value;
+      /* Keep the landing page available while this session is alive. */
+      const oldIndex = [...session.pages.keys()].find(page => page !== 0);
+      if (oldIndex === undefined) break;
+      const oldPage = session.pages.get(oldIndex);
       session.pages.delete(oldIndex);
       session.bytes -= oldPage.bytes || 0;
     }
@@ -173,6 +176,11 @@ export function createComicBrowsePages({ listSources, runSource, makeWork, now =
       /* 只有显式要求 fresh（用户点「重新加载」）才丢弃首页缓存；普通刷新继续复用。 */
       if (fresh) { const stale = sessions.get(firstPages.get(key)); if (stale) remove(stale.id); }
       session = sessions.get(firstPages.get(key));
+      /* Existing sessions may have evicted page zero; rebuild instead of 410 on the landing URL. */
+      if (session && !session.pages.has(0) && !session.pending.has(0) && session.nextIndex > 0) {
+        remove(session.id);
+        session = null;
+      }
       if (!session) {
         while (sessions.size >= maxSessions) remove(sessions.keys().next().value);
         const selected = records.filter(source => !sourceId || source.id === sourceId);

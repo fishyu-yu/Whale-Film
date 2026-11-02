@@ -250,6 +250,16 @@ test('字节与页数容量有界且不静默截断', async () => {
   await assert.rejects(api.browse('', { cursor: first.nextCursor }), { status: 410 });
 });
 
+test('翻过缓存页上限后仍可从无游标的首页重新打开', async () => {
+  const api = fixture({ a: Array.from({ length: 5 }, (_, i) => comics('a', 24, i * 24)) }, { maxCachedPages: 2 });
+  const first = await api.browse();
+  let page = first;
+  for (let i = 0; i < 3; i++) page = await api.browse('', { cursor: page.nextCursor });
+  assert.deepEqual(await api.browse(), first);
+  assert.equal(api.calls.filter(call => call.cursor === null).length, 1);
+  await assert.rejects(api.browse('', { cursor: first.nextCursor }), { status: 410 });
+});
+
 test('生产接线只在browse分支传参数和状态码，persist使分页失效', async () => {
   const source = await readFile(new URL('../backend/lib/comic-sources.mjs', import.meta.url), 'utf8');
   const routes = await readFile(new URL('../backend/lib/reading-routes.mjs', import.meta.url), 'utf8');

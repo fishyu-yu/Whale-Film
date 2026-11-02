@@ -465,18 +465,23 @@ test('分类异步返回只刷新下拉，不重建作品或取消分页', async
   assert.equal(ui.timers.size,1);
 });
 
-test('分类失败及空分类不显示说明或工具栏，也不会无限自动加载', async () => {
-  const ui=setup([new Error('网络断开'),{shelves:[]}],{filters:true});
+test('题材读取失败给出可重试提示，冷却内不重复请求，成功后不再自动加载', async () => {
+  /* 货架接口失败 → 源分类兜底也失败：面板要明确告诉用户「题材读取失败，点击重试」，
+     不再只留一个「不限类型」让人以为题材没加载。 */
+  const ui=setup([new Error('网络断开'),{items:[]},{shelves:[{genre:'冒险',name:'冒险'}]}],{filters:true});
   ui.run('filtersOpen=true;renderComicFilters()');await ui.flush();
-  assert.doesNotMatch(ui.elements['comic-filters'].innerHTML,/题材读取失败|重试分类|重置筛选|comic-filter-footer/);
-  /* 失败后进入冷却：冷却内的面板重绘不重复请求。 */
-  ui.run('renderComicFilters()');await ui.flush();assert.equal(ui.calls.length,1);
+  const html=ui.elements['comic-filters'].innerHTML;
+  assert.match(html,/题材读取失败，点击重试/);
+  assert.doesNotMatch(html,/重置筛选|comic-filter-footer/);
+  /* 货架 + 分类两条兜底都试过；失败后进入冷却：冷却内的面板重绘不重复请求。 */
+  assert.equal(ui.calls.length,2);
+  ui.run('renderComicFilters()');await ui.flush();assert.equal(ui.calls.length,2);
   /* 冷却过后重试成功，面板恢复题材 chips，且成功后不再自动请求。 */
   ui.advance(10*1000+1);
-  await ui.run('loadComicShelfGenres()');
-  assert.doesNotMatch(ui.elements['comic-filters'].innerHTML,/暂未提供分类|重试分类|重置筛选/);
-  assert.match(ui.elements['comic-filters'].innerHTML,/不限类型/);
-  ui.run('renderComicFilters()');await ui.flush();assert.equal(ui.calls.length,2);
+  await ui.run('loadComicShelfGenres({force:true})');
+  assert.match(ui.elements['comic-filters'].innerHTML,/冒险/);
+  assert.doesNotMatch(ui.elements['comic-filters'].innerHTML,/题材读取失败/);
+  ui.run('renderComicFilters()');await ui.flush();assert.equal(ui.calls.length,3);
 });
 
 test('题材数据安全转义，深链失效分类不重新插入下拉或添加说明', () => {
