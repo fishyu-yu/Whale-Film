@@ -1971,3 +1971,16 @@
 - 验证：杀掉前端进程后 ~10 秒自动恢复（新 PID，页面 200）；语法检查通过。
 - 用法：`node scripts/local-watchdog.mjs`（前台常驻守护）；计划任务注册被沙箱策略拦截（schtasks 拒绝），如需开机自启由用户手动运行或注册。
 - 提交状态：已提交。
+
+## 2026-11-03 · 映集 v2 完全重写（分支 rewrite/v2）
+
+- 目标：按 owner 要求推倒重写静态站（`frontend/` + `backend/`），旧代码在新站验收前保持原样不动。
+- 架构：`apps/web`（Vite 7 + Preact 10 + TS）、`apps/api`（Fastify 5 + TS + Kysely）、`packages/shared`（DTO / 路由表 / 错误码）；provider 适配层（Venera、Legado、comic-*）以 `.mjs` 原样保留并由 `types/legacy.d.ts` 提供类型。
+- 规格：`refactor/SPEC.md` 从旧站源码反推路由、API、页面状态、交互、数据表与外部源规则；`refactor/REPORT.md` 记录覆盖表与已知差异。
+- 数据：数据库 schema 未改动（迁移 001–017 原样复用）。新增 `apps/api/src/scripts/migrate-data.ts`，按主键补齐、`ON CONFLICT DO NOTHING`、每表事务 + advisory lock，可重复执行；两份生产库副本演练：人为删除 8 行后补齐，第二次执行 0 行写入，13 张关键表行数与 md5 校验和一致。
+- 备份：`backups/yingji-2026-11-03-pre-rewrite.dump`（pg_dump 18.4 custom 格式，24 张表）+ `.sha256`；恢复命令见 `refactor/BACKUP.md`。
+- 验证：`npm run typecheck / lint / build / test` 四绿；API 契约对比 27/27 一致（`refactor/tools/contract.mjs`）；单测 24 项、浏览器交互测试 26/26（`refactor/tools/interact.mjs`）。
+- 性能（本地，4x CPU）：首屏 JS 35.8 KB gzip、CSS 14.8 KB gzip、请求数 3；`/movie` LCP 648 ms、CLS 0.0019；`/movie/categories` LCP 324 ms；`/comic`、`/novel` CLS 0.0061，LCP 1.68 s / 1.20 s（最大元素是第三方源站封面，未达 1.2 s，已记录）；关键 API P95 为旧站 0.88 倍。
+- 启动：新增 `scripts/dev-all.mjs`（`npm run dev`），一键拉起 PostgreSQL 55432 + API 4322 + Web 5173，Vite 代理 `/api` 与 `/assets` 到 4322。
+- 未完成：后台拖拽排序；生产 nginx / S3 素材 / 漫画源全量检测未实际联调；漫画、小说首页 LCP 未达标。
+- 提交状态：已提交（`17968f6`）。

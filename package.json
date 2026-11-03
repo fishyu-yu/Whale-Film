@@ -8,7 +8,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @yingji/api & npm run dev -w @yingji/web",
+    "dev": "node scripts/dev-all.mjs",
     "dev:api": "npm run dev -w @yingji/api",
     "dev:web": "npm run dev -w @yingji/web",
     "build": "npm run build -w @yingji/shared && npm run build -w @yingji/api && npm run build -w @yingji/web",
@@ -16,7 +16,8 @@
     "lint": "eslint apps packages --max-warnings=0",
     "test": "npm run test -w @yingji/shared && npm run test -w @yingji/api && npm run test -w @yingji/web",
     "start:api": "node apps/api/dist/server.js",
-    "db:migrate": "node apps/api/dist/scripts/migrate.js"
+    "db:migrate": "node apps/api/dist/scripts/migrate.js",
+    "start": "node scripts/dev-all.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

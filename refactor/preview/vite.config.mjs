@@ -9,8 +9,8 @@ export default defineConfig({
   root,
   plugins: [preact()],
   server: {
-    port: 5174,
+    port: 5173,
     strictPort: true,
-    proxy: { '/api': 'http://127.0.0.1:4332', '/assets': 'http://127.0.0.1:4332' },
+    proxy: { '/api': 'http://127.0.0.1:4322', '/assets': 'http://127.0.0.1:4322' },
   },
 });
