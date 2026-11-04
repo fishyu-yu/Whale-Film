@@ -30,7 +30,7 @@ export function serveStatic(req, res, pathname) {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   /* 站点不嵌入任何外链 frame，frame-src 只放行同源；跨域 API 部署需同步放行 connect-src。 */
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https: data:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
   /* 先检查原始路径，页面回退不能绕过敏感文件封禁。 */
   if (pathname.startsWith('/data/') || /\.(key|db|bak)\/?$/i.test(pathname)) { res.writeHead(403).end(); return; }
   const isPageRequest = (req.method === 'GET' || req.method === 'HEAD') && isPagePath(pathname);

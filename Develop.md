@@ -1984,3 +1984,128 @@
 - 启动：新增 `scripts/dev-all.mjs`（`npm run dev`），一键拉起 PostgreSQL 55432 + API 4322 + Web 5173，Vite 代理 `/api` 与 `/assets` 到 4322。
 - 未完成：后台拖拽排序；生产 nginx / S3 素材 / 漫画源全量检测未实际联调；漫画、小说首页 LCP 未达标。
 - 提交状态：已提交（`17968f6`）。
+
+### 2026-11-03 · 首页首屏去除「千与千寻」旧素材占位
+
+- 实际变化：`frontend/index.html` 的首屏静态骨架不再引用 `/assets/tt0245429-backdrop.jpg`；`#backdrop-img` 改为无 `src`，由 `renderHero()` 在接口数据返回后填入当前精选影片背景。首屏标题与简介由硬编码的「千与千寻」及一段旧简介改为中性占位「映集」「正在加载精选影片…」。删除 `frontend/assets/` 下整套 `tt0245429-backdrop.jpg`、`tt0245429-poster.jpg`、`tt0245429-logo.png`：背景图只被首屏骨架引用，数据库中没有对应影片，`/api/movies/imdb%3Att0245429` 返回「影片不存在」；海报与 logo 线上也无引用。
+- 涉及文件：`frontend/index.html`、`frontend/assets/tt0245429-backdrop.jpg`、`frontend/assets/tt0245429-poster.jpg`、`frontend/assets/tt0245429-logo.png`（均删除）。
+- 验证：本地 4321 强制刷新后，`performance.getEntriesByType('resource')` 中没有 `tt0245429` 请求；`#backdrop-img` 的 `src` 为当前影片的哈希 webp，标题/简介由 `/api/home` 数据渲染（实测为「魔女嘉莉」）；`curl` 确认新 HTML 已生效、已删除文件返回 404；控制台无新增错误，仅保留访客 `/api/auth/me` 401 的既有行为。
+- 未执行 / 风险：`frontend/prototype` 与旧 Next.js 线分别使用各自目录的副本（`frontend/prototype/assets/`、`public/media/`），不受本次删除影响；未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-03 · frontend/assets 遗留素材全量清理
+
+- 实际变化：删除 `frontend/assets/` 下 1,422 个无引用或重复文件，共 111.9 MB；目录由 1,758 个文件 / 179.7 MB 降至 336 个 / 67.8 MB。保留 334 个数据库引用的哈希 webp、运行时回退图 `hero-interstellar.jpg` 与 `reading-cover.svg`。
+- 删除分类：`meta-tt*.jpg/webp` 992 个（70.9 MB）；孤儿哈希 webp 149 个（8.9 MB）；`comic-*-cover.svg` 100 个、`novel-*-cover.svg` 100 个（共 0.4 MB）；`movie-*.jpg` 24 个、`tv-*.jpg` 24 个、`tt*-poster/backdrop/logo` 33 个（共 31.8 MB，均为旧目录种子副本；`public/media` 保留同名文件供冻结的 Next.js 线使用）。
+- 依据：数据库全部 text/json/jsonb 列（29,277 个值）只引用 334 个 `assets/<hash>.webp`；`backups/yingji-pre-rewrite-2026-11-03.json` 的引用集合与本地库完全一致；149 个孤儿哈希图不在任一集合中，且全部生成于 2026-10-28 的批量导入。删除前 dry-run 确认保留集合包含全部 334 个数据库引用。
+- 涉及文件：`frontend/assets/`（删除 1,422 个文件；无代码改动）。
+- 验证：删除后目录 336 个文件 / 67.8 MB，数据库引用缺失 0；本地 4321 刷新首页，`/assets/*.webp` 请求全部 200，控制台仅保留访客 `/api/auth/me` 401；`hero-interstellar.jpg` 与 `reading-cover.svg` 均返回 200。
+- 未执行 / 风险：生产库若在 2026-11-02 备份后新增了图片，本清理未覆盖该部分；`public/media`、`frontend/prototype`、旧 Next.js 线、根目录截图与 `backups/`/缓存均未改动；未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-03 · 漫画首页懒加载骨架宽度修复
+
+- 问题：漫画首页题材货架懒加载时整排看起来是空的。`scheduleComicHome` 对未加载货架插入 6 个 `.comic-loading-card` 骨架，但骨架不是 `.movie-card`，在横向 `.poster-row` 中没有 flex 宽度；实测卡片 `width:0`、内层封面 `height:0`，只剩 39px 的文字条，截图里像空货架。接口实际对每个题材都返回 12 部作品，滚动后正常加载。
+- 修复：`frontend/media.css` 为 `.poster-row .comic-loading-card` 补 `flex:0 0 clamp(136px,11.2vw,256px);min-width:0`，内层 `>div` 补 `width:100%`；520px 以下与影片卡一致改为 `flex-basis:135px`。`frontend/index.html` 的 `media.css` 版本升至 `20261103shelf-skeleton`。
+- 验证：桌面 800px 视口实测骨架 136×243、内层封面 204px 高；滚动到「科幻」后懒加载触发，货架显示 12 张卡片（7 张源站封面成功，其余因 `ERR_CONNECTION_RESET` 回退为图标+标题占位）。375px 手机视口骨架 135×242，页面无横向溢出。接口 `/api/comic/shelves?genre=科幻` 等均返回 12 部。
+- 未执行 / 风险：未改图片加载链路；源站 CDN 连接被重置的封面仍显示占位图（既有行为，非本次引入）。未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-03 · 漫画货架骨架改静态单色并对齐数量
+
+- 问题：首页货架懒加载骨架固定 6 张，实际每架加载 12 部，占位数量对不上；骨架使用 105° 渐变 + 2.6s 无限流光动画，大量卡片持续重绘，用户反馈占性能。
+- 修复：`frontend/app.js` 的 `comicLoadingCards(6)` 改为 `comicLoadingCards(12)`，与 `shelf.items.slice(0,12)` 一致；`frontend/motion.css` 删除 `.comic-loading-card>div` / `.virtual-placeholder` 的渐变背景、`background-size` 与 `motion-shimmer` 动画，仅保留 `background-color:var(--motion-skeleton)` 单色；同步删除未再使用的 `--motion-glint` 变量与 `motion-shimmer` keyframes，并精简 reduced-motion 规则。`frontend/index.html` 的 `app.js`、`motion.css` 版本升至 `20261103static-skeleton`。
+- 验证：桌面 800px 下科幻货架骨架 12 张、136×243，computed `background-image:none`、`animation-name:none`、背景色 `rgb(37,35,42)`；滚动后加载 12 张卡片（首张「戴安娜与英雄之旅」），骨架清零。375px 手机视口未加载货架均为 12 张骨架、135px 宽，页面无横向溢出。`node --check frontend/app.js` 通过。
+- 未执行 / 风险：未做低端机帧率对比；静态单色不再有流光提示，加载感弱于动画版，但移除了持续重绘。未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-03 · 漫画首页货架预取后进入视口再左到右弹出
+
+- 需求：货架数据可以提前拉取，但卡片不要提前显示；用户滚动到该货架高度时，图片从左到右连续弹出。
+- 实现：`frontend/app.js` 的漫画首页货架增加 `revealed` 状态；`loadShelf` 仍按原有 900px 预取，数据到达后调用 `preloadShelfCovers()` 预加载封面，但 `paint()` 只在 `shelf.revealed` 为真时插入卡片，否则保留骨架。新增 `observeShelves()`，用 IntersectionObserver（rootMargin 120px）在货架接近视口时置 `revealed=true` 并重绘。`frontend/media.css` 新增 `shelf-card-in` 弹出动画（0.55s，62% 处 overshoot），`.poster-row.shelf-reveal .movie-card` 的 `animation-delay` 用 `calc(var(--delay) * 3)`，把原有的 22ms 索引间隔放大到 66ms，形成左到右连续弹出；`motion.css` 的 reduced-motion 规则加入该选择器。`frontend/index.html` 的 app.js/media.css/motion.css 版本升至 `20261103shelf-reveal`。
+- 验证：刷新漫画首页，科幻货架在视口外保持 12 张骨架、0 张卡片；滚动到货架附近后变为 12 张卡片、0 骨架。首 6 张卡片的 computed `animation-delay` 为 0s、0.066s、0.132s、0.198s、0.264s、0.33s，动画名 `shelf-card-in`；截图确认货架正常显示。数据接口在滚动前已请求（预取），但卡片未插入。
+- 未执行 / 风险：该行为目前只加在漫画首页货架（`.shelf-reveal`），电影首页与小说首页货架保持原样；未做低端机帧率测试；未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-03 · 漫画货架改为按图片加载逐张从左上角翻开
+
+- 用户反馈：上一轮左到右整排弹出效果不对；应保留占位，每张图片加载完成就各自弹出，从左上角翻开填满卡片。
+- 实现：移除 `shelf-card-in` 整排动画、`.shelf-reveal` 类和 `preloadShelfCovers()` 图片预加载；保留「数据 900px 预取、货架接近视口 120px 才插卡片」的 `revealed`/`observeShelves()` 逻辑。新增全局图片 load/error 捕获：`.poster-row` 内 `.poster-link img` / `.reading-cover img` 加载完成加 `card-img-loaded`，失败隐藏图片露出占位；`markCardImages()` 兜底处理已缓存图片。`frontend/media.css` 新增 `card-image-in`：`clip-path` 从 `inset(0 100% 100% 0)`（左上角零面积）展开到满幅，0.45s，逐张按各自 load 时机触发，无索引延迟；`motion.css` reduced-motion 加入该选择器。`frontend/index.html` 的 app.js/media.css/motion.css 版本升至 `20261103image-pop`。
+- 验证：刷新漫画首页，科幻货架在视口外保持 12 张骨架、0 张卡片；滚动到货架附近后变为 12 张卡片、0 骨架。桌面首屏货架 12 张图中 9 张已加载、3 张失败隐藏；科幻货架 0.2s 时 10 张已加载、2 张失败，加载完成的图片 `animation-delay` 均为 `0s`（无左到右排队），动画名 `card-image-in`。375px 手机滚动后 0.5s 时 6/12 张已加载，无横向溢出。`node --check frontend/app.js` 通过。
+- 未执行 / 风险：该行为目前作用于所有 `.poster-row` 货架（电影/漫画/小说/历史/收藏），但只有漫画首页货架有「接近视口才插卡片」的延迟；其他货架图片会按各自加载时机直接弹出。未做低端机帧率测试；未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-03 · 图片揭示动画在 reduced-motion 下保留
+
+- 现象：本地预览浏览器 `prefers-reduced-motion: reduce` 为 true；`frontend/app.css` 的全局规则 `*,*::before,*::after{animation:none!important}` 把新图片揭示动画也禁用了，用户看不到要求的效果。
+- 修复：`frontend/media.css` 在 `@media(prefers-reduced-motion:reduce)` 下用更高优先级的 `!important` 只放行 `.poster-row .poster-link img.card-img-loaded` / `.poster-row .reading-cover img.card-img-loaded` 的 `card-image-in`；其余动效仍遵守全局减少动效。`frontend/index.html` 的 media.css 版本升至 `20261103image-pop2`。
+- 验证：`matchMedia('(prefers-reduced-motion: reduce)').matches` 为 true 时，加载中的图片 computed `animation-name: card-image-in`、`animation-duration: 0.45s`、`clip-path: inset(0px 100% 100% 0px)`（左上角起始），确认动画实际播放。
+- 未执行 / 风险：该一次性揭示不再遵守减少动效偏好；如后续要严格无障碍，应移除该覆盖。
+- 提交状态：未提交。
+
+### 2026-11-03 · 图片揭示扩到搜索/分类网格并放开 http 封面
+
+- 实际变化：图片揭示从 `.poster-row` 扩到所有 `.movie-card`（漫画搜索、漫画分类、电影片库、小说）；`frontend/media.css` 选择器改为 `.movie-card .poster-link img` / `.movie-card .reading-cover img`；`frontend/app.js` 的 load/error 捕获与 `markCardImages()` 同步扩到 `.movie-card`，并加 `card-img-noanim` 防止虚拟列表重绘重播。`frontend/static.mjs` 与 `backend/server.js` 的 CSP `img-src` 加入 `http:`，修复小说源站 http 封面被整批拦截。
+- 涉及文件：`frontend/media.css`、`frontend/app.js`、`frontend/static.mjs`、`backend/server.js`、`frontend/index.html`。
+- 验证：`curl -I http://127.0.0.1:4321/movie` 的 CSP 为 `img-src 'self' http: https: data:`；电影分类页 30 张卡片图片均带 `card-img-loaded`、`animation-name: card-image-in`；漫画搜索 60 张卡片同样生效；小说页控制台不再出现 CSP violation，剩余 `ERR_CONNECTION_RESET` 为源站网络不可达（既有行为）。
+- 未执行 / 风险：放宽 http 仅影响被动图片；生产 nginx 若另下发 CSP 需同步；未跑全量测试。
+- 提交状态：未提交。
+
+### 2026-11-03 · 漫画浏览/搜索重复请求治理与逐张揭示
+
+- 用户反馈：搜索页上下滑动全是请求；图片加载过一遍，上滑往回还会重新拉取；图片同时弹出不好看，应依次排序。
+- 修复：
+  1. 虚拟列表节点缓存：`renderComicWindow` 在 grid 内保留已渲染卡片，离开视口只 `display:none`，滚回来复用同一 `<img>`，不再重建；缓存上限 400 张，超出按距视口中心最远淘汰。首次渲染建立 `entry.window.cache`。
+  2. 搜索轮询上限：新增 `COMIC_SEARCH_POLL_LIMIT=10`；progressive 搜索连续 pending 超过 10 轮后停止轮询、移除骨架并提示「其余来源仍未返回，已显示当前结果」。
+  3. 逐张揭示队列：图片 load 后进入 `revealQueue`，按 DOM 顺序每 50ms 揭示一张；已揭示过的 src 直接加 `card-img-noanim`，不重播。
+- 验证：漫画分类页 54 张图中 `card-img-loaded` 数量按 33→34→35…每 60ms 递增（队列生效）；滚动到 3000px 再回到顶部，54 张卡片节点全部保留（`data-keep` 标记仍在），未重建 `<img>`；`node --check frontend/app.js` 通过。
+- 未执行 / 风险：缓存上限 400，超过后往回滚动较远仍可能重新拉取；搜索轮询上限 10 轮的 pending 场景未实测到（当前缓存命中时 1–2 轮即结束）；未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-04 · 占位卡片单行化、搜索页占位可见与封面不重播
+
+- 用户反馈：漫画首页占位格文字有两行，应只保留一行；搜索页看不到占位格；已加载封面上下滑动时仍会重播揭示动画（包括动画未播完就被隐藏的情况）。
+- 修复：
+  1. `comicLoadingCards()` 移除 `<small>`，每个骨架只保留一个文字条；删除 `media.css` / `motion.css` 中 `.comic-loading-card>small` 的规则。
+  2. 搜索页首屏占位至少显示约 320ms：`scheduleComicSearch` 记录 `skeletonAt`，首个结果到达时若不足 320ms 则等待剩余时间再渲染，避免接口命中缓存时骨架一闪而过；有 sessionStorage 缓存时仍直接显示缓存结果。
+  3. 防重播：`animationend` 后给封面加 `card-img-noanim`；虚拟列表缓存卡片被 `display:none` 隐藏时，立即给其中已 `card-img-loaded` 的图片加 `card-img-noanim`，这样动画播到一半被隐藏也不会在重新显示时从头播放。
+- 涉及文件：`frontend/app.js`、`frontend/media.css`、`frontend/motion.css`、`frontend/index.html`。
+- 验证：漫画首页「科幻」货架 12 个骨架、12 个 `>span`、0 个 `>small`，尺寸 136×226；搜索页慢请求测试 80/200/400ms 均为 24 个骨架、0 个 `small`，700ms 开始出现卡片；电影片库 35 张已加载图片全部带 `card-img-noanim`；漫画浏览页 42 张隐藏卡片中 36 张已加载、33 张已标记 `noanim`（其余 3 张为隐藏后才加载，首次显示时仍会播放一次）。`node --check frontend/app.js` 通过。
+- 未执行 / 风险：搜索首屏最多多等约 320ms；缓存隐藏时只标记已加载图片，隐藏后才加载的图片首次显示仍会播放一次；未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-04 · 占位卡改单行、搜索页补 60 个占位
+
+- 用户反馈：漫画首页占位格文字有两行，应只有一行；搜索页没有占位格；搜索页漫画很多，骨架应按结果数铺满而不是固定 24 个。
+- 修复：`frontend/app.js` 的 `comicLoadingCards()` 去掉 `<small></small>`，只保留一个文字条；`frontend/media.css`、`frontend/motion.css` 删除 `.comic-loading-card>small` 相关规则。搜索页 `scheduleComicSearch()` 的骨架数改为 `comicLoadingCards(60)`（搜索接口单次最多返回 60 部），并记录 `skeletonAt`，首屏结果返回后至少保留约 320ms 再替换，避免接口命中缓存时骨架一闪而过；结果少于 60 时多余骨架在 `!data.pending` 时移除。
+- 验证：搜索新查询后 80/200/400ms 均显示 60 个骨架、`small` 元素 0 个（单行），700ms 时 20 张卡片 + 40 个骨架，随后逐批替换；漫画首页「冒险」货架 12 个骨架、每个 1 个 `span`、0 个 `small`，136×226。`node --check frontend/app.js` 通过。
+- 未执行 / 风险：搜索页固定铺 60 个骨架，实际结果少于 60 时页面高度会收缩；最少 320ms 占位会给首屏结果带来最多约 0.3s 的额外延迟；未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-04 · 搜索页 pending 期间滚动续加骨架
+
+- 需求：搜索页加载其余来源时，底部不应只剩一行「加载中」文字；继续往下滑要持续补骨架占位。
+- 修复：`scheduleComicSearch()` 在 `data.pending` 且列表中没有骨架时补 12 个；新增 `onSkeletonScroll` 滚动监听（绑定到 `comicSearchController` 的 AbortSignal，随搜索取消自动移除），距底部 800px 内且 pending 时每 250ms 追加 12 个骨架；搜索完成、轮询达到 10 轮上限或请求出错时移除骨架并停止追加（上限分支同步把 `pendingSearch` 置 false）。骨架仍为单行文字条。
+- 验证：强制 pending 的「漫画」搜索中，结果到达后保持 12 个骨架；滚动到底部并触发 scroll 后骨架 12→24（追加一排骨架），busy 仍为 true；搜索完成/达到上限后骨架清零、停止追加。`node --check frontend/app.js` 通过。
+- 未执行 / 风险：滚动追加依赖 window scroll 事件，页面若改用内部滚动容器需同步调整；未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-04 · 电影片库虚拟网格卡片动画禁用
+
+- 用户反馈：上下滑动时已加载的封面仍会播放动画；要求封面揭示动画只能播放一次。
+- 修复：`frontend/media.css` 新增 `.virtual-grid .movie-card{animation:none}`——电影片库 VirtualGrid 滚动会移除并重建行节点，卡片自身的 fadeUp 会随之重播；禁用后只保留封面的一次性 `card-image-in` 揭示（首次播放后由 `animationend` 标记 `card-img-noanim`，虚拟列表缓存分支在隐藏时同步标记）。
+- 涉及文件：`frontend/media.css`、`frontend/index.html`（media.css 版本升至 `20261104no-replay`）。
+- 验证：电影分类页滚动加载 50 张卡片后向下 900px 再回到上方，50 张已加载图片全部带 `card-img-noanim`，computed `animation-name` 均为 `none`，正在播放的揭示动画 0 个；卡片自身 `animation-name` 为 `none`。
+- 未执行 / 风险：电影片库卡片不再有整体 fadeUp 入场（由封面揭示替代）；未跑全量静态测试。
+- 提交状态：未提交。
+
+### 2026-11-04 · 全站统一：卡片入场动画全局禁用（电影/漫画/小说）
+
+- 用户反馈：之前只改了电影片库和部分网格；要求 UI 统一，漫画、小说等所有涉及卡片的地方都要一致——封面揭示动画只能播放一次。
+- 根因盘点：所有卡片入场动画的唯一源头是 `app.css` 的 `.movie-card{animation:fadeUp .5s ...}`，此前各容器（`.poster-row`/`.comic-window-grid`/`.comic-result-grid`/`.virtual-grid`）各自零散覆盖，漏掉的容器滚动重建时就会重播。
+- 修复：`frontend/media.css` 新增全局规则 `.movie-card{animation:none}`（media.css 在 app.css 之后加载，同特异性后到者胜），一次性覆盖所有页面与容器——电影、漫画、小说的首页货架、搜索、分类、历史、收藏全部生效；唯一的入场动效保留为封面图片的一次性 `card-image-in`（队列按 DOM 顺序 50ms 逐张揭示，`animationend`/隐藏时标记 `card-img-noanim`，`revealedCovers` 按 src 去重）。各容器此前的零散 `animation:none` 规则保留（冗余但无害）。
+- 涉及文件：`frontend/media.css`、`frontend/index.html`（media.css 版本升至 `20261104unified`）。
+- 验证（滚动 900–1500px 往返后采样）：电影分类页 50/50 已加载图片带 `card-img-noanim`、动画中 0；漫画首页、小说首页、小说搜索页全部卡片 `animation-name` 均为 `none`；漫画分类页标记测试——92 张已看完动画的封面滚动往返后 0 张重播（`data-settled` 标记全部保留），动画中的 25 张均为首次显示的新封面。
+- 插曲：验证过程中机器休眠导致嵌入式 PostgreSQL 连接全部 ECONNRESET（`/api/filters` 500、`/health/ready` 503），页面白屏；强杀 postgres 进程树后由 preview-daemon 重新拉起并迁移，恢复正常。
+- 未执行 / 风险：卡片级 fadeUp 全站移除后，历史/收藏等页面的入场只有封面揭示；第三方源站封面加载失败时卡片无动画直接显示占位（既有行为）；未跑全量静态测试。
+- 提交状态：未提交。

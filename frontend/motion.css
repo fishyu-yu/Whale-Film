@@ -1,6 +1,6 @@
 /* Loading language: quiet light passing over a frame, rather than a busy spinner. */
-:root{--motion-ink:#c9b6db;--motion-muted:#aaa3b0;--motion-skeleton:#25232a;--motion-glint:rgba(238,226,249,.075)}
-html[data-theme="light"]{--motion-ink:#78618b;--motion-muted:#716b77;--motion-skeleton:#e6e2e8;--motion-glint:rgba(255,255,255,.55)}
+:root{--motion-ink:#c9b6db;--motion-muted:#aaa3b0;--motion-skeleton:#25232a}
+html[data-theme="light"]{--motion-ink:#78618b;--motion-muted:#716b77;--motion-skeleton:#e6e2e8}
 
 .motion-loading{display:flex;align-items:center;justify-content:center;gap:15px;color:var(--motion-muted);font-size:13px;line-height:1.5}
 .motion-loading-detail{min-height:45vh;flex-direction:column;gap:20px;padding:40px 24px;text-align:center}
@@ -30,11 +30,9 @@ html[data-theme="light"]{--motion-ink:#78618b;--motion-muted:#716b77;--motion-sk
 /* A virtualized result container temporarily holds a normal grid while empty. */
 #comic-results.comic-virtual:has(>.comic-loading-card){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(140px,11.2vw,240px)),1fr));gap:clamp(16px,1.5vw,28px)}
 @media(max-width:800px){#comic-results.comic-virtual:has(>.comic-loading-card){grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));gap:16px}}
-.comic-loading-card>div,.comic-loading-card>span,.comic-loading-card>small,.virtual-placeholder{background-color:var(--motion-skeleton);opacity:1}
-.comic-loading-card>div,.virtual-placeholder{background-image:linear-gradient(105deg,transparent 28%,var(--motion-glint) 48%,transparent 68%);background-size:250% 100%;animation:motion-shimmer 2.6s ease-in-out infinite}
-.comic-loading-card>span,.comic-loading-card>small{height:10px;border-radius:5px}
-.comic-loading-card>small{height:8px;margin-top:9px}
-@keyframes motion-shimmer{0%,12%{background-position:100% 0}85%,100%{background-position:0 0}}
+/* 骨架用静态单色，避免大量卡片持续重绘流光。 */
+.comic-loading-card>div,.comic-loading-card>span,.virtual-placeholder{background-color:var(--motion-skeleton);opacity:1}
+.comic-loading-card>span{height:10px;border-radius:5px}
 .motion-inline{display:inline-flex;align-items:center;gap:9px}
 .motion-dot{display:inline-block;flex:none;width:5px;height:5px;border-radius:50%;background:var(--motion-ink);animation:motion-dot 1.8s ease-in-out infinite}
 #comic-results[aria-busy="true"]~#comic-browse-sentinel #comic-browse-message:not(:empty)::before{content:"";display:inline-block;width:5px;height:5px;margin:0 9px 2px 0;border-radius:50%;background:var(--motion-ink);animation:motion-dot 1.8s ease-in-out infinite}
@@ -52,6 +50,5 @@ html[data-theme="light"]{--motion-ink:#78618b;--motion-muted:#716b77;--motion-sk
 @keyframes motion-filter-in{from{opacity:.6;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes motion-sheet-in{from{opacity:.5;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){
- .motion-mark,.motion-mark::before,.motion-mark::after,.reading-spinner,.reading-spinner::before,.reading-spinner::after,.motion-dot,#comic-results[aria-busy="true"]~#comic-browse-sentinel #comic-browse-message::before,#source-picker-hint[data-loading]::before,#source-picker-list:has(>.source-picker-option),.source-picker[open],.filter-panel:not([hidden]),#detail-directory:not([hidden]),#reader-directory:not([hidden]),#detail-reader-settings:not([hidden]),#reader-settings:not([hidden]),#reading-preview .reading-preview-pages,.comic-loading-card>div,.comic-loading-card>span,.comic-loading-card>small,.virtual-placeholder{animation:none}
- .comic-loading-card>div,.comic-loading-card>span,.comic-loading-card>small,.virtual-placeholder{background-image:none}
+ .motion-mark,.motion-mark::before,.motion-mark::after,.reading-spinner,.reading-spinner::before,.reading-spinner::after,.motion-dot,#comic-results[aria-busy="true"]~#comic-browse-sentinel #comic-browse-message::before,#source-picker-hint[data-loading]::before,#source-picker-list:has(>.source-picker-option),.source-picker[open],.filter-panel:not([hidden]),#detail-directory:not([hidden]),#reader-directory:not([hidden]),#detail-reader-settings:not([hidden]),#reader-settings:not([hidden]),#reading-preview .reading-preview-pages{animation:none}
 }
