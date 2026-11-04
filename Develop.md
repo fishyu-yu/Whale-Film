@@ -2117,3 +2117,11 @@
 - 验证：`node --check` 三个改动 JS 通过；`git diff --check`、`check-docs`（47 个 Markdown）通过；GitHub push 首次遇 5xx Internal Server Error，重试成功。未跑全量静态测试（数据库用例需要 TEST_DATABASE_URL，且全量存在此前记录的既有失败）。
 - 未执行 / 风险：生产 nginx 的页面 CSP 未同步（static.mjs 仅本地开发使用）；生产 assets 目录仍是旧的全量图片（111.9 MB 可选清理，未执行）；v2 源码删除未提交，main 上的 v2 源码为 40d2b15 提交的完整版本。
 - 提交状态：已提交（`b9c9eba`、`53d72b1`）并推送 `origin/main`；云端未部署。
+
+### 2026-11-04 · 云端部署 20261104unified（jp.xiiyuu.de）
+
+- 部署方式：root@jp.xiiyuu.de 密码登录（paramiko 辅助脚本，位于仓库外 `~/ssh-tmp/`，密码仅经环境变量传递不落盘）。对比本地 HEAD 与线上 23 个前端文本文件的 md5，7 个差异文件全部上传：`app.js`、`auth-ui.js`、`index.html`、`media.css`、`motion.css`、`reading.js`、`users.js`（含此前未部署的卡片重构、封面揭示、历史恢复等改动）。上传前旧文件与 .gz 备份至 `/opt/yingji/backups/20261104unified/`（13 个文件）；上传后逐一 md5 校验与本地一致，`gzip -9kf` 重新生成全部 .gz（服务器 `gzip_static on`，不同步则回访用户会拿到旧压缩包），`chown yingji:yingji`、`chmod 644`。
+- 未上传：后端未动（生产 API 是 `/opt/yingji/dist/server.js` + `dist/lib` 的旧结构，本次改动不含它）；`serve.mjs`/`static.mjs` 仅本地开发使用；assets 只在本地删过无引用文件、生产目录未清理（约 112 MB 可选，未执行）；nginx 页面未下发 CSP，novel http 封面线上不受影响，无需改 nginx。
+- 验证：`curl https://jp.xiiyuu.de/` 返回的 index.html 引用 `app.js?v=20261104no-replay-scroll4`、`media.css?v=20261104unified`、`motion.css?v=20261104skeleton`；线上 `app.js` 含 `revealQueue` 标记、`media.css` 含 `.movie-card{animation:none}` 全局规则；`Accept-Encoding: gzip` 请求 app.js 返回 41657 B（与 app.js.gz 一致，预压缩生效）；页面与 `/api/filters` 均 200。`reading.js` 版本号未变但内容更新，线上为 `Cache-Control: no-cache` + ETag 协商缓存，内容变更即换 ETag，无陈旧缓存风险。
+- 未执行 / 风险：生产 assets 目录仍含已删除的旧素材（清理需另行执行）；未做真机浏览器回归；docs 所述 `~/.ssh/whale_film_ops` 密钥流程与实际部署方式（root 密码）不符，属文档待更新项。
+- 提交状态：部署完成；代码均在 `b9c9eba`/`53d72b1`/`6ff6712`，已推送 `origin/main`。
