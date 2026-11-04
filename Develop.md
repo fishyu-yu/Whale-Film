@@ -2109,3 +2109,11 @@
 - 插曲：验证过程中机器休眠导致嵌入式 PostgreSQL 连接全部 ECONNRESET（`/api/filters` 500、`/health/ready` 503），页面白屏；强杀 postgres 进程树后由 preview-daemon 重新拉起并迁移，恢复正常。
 - 未执行 / 风险：卡片级 fadeUp 全站移除后，历史/收藏等页面的入场只有封面揭示；第三方源站封面加载失败时卡片无动画直接显示占位（既有行为）；未跑全量静态测试。
 - 提交状态：未提交。
+
+### 2026-11-04 · 提交并推送 main；云端部署因缺少 SSH 凭据暂缓
+
+- 实际变化：本会话与并行会话的静态站改动分两个提交落库：`b9c9eba`（chore(assets): remove 1425 unused legacy seed images，frontend/assets 清理）与 `53d72b1`（feat(frontend): one-shot cover reveal, unified skeletons, virtual list reuse，含 frontend/{app.js,index.html,media.css,motion.css,static.mjs}、backend/server.js 的 CSP 修复与 Develop.md）。以快进方式推送 `rewrite/v2 -> origin/main`（e6ea2dd..53d72b1，含 v2 重写两个提交一并进入 main）。v2 源码的 46 个删除与 3 个占位文件（apps/、packages/、refactor/、.github/）保持未提交，未包含在推送中。
+- 部署：尝试 SSH 登录 jp.xiiyuu.de / jp2.xiiyuu.de（root、ops、ubuntu、admin 均试）全部 `Permission denied (publickey,password)`；本机 `~/.ssh/` 只有 id_ed25519，无文档所述的 `whale_film_ops` 密钥，ssh-agent 未运行。云端部署暂缓，待用户提供访问方式（用户名/密钥/密码）后执行：备份 `/opt/yingji/backups/` → 同步 frontend/{app.js,index.html,media.css,motion.css} 与后端 server.js → 检查 nginx 页面 CSP 的 img-src 是否需同步加 `http:`（novel 封面）→ 重启 systemd `yingji` → 线上验证资源版本 `20261104unified`。
+- 验证：`node --check` 三个改动 JS 通过；`git diff --check`、`check-docs`（47 个 Markdown）通过；GitHub push 首次遇 5xx Internal Server Error，重试成功。未跑全量静态测试（数据库用例需要 TEST_DATABASE_URL，且全量存在此前记录的既有失败）。
+- 未执行 / 风险：生产 nginx 的页面 CSP 未同步（static.mjs 仅本地开发使用）；生产 assets 目录仍是旧的全量图片（111.9 MB 可选清理，未执行）；v2 源码删除未提交，main 上的 v2 源码为 40d2b15 提交的完整版本。
+- 提交状态：已提交（`b9c9eba`、`53d72b1`）并推送 `origin/main`；云端未部署。
